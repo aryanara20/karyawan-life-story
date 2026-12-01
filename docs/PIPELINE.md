@@ -140,6 +140,40 @@ pemain berada < 4,5 m di depannya, lalu berbalik di tepi peta.
 beberapa geseran tegak lurus (0,55–1,7 m) sebelum melewati titik rute — jadi
 mereka mengelak pohon, tiang, pemain, dan warga lain tanpa pathfinding mahal.
 
+## 6d. Bangunan "penuh" + tampilan dalam (close-up)
+
+Dulu kos dan kantor dipotong atapnya supaya kamera bisa melihat ke dalam.
+Sekarang arahnya dibalik: **semua bangunan tetap berdiri utuh** (dinding, atap,
+pintu, dan jendela tidak pernah dihilangkan), dan yang berpindah adalah kamera.
+
+* `src/world/buildings.js` tidak lagi dipakai untuk cutaway. `mergeStaticWorld()`
+  tetap menggabungkan setiap mesh statis menjadi batch per-material, jadi tidak
+  ada geometri yang "dipotong" dari kota.
+* `src/world/interiors.js` membangun **ruangan diorama** untuk sepuluh tempat
+  yang tidak bisa dimasuki (warung, minimarket, pasar, klinik, masjid, sekolah,
+  gudang, kontrakan, rumah Pak RT, rumah sakit) di sebuah *studio* tersembunyi
+  pada z ≈ 220 — 3 ruangan per baris, jarak 28 m. Semua grup `visible = false`
+  sampai dipakai, jadi tidak ada biaya render saat bermain di kota.
+* Satu tema per jenis ruang (`THEMES`): konter + rak piring + kompor + meja
+  (warung), gondola + kasir + kulkas minuman (minimarket), tiga los beratap
+  terpal (pasar), ranjang periksa + lemari obat (klinik), mimbar + mihrab +
+  sajadah bergaris (masjid), papan tulis + bangku (sekolah), rak palet + troli
+  (gudang), sofa + TV + dapur (rumah). Dinding, lantai, dan plafon-lampu dibuat
+  oleh `shell()`; sisi depan sengaja terbuka agar kamera close-up bisa masuk.
+* Alur di `game.js`: `enterPlace(id)` → kalau `id` ada di `INTERIORS` (kos,
+  kantor) jalur lama dipakai; kalau tidak, `enterCloseUp(id)` memindahkan
+  `camRig` ke tengah ruangan (jarak 15–18 m, pitch 40°), menyembunyikan kota
+  (`setCityVisible(false)`), menyalakan `PointLight` hangat, dan menampilkan
+  bilah aksi (`UI.closeUp()`). `Esc` / `E` / tombol ✕ mengembalikan kamera ke
+  pemain. Perpindahan dibungkus `UI.fadeThrough()` supaya tidak terasa melompat
+  220 m.
+* Aksi di dalam ruangan diambil dari hotspot tempat itu (`placeActions()`),
+  jadi tombol "belanja", "makan", "ibadah", dan seterusnya tetap memakai
+  `doAction()` yang sama — tidak ada logika game yang diduplikasi.
+* Verifikasi tanpa GPU: `node tools/preview.mjs --scene=interior --room=warung`
+  merender satu ruangan dengan kamera close-up yang sama seperti di game
+  (lihat `docs/tampilan-dalam.jpg`).
+
 ## 7. Bundling
 
 `tools/build-single.mjs` adalah bundler mini tanpa dependensi:

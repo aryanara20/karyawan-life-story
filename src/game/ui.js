@@ -82,6 +82,9 @@ export class UI {
           </div>
         </div>
 
+        <div id="closeup" class="closeup hidden"></div>
+        <div id="fade" class="fade"></div>
+
         <div id="overlay" class="overlay hidden">
           <div class="overlay-inner" id="overlay-inner"></div>
         </div>
@@ -95,10 +98,14 @@ export class UI {
     `);
     this.$ = (id) => document.getElementById(id);
     this.promptEl = this.$('hud-prompt');
+    // sentuh/klik prompt = aksi yang sama dengan tombol E (penting di ponsel)
+    this.promptEl.onclick = () => { if (this.onPromptTap) this.onPromptTap(); };
     this.toastEl = this.$('hud-toast');
     this.dialogEl = this.$('dialog');
     this.panelEl = this.$('panel');
     this.overlayEl = this.$('overlay');
+    this.closeUpEl = this.$('closeup');
+    this.fadeEl = this.$('fade');
 
     this.$('dlg-close').onclick = () => this.closeDialog();
     this.$('panel-close').onclick = () => this.closePanel();
@@ -264,6 +271,61 @@ export class UI {
 
   isPanelOpen() {
     return !this.panelEl.classList.contains('hidden');
+  }
+
+  /* ---------------------------- tampilan dalam ---------------------------- */
+
+  /**
+   * Bilah "tampilan dalam" bangunan (close-up).
+   * @param {object} o { icon, name, sub, actions:[{label, icon, action}], onAction, onClose }
+   */
+  closeUp(o) {
+    const bar = this.closeUpEl;
+    const actions = o.actions || [];
+    bar.innerHTML = `
+      <div class="cu-head">
+        <span class="cu-icon">${o.icon || '🏠'}</span>
+        <div class="cu-titles">
+          <div class="cu-name">${o.name}</div>
+          <div class="cu-sub">${o.sub || ''}</div>
+        </div>
+        <button class="cu-close" id="cu-close" title="Keluar (Esc)">✕</button>
+      </div>
+      <div class="cu-actions">
+        ${actions.map((a, i) => `<button class="choice cu-act" data-i="${i}">${a.icon ? a.icon + ' ' : ''}${a.label}</button>`).join('')}
+        ${actions.length ? '' : '<span class="dim cu-empty">Tidak ada yang bisa dilakukan di sini.</span>'}
+        <button class="choice cu-exit" data-exit="1">Keluar</button>
+      </div>`;
+    bar.classList.remove('hidden');
+    bar.querySelectorAll('[data-i]').forEach((b) => {
+      b.onclick = () => {
+        const a = actions[Number(b.dataset.i)];
+        if (a && o.onAction) o.onAction(a.action, a);
+      };
+    });
+    const exit = () => { if (o.onClose) o.onClose(); };
+    bar.querySelector('[data-exit]').onclick = exit;
+    const x = bar.querySelector('#cu-close');
+    if (x) x.onclick = exit;
+    return bar;
+  }
+
+  hideCloseUp() {
+    this.closeUpEl.classList.add('hidden');
+    this.closeUpEl.innerHTML = '';
+  }
+
+  isCloseUpOpen() {
+    return !this.closeUpEl.classList.contains('hidden');
+  }
+
+  /** Kedip hitam singkat saat kamera berpindah jauh. */
+  fadeThrough(fn) {
+    const f = this.fadeEl;
+    f.classList.add('on');
+    setTimeout(() => {
+      try { fn(); } finally { f.classList.remove('on'); }
+    }, 140);
   }
 
   /* ------------------------------ overlay ------------------------------ */

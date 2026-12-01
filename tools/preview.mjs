@@ -687,6 +687,52 @@ async function renderGame() {
   console.log(JSON.stringify({ scene: 'game', out: OUT, tris: r.triCount, npcs: npcs.npcs.length, vehicles: traffic.vehicles.length, hour, weather: wx.id }));
 }
 
-const scenes = { city: renderCity, char: renderChar, game: renderGame };
+async function renderInterior() {
+  const { buildInteriors } = await import('../src/world/interiors.js');
+  const hour = +(args.hour || 9.5);
+  const scene = new THREE.Scene();
+  const rooms = buildInteriors(scene);
+  const id = rooms[args.room] ? args.room : 'warung';
+  // buang ruangan lain dari scene: traverse() preview tidak menghormati visible induk
+  for (const k of Object.keys(rooms)) {
+    if (k === id) rooms[k].group.visible = true;
+    else scene.remove(rooms[k].group);
+  }
+  const pad = scene.getObjectByName('interior-studio-floor');
+  if (pad) pad.visible = true;
+  const room = rooms[id];
+  scene.updateMatrixWorld(true);
+
+  const cam = makeCamera(
+    { x: room.focus.x, y: 1.1, z: room.focus.z },
+    +(args.dist || room.camDist),
+    (room.camYaw * 180) / Math.PI,
+    +(args.pitch || (room.camPitch * 180) / Math.PI),
+    29
+  );
+  const { moodAt, isNight } = await import('../src/world/palette.js');
+  const m = moodAt(hour);
+  const night = isNight(hour);
+  const dayT = Math.max(0, Math.min(1, (hour - 5.5) / 13));
+  const ang = Math.PI * (0.08 + 0.84 * dayT);
+  const sunDir = new THREE.Vector3(-Math.cos(ang) * 78, Math.max(6, Math.sin(ang) * 64), 22 - Math.sin(ang) * 26).normalize();
+  const r = new CPUPreview(W, H);
+  r.renderScene(scene, cam, {
+    sunDir,
+    sunColor: new THREE.Color(m.sun).multiplyScalar(m.sunI),
+    ambSky: new THREE.Color(m.amb).multiplyScalar(m.ambI * 0.95),
+    ambGround: new THREE.Color(night ? 0x2a2c3e : 0x8a6f4a).multiplyScalar(m.ambI * 0.66),
+    fogColor: new THREE.Color(m.fog),
+    fogDensity: 0.0009,
+    skyTop: new THREE.Color(m.sky).multiplyScalar(night ? 0.95 : 0.88),
+    skyBottom: new THREE.Color(m.fog),
+    exposure: m.exposure * 1.22,
+    shadowRadius: 14,
+  });
+  r.toPNG(OUT);
+  console.log(JSON.stringify({ scene: 'interior', room: id, out: OUT, tris: r.triCount, hour }));
+}
+
+const scenes = { city: renderCity, char: renderChar, game: renderGame, interior: renderInterior };
 const fn = scenes[SCENE] || renderCity;
 fn().catch((e) => { console.error(e); process.exit(1); });

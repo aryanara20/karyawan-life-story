@@ -35,6 +35,8 @@ npm run build      # → dist/karyawan-life-story.html
 | Jalan | `WASD` / panah, atau klik tanah |
 | Lari | `Shift` |
 | Interaksi / bicara | `E` |
+| Masuk / lihat dalam bangunan | `E` di depan bangunan, lalu pilih **Masuk** |
+| Keluar dari tampilan dalam | `Esc` / `E` / ✕ |
 | Ponsel (semua fitur) | `P` |
 | Peta kota | `M` |
 | Tas · Hubungan · Karier · Bantuan | `I` · `R` · `K` · `H` |
@@ -131,6 +133,18 @@ menghalangi, dan berhenti sejenak di ujung rute.
 di Jalan Utama, mengerem kalau kamu berdiri di depannya, dan menyalakan sorot
 lampu di aspal saat malam. Kendaraan terparkir (angkot, mobil, truk) diletakkan
 di luar lajur supaya tidak bertabrakan.
+
+## Bangunan penuh & tampilan dalam
+
+Semua bangunan berdiri utuh dari luar — tidak ada atap atau dinding yang
+dipotong. Saat kamu mengetuk **Masuk** di depan warung, minimarket, pasar,
+klinik, masjid, sekolah, gudang, kontrakan, rumah Pak RT, atau rumah sakit,
+kamera berpindah ke **tampilan dalam**: ruangan diorama yang lengkap dengan
+perabotnya, dilihat dari dekat (jarak ±15 m, sudut 40°), lengkap dengan bilah
+aksi untuk tempat itu. Hanya **kamar kos** dan **kantor** yang benar-benar bisa
+dimasuki — di dua tempat itu kamera masuk ke ruangan aslinya di dalam kota.
+
+![Tampilan dalam](docs/tampilan-dalam.jpg)
 
 ## Dunia
 

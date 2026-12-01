@@ -220,34 +220,34 @@ export function buildCity() {
   H({ id: 'kantor_boss', place: 'kantor', x: 24.3, z: -9.6, radius: 2.0, label: 'Ruang Zukerbek', icon: '👔', actions: ['lapor'], inside: 'kantor' });
   H({ id: 'kantor_pantry', place: 'kantor', x: 24.6, z: -3.2, radius: 1.8, label: 'Pantry', icon: '☕', actions: ['ngopi'], inside: 'kantor' });
   // Gudang
-  H({ id: 'gudang_dock', place: 'gudang', x: 32.5, z: -0.9, radius: 2.4, label: 'Gudang', icon: '📦', actions: ['susun_stok'] });
+  H({ id: 'gudang_dock', place: 'gudang', x: 32.5, z: -0.9, radius: 2.4, label: 'Gudang', icon: '📦', actions: ['masuk', 'susun_stok'] });
   // Warung
-  H({ id: 'warung_counter', place: 'warung', x: -6.4, z: 13.2, radius: 2.1, label: 'Warung Selly', icon: '🍜', actions: ['makan', 'ngobrol_selly', 'sidejob'] });
+  H({ id: 'warung_counter', place: 'warung', x: -6.4, z: 13.2, radius: 2.1, label: 'Warung Selly', icon: '🍜', actions: ['masuk', 'makan', 'ngobrol_selly', 'sidejob'] });
   // Pasar
-  H({ id: 'pasar_main', place: 'pasar', x: -29, z: -1.1, radius: 2.6, label: 'Pasar', icon: '🧺', actions: ['belanja', 'ngobrol_pasar'] });
+  H({ id: 'pasar_main', place: 'pasar', x: -29, z: -1.1, radius: 2.6, label: 'Pasar', icon: '🧺', actions: ['masuk', 'belanja', 'ngobrol_pasar'] });
   // Alun-alun
   H({ id: 'alun_pendopo', place: 'alun', x: 3, z: -3.0, radius: 2.6, label: 'Pendopo Alun-Alun', icon: '🌳', actions: ['santai', 'date'] });
   // Taman
   H({ id: 'taman_bench', place: 'taman', x: 17.2, z: 12.8, radius: 2.3, label: 'Bangku Taman', icon: '🌷', actions: ['santai', 'date'] });
   H({ id: 'taman_pond', place: 'taman', x: 27, z: 16.9, radius: 2.2, label: 'Kolam Taman', icon: '🎣', actions: ['mancing'] });
   // Masjid
-  H({ id: 'masjid_main', place: 'masjid', x: -16.5, z: -12.0, radius: 2.5, label: 'Masjid', icon: '🕌', actions: ['ibadah'] });
+  H({ id: 'masjid_main', place: 'masjid', x: -16.5, z: -12.0, radius: 2.5, label: 'Masjid', icon: '🕌', actions: ['masuk', 'ibadah'] });
   // Klinik
-  H({ id: 'klinik_main', place: 'klinik', x: 11, z: -13.0, radius: 2.3, label: 'Klinik', icon: '🩺', actions: ['checkup'] });
+  H({ id: 'klinik_main', place: 'klinik', x: 11, z: -13.0, radius: 2.3, label: 'Klinik', icon: '🩺', actions: ['masuk', 'checkup'] });
   // Sekolah
-  H({ id: 'sekolah_main', place: 'sekolah', x: -32, z: -12.3, radius: 2.5, label: 'Sekolah', icon: '🏫', actions: ['bantu_guru'] });
+  H({ id: 'sekolah_main', place: 'sekolah', x: -32, z: -12.3, radius: 2.5, label: 'Sekolah', icon: '🏫', actions: ['masuk', 'bantu_guru'] });
   // Minimarket
-  H({ id: 'minimarket_main', place: 'minimarket', x: 7, z: 11.3, radius: 2.4, label: 'Minimarket', icon: '🏪', actions: ['belanja_hadiah'] });
+  H({ id: 'minimarket_main', place: 'minimarket', x: 7, z: 11.3, radius: 2.4, label: 'Minimarket', icon: '🏪', actions: ['masuk', 'belanja_hadiah'] });
   // Kontrakan
-  H({ id: 'kontrakan_main', place: 'kontrakan', x: -19, z: 19.6, radius: 2.3, label: 'Kontrakan', icon: '🏠', actions: ['lihat_kontrakan'] });
+  H({ id: 'kontrakan_main', place: 'kontrakan', x: -19, z: 19.6, radius: 2.3, label: 'Kontrakan', icon: '🏠', actions: ['masuk', 'lihat_kontrakan'] });
   // RS
-  H({ id: 'rs_main', place: 'rs', x: 11, z: 28.8, radius: 2.5, label: 'Rumah Sakit', icon: '🏥', actions: ['checkup'] });
+  H({ id: 'rs_main', place: 'rs', x: 11, z: 28.8, radius: 2.5, label: 'Rumah Sakit', icon: '🏥', actions: ['masuk', 'checkup'] });
   // Sungai
   H({ id: 'sungai_pier', place: 'sungai', x: 3, z: 23.4, radius: 2.2, label: 'Dermaga Sungai', icon: '🎣', actions: ['mancing'] });
   // Sawah
   H({ id: 'sawah_main', place: 'sawah', x: 22, z: -20.1, radius: 2.6, label: 'Sawah', icon: '🌾', actions: ['berkebun', 'santai'] });
   // Rumah warga
-  H({ id: 'rumahwarga_main', place: 'rumahwarga', x: -33, z: -24.2, radius: 2.3, label: 'Rumah Pak RT', icon: '🏡', actions: ['ngobrol_warga'] });
+  H({ id: 'rumahwarga_main', place: 'rumahwarga', x: -33, z: -24.2, radius: 2.3, label: 'Rumah Pak RT', icon: '🏡', actions: ['masuk', 'ngobrol_warga'] });
   // Lahan kosong (side hustle nanti)
   H({ id: 'lahan', x: -11.5, z: 20.4, radius: 2.4, label: 'Lahan Kosong', icon: '🪧', actions: ['lihat_lahan'] });
 
