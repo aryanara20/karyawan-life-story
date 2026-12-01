@@ -5,7 +5,82 @@ import * as THREE from '../../vendor/three.module.js';
 import { buildCharacter, CHARACTER_PRESETS } from '../characters/rig.js';
 import { Animator } from '../characters/animator.js';
 
-const RADIUS = 0.34;
+export const BODY_RADIUS = 0.4;
+
+/** Apakah lingkaran (x,z,r) menabrak sesuatu? */
+export function isBlocked(x, z, radius, world) {
+  for (const c of world.colliders || []) {
+    if (Math.abs(x - c.x) < c.w / 2 + radius && Math.abs(z - c.z) < c.d / 2 + radius) return true;
+  }
+  for (const c of world.circles || []) {
+    const dx = x - c.x;
+    const dz = z - c.z;
+    if (dx * dx + dz * dz < (c.r + radius) * (c.r + radius)) return true;
+  }
+  return false;
+}
+
+/**
+ * Cari titik kosong terdekat yang benar-benar bebas tabrakan.
+ * Dipakai saat menempatkan NPC & target jelajahnya.
+ */
+export function findFreeSpot(x, z, radius, world, maxRadius = 14) {
+  if (!isBlocked(x, z, radius, world)) return { x, z };
+  for (let r = 0.7; r <= maxRadius; r += 0.7) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const nx = x + Math.cos(a) * r;
+      const nz = z + Math.sin(a) * r;
+      if (!isBlocked(nx, nz, radius, world)) return { x: nx, z: nz };
+    }
+  }
+  return { x, z };
+}
+
+/**
+ * Dorong lingkaran (x,z,r) keluar dari semua kotak & lingkaran tabrakan.
+ * Dipakai pemain maupun NPC supaya tidak ada yang menembus dinding.
+ * @returns {{x:number,z:number,hit:boolean}}
+ */
+export function resolveCircle(x, z, radius, world) {
+  const b = world.bounds || { minX: -37, maxX: 37, minZ: -33, maxZ: 33 };
+  x = Math.max(b.minX + 0.6, Math.min(b.maxX - 0.6, x));
+  z = Math.max(b.minZ + 0.6, Math.min(b.maxZ - 0.6, z));
+  let hit = false;
+  const colliders = world.colliders || [];
+  const circles = world.circles || [];
+  for (let iter = 0; iter < 3; iter++) {
+    let moved = false;
+    for (const c of colliders) {
+      const hw = c.w / 2 + radius;
+      const hd = c.d / 2 + radius;
+      const dx = x - c.x;
+      const dz = z - c.z;
+      if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
+        const px = hw - Math.abs(dx);
+        const pz = hd - Math.abs(dz);
+        if (px < pz) x += dx >= 0 ? px : -px;
+        else z += dz >= 0 ? pz : -pz;
+        moved = true;
+        hit = true;
+      }
+    }
+    for (const c of circles) {
+      const dx = x - c.x;
+      const dz = z - c.z;
+      const d = Math.hypot(dx, dz);
+      const min = c.r + radius;
+      if (d < min && d > 1e-4) {
+        x = c.x + (dx / d) * min;
+        z = c.z + (dz / d) * min;
+        moved = true;
+        hit = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return { x, z, hit };
+}
 
 export class Player {
   constructor(world, preset = {}) {
@@ -18,6 +93,7 @@ export class Player {
     this.target = null;        // klik-untuk-jalan
     this.state = 'idle';
     this.busy = false;         // sedang duduk/bekerja
+    this.room = null;          // kotak ruangan saat berada di dalam bangunan
     this.colliders = world.colliders || [];
     this.circles = world.circles || [];
     this.world = world;
@@ -105,41 +181,31 @@ export class Player {
   /** Tabrakan sederhana: dorong keluar dari kotak & lingkaran. */
   resolve(x, z) {
     if (this.ignoreColliders) {
+      // di dalam ruangan: tabrakan dinding dimatikan, tetapi pemain dibatasi
+      // pada kotak ruangan supaya tidak menembus keluar lewat dinding.
+      const room = this.room;
+      if (room) {
+        return {
+          x: Math.max(room.x0, Math.min(room.x1, x)),
+          z: Math.max(room.z0, Math.min(room.z1, z)),
+        };
+      }
       const bb = this.world.bounds || { minX: -37, maxX: 37, minZ: -33, maxZ: 33 };
       return {
         x: Math.max(bb.minX + 0.6, Math.min(bb.maxX - 0.6, x)),
         z: Math.max(bb.minZ + 0.6, Math.min(bb.maxZ - 0.6, z)),
       };
     }
-    const b = this.world.bounds || { minX: -37, maxX: 37, minZ: -33, maxZ: 33 };
-    x = Math.max(b.minX + 0.6, Math.min(b.maxX - 0.6, x));
-    z = Math.max(b.minZ + 0.6, Math.min(b.maxZ - 0.6, z));
-    for (let iter = 0; iter < 2; iter++) {
-      for (const c of this.colliders) {
-        const hw = c.w / 2 + RADIUS;
-        const hd = c.d / 2 + RADIUS;
-        const dx = x - c.x;
-        const dz = z - c.z;
-        if (Math.abs(dx) < hw && Math.abs(dz) < hd) {
-          // dorong ke sisi dengan penetrasi terkecil
-          const px = hw - Math.abs(dx);
-          const pz = hd - Math.abs(dz);
-          if (px < pz) x += dx >= 0 ? px : -px;
-          else z += dz >= 0 ? pz : -pz;
-        }
-      }
-      for (const c of this.circles) {
-        const dx = x - c.x;
-        const dz = z - c.z;
-        const d = Math.hypot(dx, dz);
-        const min = c.r + RADIUS;
-        if (d < min && d > 0.0001) {
-          x = c.x + (dx / d) * min;
-          z = c.z + (dz / d) * min;
-        }
-      }
-    }
-    return { x, z };
+    const r = resolveCircle(x, z, BODY_RADIUS, this.world);
+    // kalau setelah didorong masih tertanam (sudut sempit), jangan bergerak
+    if (isBlocked(r.x, r.z, BODY_RADIUS * 0.92, this.world)) return { x, z };
+    return { x: r.x, z: r.z };
+  }
+
+  /** Apakah sebuah titik bebas untuk badan selebar radius? */
+  isFree(x, z, radius = BODY_RADIUS) {
+    const test = resolveCircle(x, z, radius, this.world);
+    return Math.hypot(test.x - x, test.z - z) < 0.02;
   }
 
   /** Hotspot terdekat yang bisa dipakai. */

@@ -9,8 +9,10 @@ import { buildCharacter, CHARACTER_PRESETS } from '../characters/rig.js';
 import { Animator } from '../characters/animator.js';
 import { CANDIDATES } from './data.js';
 import { PLACES } from '../world/mapData.js';
+import { resolveCircle, isBlocked, findFreeSpot } from './player.js';
 
 const CULL_DIST = 30;
+const NPC_RADIUS = 0.38;
 
 export class NPCManager {
   constructor(scene, world) {
@@ -63,7 +65,7 @@ export class NPCManager {
 
   add(id, presetName, opts) {
     // geser keluar dari tapak bangunan supaya tidak berdiri di dalam tembok
-    const free = this.freeSpot(opts.x, opts.z);
+    const free = findFreeSpot(opts.x, opts.z, NPC_RADIUS, this.world);
     opts = { ...opts, x: free.x, z: free.z };
     const preset = CHARACTER_PRESETS[presetName] || CHARACTER_PRESETS.warga1;
     const rig = buildCharacter({ ...preset, name: opts.name });
@@ -89,22 +91,6 @@ export class NPCManager {
       visible: false,
       speed: 0,
     });
-  }
-
-  /** Cari titik bebas terdekat (cukup dengan mendorong ke arah jalan). */
-  freeSpot(x, z) {
-    const cols = this.world.colliders || [];
-    const inside = (px, pz) => cols.some((c) =>
-      Math.abs(px - c.x) < c.w / 2 + 0.45 && Math.abs(pz - c.z) < c.d / 2 + 0.45);
-    if (!inside(x, z)) return { x, z };
-    for (let step = 0.6; step <= 8; step += 0.6) {
-      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
-        const nx = x + dx * step;
-        const nz = z + dz * step;
-        if (!inside(nx, nz)) return { x: nx, z: nz };
-      }
-    }
-    return { x, z };
   }
 
   isOnDuty(npc, hourFloat) {
@@ -157,10 +143,17 @@ export class NPCManager {
       n.anim.lookAt(null, 0);
       n.wait -= dt;
       if (!n.target && n.wait <= 0) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * n.wander;
-        n.target = { x: n.anchor.x + Math.cos(a) * r, z: n.anchor.z + Math.sin(a) * r };
-        n.wait = 3 + Math.random() * 5;
+        // pilih titik jelajah yang benar-benar bebas (tidak di dalam bangunan)
+        let found = null;
+        for (let tries = 0; tries < 12 && !found; tries++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 0.3 + Math.random() * n.wander;
+          const cx = n.anchor.x + Math.cos(a) * r;
+          const cz = n.anchor.z + Math.sin(a) * r;
+          if (!isBlocked(cx, cz, NPC_RADIUS, this.world)) found = { x: cx, z: cz };
+        }
+        n.target = found;
+        n.wait = found ? 3 + Math.random() * 5 : 1.2;
       }
       if (n.target) {
         const dx = n.target.x - n.pos.x;
@@ -172,8 +165,18 @@ export class NPCManager {
         } else {
           const wantSpeed = 1.15;
           n.speed += (wantSpeed - n.speed) * Math.min(1, 5 * dt);
-          n.pos.x += (dx / d) * n.speed * dt;
-          n.pos.z += (dz / d) * n.speed * dt;
+          const nx = n.pos.x + (dx / d) * n.speed * dt;
+          const nz = n.pos.z + (dz / d) * n.speed * dt;
+          const res = resolveCircle(nx, nz, NPC_RADIUS, this.world);
+          if (isBlocked(res.x, res.z, NPC_RADIUS * 0.92, this.world)) {
+            // tidak ada jalan: batal, pilih tujuan lain
+            n.target = null;
+            n.wait = 1.2 + Math.random() * 2;
+            n.speed *= 0.3;
+          } else {
+            n.pos.x = res.x;
+            n.pos.z = res.z;
+          }
           const want = Math.atan2(dx, dz);
           n.facing += this.angleLerp(n.facing, want) * Math.min(1, 7 * dt);
         }

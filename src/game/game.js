@@ -17,15 +17,31 @@ import { susunKata, mancing, masak, workTyping } from './minigames.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
 } from './data.js';
-import { PLACES } from '../world/mapData.js';
+import { PLACES, MAP } from '../world/mapData.js';
 
 const rupiah = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+/** Kotak ruangan dari tapak bangunan, diberi margin supaya badan tidak menembus. */
+function roomBox(fp, margin = 0.62) {
+  return {
+    x0: fp.x - fp.w / 2 + margin,
+    x1: fp.x + fp.w / 2 - margin,
+    z0: fp.z - fp.d / 2 + margin,
+    z1: fp.z + fp.d / 2 - margin,
+  };
+}
+
 /** Titik di dalam ruangan untuk cutaway. */
 const INTERIORS = {
-  kos: { x: -31.2, z: 19.2, camDist: 17, door: { x: -30, z: 21.9 } },
-  kantor: { x: 20.6, z: -3.9, camDist: 20, door: { x: 20.5, z: -0.6 } },
+  kos: {
+    x: -31.2, z: 19.2, camDist: 17, door: { x: -30, z: 21.9 },
+    room: roomBox(MAP.footprints.kos),
+  },
+  kantor: {
+    x: 20.6, z: -3.9, camDist: 20, door: { x: 20.5, z: -0.6 },
+    room: roomBox(MAP.footprints.kantor),
+  },
 };
 
 /** Aksi hotspot → label tombol. */
@@ -918,6 +934,7 @@ export class Game {
     if (!it) return this.ui.toast('Pintunya terkunci.', 'bad');
     this.inside = placeId;
     this.player.ignoreColliders = true;
+    this.player.room = it.room || null;
     this.player.pos.set(it.x, 0, it.z);
     this.player.stop();
     const key = placeId === 'kantor' ? 'office' : 'kos';
@@ -942,6 +959,7 @@ export class Game {
     }
     this.inside = null;
     this.player.ignoreColliders = false;
+    this.player.room = null;
     this.player.pos.set(it.door.x, 0, it.door.z);
     this.player.stop();
   }
