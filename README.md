@@ -4,6 +4,8 @@ Simulasi kehidupan bergaya **diorama 3D isometrik** di kota kecil Saranjana.
 Kamu anak rantau dengan satu koper dan Rp500.000: masuk kerja jam 8, naik jabatan,
 makan di warung, menabung, dan mungkin menemukan seseorang untuk pulang.
 
+![Tampilan permainan: Jalan Utama Saranjana, kantor PT. Maju Mundur Aman Sentosa, dan pemain di trotoar](docs/game-view.jpg)
+
 Seluruh dunia — tanah, jalan, rumah, pohon, mobil, sampai karakter ber-rig —
 **dibangkitkan dari kode**. Tidak ada model 3D, tekstur, atau suara pihak ketiga.
 Satu-satunya pustaka eksternal adalah Three.js (MIT), di-*vendor* di `vendor/`.
