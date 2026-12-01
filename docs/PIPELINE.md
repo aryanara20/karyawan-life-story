@@ -116,6 +116,30 @@ agar perubahan cahaya terasa mengalir, bukan melompat. Lampu jalan mengikuti
 Alat bantu: `node tools/preview.mjs --scene=game --hour=21 --weather=hujan`
 memakai palet yang sama sehingga bisa dipakai memeriksa malam & hujan tanpa GPU.
 
+## 6c. Peta, ponsel, dan lalu-lintas
+
+**Peta** (`src/game/minimap.js`) tidak memakai Three.js sama sekali: gambar 2D
+dihasilkan dari data yang sama dengan dunia (`MAP`, `PLACES` di `mapData.js`),
+jadi tidak mungkin melenceng dari tata letak. Satu fungsi `drawCityMap()` dipakai
+dua kali — mini-map HUD (fokus 52 m, 12 fps) dan panel peta penuh (seluruh kota,
+label, skala, jarak & arah). Kalau Canvas 2D mati, panel menampilkan pesan dan
+game tetap jalan.
+
+**Ponsel** (`UI.phone()` + `Game.openPhone()`) adalah overlay berisi grid
+aplikasi; setiap aplikasi memanggil panel yang sudah ada, sehingga fitur lama
+tidak diduplikasi. Status bar memakai jam, cuaca, dan energi sebagai baterai.
+
+**Lalu-lintas** (`src/game/traffic.js`) membangun kendaraan dengan builder
+`props.js` memakai konteks dunia palsu (`block()` kosong) supaya tidak menambah
+tabrakan diam. Lajur: timur di z = 3,6 dan barat di z = 6,3 (kiri sesuai aturan
+Indonesia, dan bebas tiang lampu di z = 2,1 / 8,0). Kendaraan mengerem bila
+pemain berada < 4,5 m di depannya, lalu berbalik di tepi peta.
+
+**Warga berute** ada di `npcs.js` (`WALKERS`). Setiap titik rute digeser dengan
+`findFreeSpot()` saat dibuat, dan saat berjalan warga mencoba posisi lurus lalu
+beberapa geseran tegak lurus (0,55–1,7 m) sebelum melewati titik rute — jadi
+mereka mengelak pohon, tiang, pemain, dan warga lain tanpa pathfinding mahal.
+
 ## 7. Bundling
 
 `tools/build-single.mjs` adalah bundler mini tanpa dependensi:

@@ -1,6 +1,11 @@
 /**
  * npcs.js — warga Saranjana: muncul sesuai jam, mengembara dekat tempatnya.
  *
+ * Dua jenis warga:
+ *   1. "menetap"  — berkeliling pendek di sekitar tempatnya (kandidat & tokoh)
+ *   2. "lalu-lalang" — menyusuri trotoar/alun-alun/sawah mengikuti rute,
+ *      jadi kota terasa hidup walau pemain hanya berdiri diam.
+ *
  * Optimasi: hanya NPC yang dekat pemain yang di-update & ditampilkan.
  * Satu NPC = 1 rig (13 skinned mesh), jadi 12 NPC sekaligus terlalu berat.
  */
@@ -9,10 +14,57 @@ import { buildCharacter, CHARACTER_PRESETS } from '../characters/rig.js';
 import { Animator } from '../characters/animator.js';
 import { CANDIDATES } from './data.js';
 import { PLACES } from '../world/mapData.js';
+import { PALETTE } from '../world/palette.js';
 import { resolveCircle, isBlocked, findFreeSpot } from './player.js';
 
 const CULL_DIST = 30;
 const NPC_RADIUS = 0.38;
+const WALK_SPEED = 1.25;
+
+const WALKERS = [
+  // trotoar utara (z ≈ -0,6) — paling ramai pagi & sore
+  { id: 'tini', preset: 'warga1', name: 'Bu Tini', hour: [5.5, 21], speed: 1.15,
+    route: [{ x: -34, z: -0.6 }, { x: 34, z: -0.6 }], from: 0.1 },
+  { id: 'bowo', preset: 'warga2', name: 'Mas Bowo', hour: [6, 20], speed: 1.32,
+    route: [{ x: 34, z: -0.9 }, { x: -34, z: -0.9 }], from: 0 },
+  // trotoar selatan (z ≈ 9,6) — paling lega
+  { id: 'nia', preset: 'warga3', name: 'Dik Nia', hour: [7, 19], speed: 1.2,
+    route: [{ x: 34, z: 9.6 }, { x: -32, z: 9.6 }], from: 0.3 },
+  // menyeberang lewat dua zebra (x = -6 dan 12,5)
+  { id: 'bram', preset: 'raga', name: 'Bram', hour: [6.5, 21], speed: 1.18, loop: true,
+    route: [{ x: -6, z: -0.6 }, { x: 12.5, z: -0.6 }, { x: 12.5, z: 9.6 }, { x: -6, z: 9.6 }], from: 0.42 },
+  // alun-alun mengelilingi pendopo
+  { id: 'har', preset: 'pebri', name: 'Pak Har', hour: [6, 22], speed: 1.05, loop: true,
+    route: [{ x: -6, z: -2.6 }, { x: 12, z: -2.6 }, { x: 12, z: -11.4 }, { x: -6, z: -11.4 }], from: 0 },
+  // taman kota
+  { id: 'sari', preset: 'ilma', name: 'Sari', hour: [6, 20], speed: 1.1,
+    route: [{ x: 16, z: 17.5 }, { x: 31, z: 17.5 }], from: 0.45 },
+  // depan pasar
+  { id: 'joko', preset: 'bara', name: 'Joko', hour: [5.5, 18], speed: 1.0,
+    route: [{ x: -34, z: -0.5 }, { x: -24, z: -0.5 }], from: 0.2 },
+  // pematang sawah
+  { id: 'wati', preset: 'kanz', name: 'Wati', hour: [6, 17], speed: 1.18,
+    route: [{ x: 2, z: -21.5 }, { x: 30, z: -21.5 }], from: 0.75 },
+];
+
+/**
+ * Rute lalu-lalang. `loop` = memutar; selain itu bolak-balik (ping-pong).
+ * `from` = posisi awal (0..1) supaya warga tidak berbaris rapi.
+ * Garis rute dipilih setelah memindai tabrakan (tumbuhan/tiang) di kota, dan
+ * warga mengelak sendiri kalau ada halangan mendadak.
+ */
+
+/** Variasi penampilan supaya dua warga tidak identik. */
+function randomLook(preset) {
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  return {
+    ...preset,
+    skin: pick(PALETTE.skin),
+    hair: pick(PALETTE.hair),
+    shirt: pick(PALETTE.shirt),
+    pants: pick(PALETTE.pants),
+  };
+}
 
 export class NPCManager {
   constructor(scene, world) {
@@ -61,6 +113,49 @@ export class NPCManager {
         wander: e.wander || 2,
       });
     }
+
+    // warga yang lalu-lalang mengikuti rute
+    for (const wd of WALKERS) this.addWalker(wd);
+  }
+
+  /** Tambah warga berute (trotoar, alun-alun, taman, pematang sawah). */
+  addWalker(def) {
+    // geser titik rute yang kebetulan kena pohon/tiang supaya tidak tersangkut
+    const route = def.route.map((p) => findFreeSpot(p.x, p.z, NPC_RADIUS, this.world));
+    if (def.back) route.reverse();
+    const start = Math.max(0, Math.min(route.length - 1, Math.floor(route.length * (def.from ?? 0))));
+    const p0 = route[start];
+    const rig = buildCharacter(randomLook(CHARACTER_PRESETS[def.preset] || CHARACTER_PRESETS.warga1));
+    const anim = new Animator(rig);
+    rig.root.position.set(p0.x, 0, p0.z);
+    rig.root.rotation.y = 0;
+    rig.root.visible = false;
+    this.scene.add(rig.root);
+    this.npcs.push({
+      id: def.id,
+      rig,
+      anim,
+      name: def.name,
+      candidate: null,
+      place: null,
+      hour: def.hour || [5, 22],
+      anchor: { x: p0.x, z: p0.z },
+      pos: new THREE.Vector3(p0.x, 0, p0.z),
+      target: null,
+      wait: 0,
+      wander: 0,
+      facing: 0,
+      visible: false,
+      speed: 0,
+      // khusus warga lalu-lalang
+      route,
+      rtIndex: (start + 1) % route.length,
+      loop: !!def.loop,
+      rtDir: 1,
+      speedBase: def.speed ?? WALK_SPEED,
+      pause: Math.random() * 1.5,
+      walker: true,
+    });
   }
 
   add(id, presetName, opts) {
@@ -129,6 +224,7 @@ export class NPCManager {
   }
 
   updateOne(n, dt, playerPos) {
+    if (n.walker) return this.updateWalker(n, dt, playerPos);
     const distToPlayer = Math.hypot(n.pos.x - playerPos.x, n.pos.z - playerPos.z);
     // berhenti & menoleh kalau pemain dekat
     if (distToPlayer < 2.4) {
@@ -189,6 +285,98 @@ export class NPCManager {
     n.anim.speed = n.speed;
     const wantState = n.speed > 0.25 ? 'walk' : 'idle';
     n.anim.setState(wantState);
+    n.anim.update(dt);
+  }
+
+  /**
+   * Warga lalu-lalang: menyusuri rute, berhenti sebentar di ujung rute,
+   * dan minggir kalau pemain berdiri tepat di jalurnya.
+   */
+  updateWalker(n, dt, playerPos) {
+    const route = n.route;
+    let t = route[n.rtIndex];
+    let dx = t.x - n.pos.x;
+    let dz = t.z - n.pos.z;
+    let d = Math.hypot(dx, dz);
+
+    // sudah sampai: lanjut ke titik berikutnya (memutar atau berbalik)
+    if (d < 0.7) {
+      if (n.loop) {
+        n.rtIndex = (n.rtIndex + 1) % route.length;
+        n.pause = Math.random() < 0.35 ? 0.6 + Math.random() * 1.6 : 0;
+      } else {
+        if (n.rtIndex + n.rtDir >= route.length || n.rtIndex + n.rtDir < 0) {
+          n.rtDir *= -1;
+          n.pause = 1.2 + Math.random() * 2.4;   // berhenti, lihat sekeliling
+        }
+        n.rtIndex += n.rtDir;
+      }
+      t = route[Math.max(0, Math.min(route.length - 1, n.rtIndex))];
+      dx = t.x - n.pos.x;
+      dz = t.z - n.pos.z;
+      d = Math.hypot(dx, dz) || 1;
+    }
+
+    const want = Math.atan2(dx, dz);
+    n.facing += this.angleLerp(n.facing, want) * Math.min(1, 5 * dt);
+
+    n.pause = Math.max(0, n.pause - dt);
+    const distToPlayer = Math.hypot(n.pos.x - playerPos.x, n.pos.z - playerPos.z);
+    // pelankan langkah kalau pemain menghalangi, lalu jalan lagi
+    const blockedByPlayer = distToPlayer < 0.7;
+    const wantSpeed = n.pause > 0 || blockedByPlayer ? 0 : n.speedBase;
+    n.speed += (wantSpeed - n.speed) * Math.min(1, 4 * dt);
+
+    if (n.speed > 0.02) {
+      const step = n.speed * dt;
+      const nx = n.pos.x + (dx / d) * step;
+      const nz = n.pos.z + (dz / d) * step;
+      // boleh lewat kalau tidak menabrak tembok/pohon DAN tidak menabrak pemain
+      const free = (x, z) => {
+        if (Math.hypot(x - playerPos.x, z - playerPos.z) < 0.82) return null;
+        const r = resolveCircle(x, z, NPC_RADIUS, this.world);
+        if (isBlocked(r.x, r.z, NPC_RADIUS * 0.9, this.world)) return null;
+        if (Math.hypot(r.x - playerPos.x, r.z - playerPos.z) < 0.78) return null;
+        return r;
+      };
+      // tegak lurus arah jalan, untuk mengelak pohon/tiang/pemain
+      const px = -(dz / d);
+      const pz = dx / d;
+      let res = free(nx, nz);
+      for (const off of [0.55, -0.55, 1.1, -1.1, 1.7, -1.7]) {
+        if (res) break;
+        res = free(nx + px * off, nz + pz * off);
+      }
+      if (res) {
+        n.pos.x = res.x;
+        n.pos.z = res.z;
+      } else {
+        // benar-benar buntu: lewati titik rute ini
+        n.rtIndex = (n.rtIndex + (n.loop ? 1 : n.rtDir) + route.length) % route.length;
+        n.speed *= 0.4;
+      }
+    }
+
+    // jangan bertumpuk dengan warga lain yang juga berjalan
+    for (const o of this.npcs) {
+      if (o === n || !o.walker || !o.visible) continue;
+      const sx = n.pos.x - o.pos.x;
+      const sz = n.pos.z - o.pos.z;
+      const sd = Math.hypot(sx, sz);
+      if (sd > 0.0001 && sd < 0.78) {
+        const push = (0.78 - sd) * 0.5;
+        n.pos.x += (sx / sd) * push;
+        n.pos.z += (sz / sd) * push;
+      }
+    }
+
+    if (distToPlayer < 3.2) n.anim.lookAt(new THREE.Vector3(playerPos.x, 1.55, playerPos.z), 0.7);
+    else n.anim.lookAt(null, 0);
+
+    n.rig.root.position.set(n.pos.x, 0, n.pos.z);
+    n.rig.root.rotation.y = n.facing;
+    n.anim.speed = n.speed;
+    n.anim.setState(n.speed > 0.2 ? 'walk' : 'idle');
     n.anim.update(dt);
   }
 

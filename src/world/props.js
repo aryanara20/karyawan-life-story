@@ -485,7 +485,9 @@ export function car(w, x, z, rot = 0, color) {
 }
 
 export function angkot(w, x, z, rot = 0) {
-  const g = car(w, 0, 0, 0, M.accentBlue());
+  // kirim posisi asli ke car(): dulu memakai (0,0) sehingga angkot membuat
+  // kotak tabrakan tak terlihat di tengah kota (0,0).
+  const g = car(w, x, z, rot, M.accentBlue());
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   // atap & tulisan

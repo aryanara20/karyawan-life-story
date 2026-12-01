@@ -46,7 +46,14 @@ export class UI {
         <div id="hud-prompt" class="prompt hidden"></div>
         <div id="hud-toast" class="toast hidden"></div>
 
+        <div class="map-card" id="map-card">
+          <canvas id="hud-map"></canvas>
+          <div class="map-caption" id="hud-map-caption">Saranjana</div>
+        </div>
+
         <div id="hud-actions">
+          <button data-act="phone" title="Ponsel (P)">📱</button>
+          <button data-act="map" title="Peta (M)">🗺️</button>
           <button data-act="inventory" title="Tas (I)">🎒</button>
           <button data-act="relations" title="Hubungan (R)">💗</button>
           <button data-act="career" title="Karier (K)">📈</button>
@@ -95,6 +102,8 @@ export class UI {
 
     this.$('dlg-close').onclick = () => this.closeDialog();
     this.$('panel-close').onclick = () => this.closePanel();
+    this.mapCanvas = this.$('hud-map');
+    this.mapCaption = this.$('hud-map-caption');
     this.statsEl = this.$('hud-stats');
     this.statBars = {};
     for (const [key, label, color] of [
@@ -272,5 +281,53 @@ export class UI {
 
   isOverlayOpen() {
     return !this.overlayEl.classList.contains('hidden');
+  }
+
+  /* -------------------------------- ponsel -------------------------------- */
+
+  /**
+   * Tampilkan HP sebagai pusat semua fitur.
+   * @param {object} o { time, status, greet, apps, onApp, onClose }
+   */
+  phone(o) {
+    const apps = o.apps || [];
+    const inner = this.overlay(`
+      <div class="phone" role="dialog" aria-label="Ponsel">
+        <div class="phone-notch"></div>
+        <div class="phone-status">
+          <span class="phone-time">${o.time}</span>
+          <span class="phone-status-right">${o.status || ''}</span>
+        </div>
+        <div class="phone-body">
+          <div class="phone-hello">${o.greet || 'Halo'}<span class="phone-sub">${o.sub || ''}</span></div>
+          <div class="app-grid">
+            ${apps.map((a) => `
+              <button class="app" data-app="${a.id}" title="${a.hint || a.label}">
+                <span class="app-icon">${a.icon}</span>
+                <span class="app-name">${a.label}</span>
+                ${a.badge ? `<span class="app-badge">${a.badge}</span>` : ''}
+              </button>`).join('')}
+          </div>
+        </div>
+        <button class="phone-close" id="phone-close" title="Tutup (Esc)">✕</button>
+        <div class="phone-home" id="phone-home" title="Tutup"></div>
+      </div>`);
+
+    const close = () => {
+      this.closeOverlay();
+      if (o.onClose) o.onClose();
+    };
+    inner.querySelectorAll('[data-app]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.app;
+        this.closeOverlay();
+        if (o.onApp) o.onApp(id);
+      };
+    });
+    const x = inner.querySelector('#phone-close');
+    if (x) x.onclick = close;
+    const home = inner.querySelector('#phone-home');
+    if (home) home.onclick = close;
+    return inner;
   }
 }

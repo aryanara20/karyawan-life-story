@@ -641,6 +641,10 @@ async function renderGame() {
   const npcs = new NPCManager(scene, city.world);
   // pakai jam tertentu supaya NPC muncul
   npcs.update(0.016, player.pos, hour, true);
+  // kendaraan lalu-lalang (posisi awal, tanpa animasi)
+  const { Traffic } = await import('../src/game/traffic.js');
+  const traffic = new Traffic(scene);
+  traffic.update(0.016, player.pos);
   // paksa semua terlihat untuk pemeriksaan tata letak
   for (const n of npcs.npcs) {
     n.rig.root.visible = true;
@@ -680,7 +684,7 @@ async function renderGame() {
     shadowRadius: 10,
   });
   r.toPNG(OUT);
-  console.log(JSON.stringify({ scene: 'game', out: OUT, tris: r.triCount, npcs: npcs.npcs.length, hour, weather: wx.id }));
+  console.log(JSON.stringify({ scene: 'game', out: OUT, tris: r.triCount, npcs: npcs.npcs.length, vehicles: traffic.vehicles.length, hour, weather: wx.id }));
 }
 
 const scenes = { city: renderCity, char: renderChar, game: renderGame };

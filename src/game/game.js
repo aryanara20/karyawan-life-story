@@ -14,6 +14,8 @@ import { NPCManager } from './npcs.js';
 import { UI } from './ui.js';
 import { GameState } from './state.js';
 import { Weather } from '../world/weather.js';
+import { Traffic } from './traffic.js';
+import { MiniMap, drawCityMap, fitScale, bearing, nearestPlace } from './minimap.js';
 import { susunKata, mancing, masak, workTyping } from './minigames.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
@@ -119,6 +121,9 @@ export class Game {
     this.player = new Player(this.world, {});
     this.scene.add(this.player.rig.root);
     this.npcs = new NPCManager(this.scene, this.world);
+    this.traffic = new Traffic(this.scene);
+    this.minimap = new MiniMap(this.ui.mapCanvas, { size: window.innerWidth < 760 ? 96 : 148, span: 52 });
+    this.minimapTick = 0;
 
     ui.setLoading(0.85, 'Menyiapkan buku harian…');
     await raf();
@@ -209,6 +214,8 @@ export class Game {
       if (e.code === 'KeyR') this.openRelations();
       if (e.code === 'KeyK') this.openCareer();
       if (e.code === 'KeyH') this.openHelp();
+      if (e.code === 'KeyP') this.togglePhone();
+      if (e.code === 'KeyM') this.openMap();
       if (e.code === 'Space' && this.modalOpen) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => {
@@ -254,6 +261,8 @@ export class Game {
 
   bindGlobalKeys() {
     // tombol HUD
+    this.ui.actions.phone.onclick = () => this.togglePhone();
+    this.ui.actions.map.onclick = () => this.openMap();
     this.ui.actions.inventory.onclick = () => this.openInventory();
     this.ui.actions.relations.onclick = () => this.openRelations();
     this.ui.actions.career.onclick = () => this.openCareer();
@@ -293,6 +302,7 @@ export class Game {
       state.advance(dt * CONFIG.minutesPerRealSecond * (this.timeScale || 1));
       this.player.update(dt, this.input);
       this.npcs.update(dt, this.player.pos, state.hourFloat, false);
+      if (this.traffic) this.traffic.update(dt, this.player.pos);
     } else {
       this.player.anim.update(dt * 0.4);
     }
@@ -310,6 +320,7 @@ export class Game {
     this.stage.updateEnvironment(dt);
     this.stage.updateRain(dt);
     this.updateNightLights(state.hourFloat);
+    if (this.traffic) this.traffic.setNight(this.stage.night);
 
     // HUD
     this.state.weather = { id: wx.id, name: wx.name, icon: wx.icon };
@@ -329,6 +340,7 @@ export class Game {
 
     this.updateLabels();
     this.updatePrompt();
+    this.updateMiniMap(dt);
 
     // otomatis simpan saat ganti hari
     const day = state.day;
@@ -895,12 +907,204 @@ export class Game {
     this.pause(true);
   }
 
+
+  /* ================================ mini-map ================================ */
+  updateMiniMap(dt) {
+    if (!this.minimap || !this.minimap.ready) return;
+    const list = [];
+    if (this.npcs) {
+      for (const n of this.npcs.npcs) {
+        if (!n.visible) continue;
+        list.push({ x: n.pos.x, z: n.pos.z, candidate: !!n.candidate });
+      }
+    }
+    this.minimap.draw(dt, {
+      player: { x: this.player.pos.x, z: this.player.pos.z, facing: this.player.facing },
+      npcs: list,
+      vehicles: this.traffic ? this.traffic.points() : [],
+      night: !!(this.stage && this.stage.night),
+    });
+    if (this.frame % 30 === 0 && this.ui.mapCaption) {
+      const near = nearestPlace(this.player.pos);
+      this.ui.mapCaption.textContent = `${near.place.icon} ${near.place.name} · ${Math.round(near.dist)} m`;
+    }
+  }
+
+  /** Jam dinding dalam format HH:MM. */
+  clockText() {
+    const h = this.state.hour;
+    const m = this.state.minute;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
+  /* ================================== HP ================================== */
+  togglePhone() {
+    if (this.phoneOpen) {
+      this.phoneOpen = false;
+      this.ui.closeOverlay();
+      return;
+    }
+    if (this.ui.isOverlayOpen()) return;   // overlay lain (minigame) sedang jalan
+    this.openPhone();
+  }
+
+  openPhone() {
+    const state = this.state;
+    const wx = state.weather || { icon: '☀️', name: 'Cerah' };
+    const near = nearestPlace(this.player.pos);
+    const battery = Math.max(3, Math.round(state.stats.energy));
+    const apps = [
+      { id: 'map', icon: '🗺️', label: 'Peta', hint: 'Peta kota & daftar tempat' },
+      { id: 'messages', icon: '💬', label: 'Pesan', hint: 'Jurnal harian & kabar warga',
+        badge: state.notes.length ? Math.min(9, state.notes.length) : 0 },
+      { id: 'inventory', icon: '🎒', label: 'Tas', hint: 'Barang bawaan (I)' },
+      { id: 'relations', icon: '💗', label: 'Hubungan', hint: 'Hati warga Saranjana (R)' },
+      { id: 'career', icon: '📈', label: 'Karier', hint: 'Jabatan & performa (K)' },
+      { id: 'wallet', icon: '💳', label: 'Dompet', hint: 'Uang, gaji, biaya hidup' },
+      { id: 'housing', icon: '🏠', label: 'Tinggal', hint: 'Pindah kos/kontrakan/rumah' },
+      { id: 'help', icon: '❔', label: 'Bantuan', hint: 'Cara bermain (H)' },
+      { id: 'menu', icon: '⚙️', label: 'Menu', hint: 'Simpan, kecepatan waktu, kualitas' },
+    ];
+    this.phoneOpen = true;
+    this.ui.phone({
+      time: this.clockText(),
+      status: `${wx.icon} ${wx.name} · 🔋${battery}%`,
+      greet: `Halo, ${state.careerInfo.title}`,
+      sub: `Hari ${state.day} · dekat ${near.place.name} (${Math.round(near.dist)} m)`,
+      apps,
+      onApp: (id) => {
+        this.phoneOpen = false;
+        this.phoneApp(id);
+      },
+      onClose: () => { this.phoneOpen = false; },
+    });
+  }
+
+  phoneApp(id) {
+    switch (id) {
+      case 'map': return this.openMap();
+      case 'messages': return this.openMessages();
+      case 'inventory': return this.openInventory();
+      case 'relations': return this.openRelations();
+      case 'career': return this.openCareer();
+      case 'wallet': return this.openWallet();
+      case 'housing': return this.openHousing();
+      case 'help': return this.openHelp();
+      case 'menu': return this.toggleMenu();
+      default: return undefined;
+    }
+  }
+
+  /* ================================= peta ================================= */
+  openMap() {
+    this.phoneOpen = false;
+    const state = this.state;
+    const near = nearestPlace(this.player.pos);
+    const body = this.ui.panel('Peta Saranjana', `
+      <div class="panel-money">Kamu di dekat <b>${near.place.icon} ${near.place.name}</b> · ${Math.round(near.dist)} m
+        · utara selalu di atas</div>
+      <div class="map-wrap"><canvas id="map-canvas"></canvas></div>
+      <div class="map-side" id="map-side"></div>
+      <div class="panel-foot"><span class="dim">Segitiga hijau = kamu. Titik merah = warga,
+        titik jingga = kandidat. Kotak gelap = kendaraan di Jalan Utama.</span></div>`);
+
+    const wrap = body.querySelector('.map-wrap');
+    const cv = body.querySelector('#map-canvas');
+    const W = Math.max(300, Math.min(680, (window.innerWidth || 900) - 120));
+    const H = Math.round(W * 0.74);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let ctx = null;
+    try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
+    if (!ctx) {
+      if (wrap) wrap.innerHTML = '<div class="dim">Peramban ini tidak bisa menggambar peta (Canvas 2D mati).</div>';
+    } else {
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      cv.style.width = W + 'px';
+      cv.style.height = H + 'px';
+      ctx.scale(dpr, dpr);
+      const npcs = this.npcs ? this.npcs.npcs.filter((n) => n.visible)
+        .map((n) => ({ x: n.pos.x, z: n.pos.z, candidate: !!n.candidate })) : [];
+      drawCityMap(ctx, {
+        width: W, height: H,
+        scale: fitScale(W, H),
+        cx: 0, cz: 0,
+        player: { x: this.player.pos.x, z: this.player.pos.z, facing: this.player.facing },
+        npcs,
+        vehicles: this.traffic ? this.traffic.points() : [],
+        labels: true,
+        theme: this.stage && this.stage.night ? 'night' : 'day',
+      });
+    }
+
+    // daftar tempat: terdekat lebih dulu
+    const side = body.querySelector('#map-side');
+    if (side) {
+      const rows = PLACES
+        .map((p) => ({ p, ...bearing(this.player.pos, p) }))
+        .sort((a, b2) => a.dist - b2.dist)
+        .map(({ p, dist, dir }) => `
+          <div class="map-row ${p.id === near.place.id ? 'near' : ''}">
+            <span class="m-icon">${p.icon}</span>
+            <span>${p.name}</span>
+            <span class="map-dist">${Math.round(dist)} m</span>
+            <span class="map-dir" title="arah mata angin">${dir}</span>
+          </div>`).join('');
+      side.innerHTML = rows;
+    }
+    return body;
+  }
+
+  /* ================================ pesan ================================ */
+  openMessages() {
+    this.phoneOpen = false;
+    const state = this.state;
+    const rows = state.notes.slice(0, 16).map((n) => `
+      <div class="chat-row">
+        <span class="chat-ava">${n.text.includes('Cuaca') ? '🌤️' : n.text.includes('Gaji') || n.text.includes('gaji') ? '💵' : '📝'}</span>
+        <div>
+          <div class="chat-bubble">${n.text}</div>
+          <div class="chat-meta">Hari ${n.day} · ${String(n.hour ?? 0).padStart(2, '0')}:00</div>
+        </div>
+      </div>`).join('');
+    const wx = state.weather || { icon: '☀️', name: 'Cerah' };
+    const near = nearestPlace(this.player.pos);
+    this.ui.panel('Pesan & Jurnal', `
+      <div class="panel-money">Cuaca: <b>${wx.icon} ${wx.name}</b> · Sekarang di dekat ${near.place.name}</div>
+      <div class="chat">${rows || '<div class="dim">Belum ada pesan. Jalan-jalan dulu, nanti ada kabar.</div>'}</div>
+      <div class="panel-foot"><span class="dim">Catatan baru muncul saat kamu kerja, absen, makan, atau cuaca berubah.</span></div>`);
+  }
+
+  /* ================================ dompet ================================ */
+  openWallet() {
+    this.phoneOpen = false;
+    const s = this.state;
+    const info = s.careerInfo;
+    const home = s.homeInfo;
+    this.ui.panel('Dompet & Keuangan', `
+      <div class="money-grid">
+        <div class="money-box"><span>Uang tunai</span><b>${rupiah(s.stats.money)}</b></div>
+        <div class="money-box"><span>Gaji</span><b>${rupiah(info.salary)}</b><span>/bulan</span></div>
+        <div class="money-box"><span>Biaya hidup</span><b>${rupiah(home.cost)}</b><span>/bulan · ${home.name}</span></div>
+        <div class="money-box"><span>Shift selesai</span><b>${s.career.shiftsWorked}</b><span>±Rp${Math.round(info.salary / 22).toLocaleString('id-ID')}/shift</span></div>
+        <div class="money-box"><span>Hadir / tidak masuk</span><b>${s.career.attendance} / ${s.career.missed}</b><span>hari</span></div>
+        <div class="money-box"><span>Performa</span><b>${Math.round(s.career.performance)}</b><span>untuk naik jabatan</span></div>
+      </div>
+      <div class="panel-foot"><span class="dim">Gaji dihitung per shift (1/22 gaji bulanan). Biaya hidup dipotong tiap 30 hari.</span></div>`);
+  }
+
   openHelp() {
     this.ui.panel('Cara Bermain', `
       <div class="help">
         <p><b>Tujuan:</b> bertahan hidup, naik jabatan, dan menemukan seseorang untuk pulang.</p>
         <p><b>Gerak:</b> WASD / panah, atau klik tanah. <b>Shift</b> untuk berlari.</p>
-        <p><b>E</b> berinteraksi · <b>I</b> tas · <b>R</b> hubungan · <b>K</b> karier · <b>Esc</b> menu.</p>
+        <p><b>E</b> berinteraksi · <b>P</b> ponsel · <b>M</b> peta · <b>I</b> tas ·
+          <b>R</b> hubungan · <b>K</b> karier · <b>H</b> bantuan · <b>Esc</b> menu.</p>
+        <p><b>Ponsel</b> (📱) adalah pusat semua fitur: peta, pesan/jurnal, tas,
+          hubungan, karier, dompet, tempat tinggal, bantuan, dan menu. Di kiri bawah
+          ada mini-map yang mengikuti langkahmu, juga bisa diperbesar lewat <b>M</b>.</p>
+        <p>Warga Saranjana lalu-lalang di trotoar, menyeberang di zebra, dan
+          kendaraan lewat di Jalan Utama — mereka berhenti kalau kamu menghalangi.</p>
         <p><b>Rutinitas:</b> absen sebelum 08.00, kerja sampai 17.00, lalu bebas. Tidur di kos untuk memulai hari baru.</p>
         <p>Energi habis membuatmu tidak bisa kerja. Mood rendah membuat hati susah naik.</p>
         <p>Pasangan hanya satu (monogami). Maksimal tiga anak. Tidak ada pertarungan, tidak ada konten dewasa.</p>
@@ -909,6 +1113,11 @@ export class Game {
   }
 
   toggleMenu() {
+    if (this.phoneOpen) {
+      this.phoneOpen = false;
+      this.ui.closeOverlay();
+      return;
+    }
     if (this.ui.isPanelOpen()) { this.ui.closePanel(); this.pause(false); return; }
     if (this.ui.isDialogOpen()) { this.ui.closeDialog(); return; }
     const body = this.ui.panel('Menu', `

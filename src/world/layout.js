@@ -132,9 +132,10 @@ export function buildCity() {
   w.group.add(PR.motorbike(w, -24.6, 21.6, Math.PI * 0.9, M.black()));
   w.group.add(PR.motorbike(w, 11.2, 12.2, 1.4, M.fabricGreen()));
   w.group.add(PR.motorbike(w, -35.4, -20.5, 0.8, M.accentBlue()));
-  w.group.add(PR.angkot(w, 27, 8.9, Math.PI));
-  w.group.add(PR.car(w, -19, 8.9, 0, M.accentRed()));
-  w.group.add(PR.truck(w, 29.5, 2.6, -Math.PI / 2));
+  // kendaraan terparkir — diletakkan di luar lajur lalu-lintas (traffic.js)
+  w.group.add(PR.angkot(w, 26.5, 13.6, Math.PI));
+  w.group.add(PR.car(w, 14.5, 12.4, Math.PI / 2, M.accentRed()));
+  w.group.add(PR.truck(w, 33.5, -13.6, Math.PI / 2));
   w.group.add(PR.gerobak(w, -10.6, 11.6, 0.3));
 
   /* ---------------- Detail kecil ---------------- */

@@ -35,6 +35,8 @@ npm run build      # → dist/karyawan-life-story.html
 | Jalan | `WASD` / panah, atau klik tanah |
 | Lari | `Shift` |
 | Interaksi / bicara | `E` |
+| Ponsel (semua fitur) | `P` |
+| Peta kota | `M` |
 | Tas · Hubungan · Karier · Bantuan | `I` · `R` · `K` · `H` |
 | Menu (simpan/muat, kecepatan waktu ×1/×2/×4, kualitas) | `Esc` |
 
@@ -92,12 +94,51 @@ Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
 
 ---
 
+## Peta & ponsel
+
+![Peta Saranjana: jalan utama, sungai, dan pin semua tempat](docs/peta-saranjana.jpg)
+
+**Mini-map** di kiri bawah selalu mengikuti langkahmu (utara di atas): jalan,
+sungai, bangunan, titik warga, kendaraan, dan tempat terdekat. Tekan `M` atau
+ikon 🗺️ untuk peta besar — seluruh kota, pin nama tempat, jarak + arah mata
+angin tiap tempat (U/TL/T/TG/S/BD/B/BL), skala 10 m, dan penanda "kamu di sini".
+
+**Ponsel** (`P` atau 📱) adalah pusat semua fitur, jadi tidak perlu menghafal
+tombol:
+
+| Aplikasi | Isi |
+| --- | --- |
+| 🗺️ Peta | peta besar + daftar 16 tempat terurut jarak |
+| 💬 Pesan | jurnal harian, kabar cuaca, catatan gaji — seperti chat |
+| 🎒 Tas · 💗 Hubungan · 📈 Karier | sama dengan panel `I`/`R`/`K` |
+| 💳 Dompet | uang tunai, gaji, biaya hidup, jumlah shift, performa |
+| 🏠 Tinggal | pindah kos / kontrakan / rumah |
+| ❔ Bantuan · ⚙️ Menu | cara bermain, simpan, kecepatan waktu, kualitas |
+
+Jam dan cuaca di HP ikut berjalan, dan ikon 🔋 memakai energimu.
+
+## Warga yang lalu-lalang
+
+![Angkot, motor, dan warga di Jalan Utama](docs/kota-hidup.jpg)
+
+Selain 15 warga yang berjaga di tempatnya, ada **8 warga berute** yang menyusuri
+trotoar utara/selatan, mengelilingi pendopo alun-alun, menyisir taman, depan
+pasar, pematang sawah, dan **menyeberang lewat zebra** — bolak-balik sepanjang
+hari sesuai jadwal mereka. Mereka mengelak pohon/tiang, minggir kalau kamu
+menghalangi, dan berhenti sejenak di ujung rute.
+
+**6 kendaraan** (2 mobil, angkot, 3 motor) berjalan di lajur kirinya masing-masing
+di Jalan Utama, mengerem kalau kamu berdiri di depannya, dan menyalakan sorot
+lampu di aspal saat malam. Kendaraan terparkir (angkot, mobil, truk) diletakkan
+di luar lajur supaya tidak bertabrakan.
+
 ## Dunia
 
 Diorama satu kesatuan ±84×78 m: Jalan Utama, alun-alun berpendopo, kantor,
 gudang, pasar, sekolah, masjid, klinik, minimarket, warung, kos, kontrakan,
 sawah di utara, sungai + dermaga di selatan, taman kota. 24 titik interaksi,
-16 label tempat, 16 warga yang hidup sesuai jam.
+16 label tempat, 23 warga yang hidup sesuai jam (15 menetap + 8 lalu-lalang),
+dan 6 kendaraan yang lewat.
 
 **Kamera** perspektif FOV 29° (efek tele/ngecilkan distorsi), pitch 33°, yaw 26°,
 terkunci mengikuti pemain. Saat masuk kos/kantor, atap & dinding depan
@@ -155,7 +196,9 @@ src/game/data.js         seluruh data desain (karier, kandidat, item, resep)
 src/game/state.js        aturan permainan, waktu, ekonomi, simpan/muat
 src/game/player.js       gerak, tabrakan, interaksi
 src/game/npcs.js         warga: jadwal, mengembara, menoleh ke pemain
-src/game/ui.js           HUD, dialog, panel
+src/game/minimap.js      peta kota (canvas): mini-map HUD & panel peta besar
+src/game/traffic.js      kendaraan yang lewat di Jalan Utama
+src/game/ui.js           HUD, dialog, panel, ponsel
 src/game/minigames.js    susun kata, memancing, masak, rekap kerja
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
@@ -187,6 +230,9 @@ analisis awal & batasan lingkup ada di [`ANALYSIS.md`](ANALYSIS.md).
   masih berupa teks, bukan adegan khusus.
 * Interaksi memakai menu + jarak, belum ada objek yang bisa diangkat/dipindah.
 * Hujan berupa garis jatuh + kabut; belum ada genangan, cipratan, atau petir.
+* Kendaraan hanya lewat — belum bisa ditumpangi, dan belum ada lampu lalu lintas.
+* Peta bersifat skematik (bukan citra satelit) dan tidak bisa dipakai untuk
+  menandai sendiri lokasi tujuan.
 * Perangkat sangat lama tanpa WebGL2 akan melihat pesan fallback; kalau
   post-process gagal (layar hitam), game otomatis beralih ke render langsung.
 
