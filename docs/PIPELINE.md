@@ -163,13 +163,23 @@ pintu, dan jendela tidak pernah dihilangkan), dan yang berpindah adalah kamera.
   sajadah bergaris (masjid), papan tulis + bangku (sekolah), rak palet + troli
   (gudang), sofa + TV + dapur (rumah). Dinding, lantai, dan plafon-lampu dibuat
   oleh `shell()`; sisi depan sengaja terbuka agar kamera close-up bisa masuk.
-* Alur di `game.js`: `enterPlace(id)` → kalau `id` ada di `INTERIORS` (kos,
-  kantor) jalur lama dipakai; kalau tidak, `enterCloseUp(id)` memindahkan
-  `camRig` ke tengah ruangan (jarak 15–18 m, pitch 40°), menyembunyikan kota
-  (`setCityVisible(false)`), menyalakan `PointLight` hangat, dan menampilkan
-  bilah aksi (`UI.closeUp()`). `Esc` / `E` / tombol ✕ mengembalikan kamera ke
-  pemain. Perpindahan dibungkus `UI.fadeThrough()` supaya tidak terasa melompat
-  220 m.
+* **Kamar kos & kantor** dibangun terpisah di studio yang sama (`ENTERABLE`):
+  ruangan 5,2×4,4 m dan 8,6×6,4 m dengan perabot penuh, plus daftar tabrakan
+  perabot dan hotspot di dalam ruangan (kasur, meja, mesin absen, meja bos,
+  pantry, pintu). Saat masuk, pemain dipindah ke `room.spawn`, `player.world`
+  ditukar ke dunia kecil ruangan itu (`room.world`), dan `player.room` dibatasi
+  pada kotak ruangan — jadi pemain berjalan di dalam kamar, tidak bisa menembus
+  dinding, dan kota tetap tersembunyi.
+* Alur di `game.js`: `enterPlace(id)` → `rooms[id].enterable` ?
+  `enterRoom(id)` : `enterCloseUp(id)`. Close-up memindahkan `camRig` ke tengah
+  ruangan (jarak 15–18 m, pitch 40°) dan menampilkan bilah aksi
+  (`UI.closeUp()`). Keduanya membungkus perpindahan dengan `UI.fadeThrough()`
+  supaya tidak terasa melompat 300+ m, dan menyembunyikan kota lewat
+  `setCityVisible(false)`.
+* Saat berada di dalam ruangan, kamera tidak menempel ke pemain: `cameraFocus()`
+  memakai campuran 55 % titik tengah ruangan + 45 % pemain, supaya ruangan tetap
+  terbingkai. Mini-map dan panel peta memakai `mapPos()` (posisi pintu di kota),
+  bukan koordinat studio.
 * Aksi di dalam ruangan diambil dari hotspot tempat itu (`placeActions()`),
   jadi tombol "belanja", "makan", "ibadah", dan seterusnya tetap memakai
   `doAction()` yang sama — tidak ada logika game yang diduplikasi.

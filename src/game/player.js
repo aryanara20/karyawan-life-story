@@ -199,6 +199,13 @@ export class Player {
     const r = resolveCircle(x, z, BODY_RADIUS, this.world);
     // kalau setelah didorong masih tertanam (sudut sempit), jangan bergerak
     if (isBlocked(r.x, r.z, BODY_RADIUS * 0.92, this.world)) return { x, z };
+    // di dalam ruangan: jangan pernah lewat dinding
+    if (this.room) {
+      return {
+        x: Math.max(this.room.x0, Math.min(this.room.x1, r.x)),
+        z: Math.max(this.room.z0, Math.min(this.room.z1, r.z)),
+      };
+    }
     return { x: r.x, z: r.z };
   }
 

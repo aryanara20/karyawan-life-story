@@ -137,12 +137,24 @@ di luar lajur supaya tidak bertabrakan.
 ## Bangunan penuh & tampilan dalam
 
 Semua bangunan berdiri utuh dari luar — tidak ada atap atau dinding yang
-dipotong. Saat kamu mengetuk **Masuk** di depan warung, minimarket, pasar,
-klinik, masjid, sekolah, gudang, kontrakan, rumah Pak RT, atau rumah sakit,
-kamera berpindah ke **tampilan dalam**: ruangan diorama yang lengkap dengan
-perabotnya, dilihat dari dekat (jarak ±15 m, sudut 40°), lengkap dengan bilah
-aksi untuk tempat itu. Hanya **kamar kos** dan **kantor** yang benar-benar bisa
-dimasuki — di dua tempat itu kamera masuk ke ruangan aslinya di dalam kota.
+dipotong. Saat kamu menekan **Masuk** di depan sebuah bangunan, ada dua
+perlakuan:
+
+**1. Kamar kos & kantor — benar-benar dimasuki.** Kamera dan pemain pindah ke
+ruangan milik tempat itu (kamar kos dengan kasur, meja, lemari, jendela; kantor
+dengan dua meja kerja, meja bos, mesin absen, dan pantry). Kamu berjalan di
+dalamnya dengan WASD/tap, perabot punya tabrakan, dan titik interaksinya ada di
+dalam ruangan: **Kasur** (tidur), **Meja Kos** (belajar), **Mesin Absen**,
+**Meja Kerja MC**, **Ruang Zukerbek**, **Pantry**. Dekati **Pintu** untuk keluar
+kembali ke kota.
+
+**2. Tempat lain — tampilan dalam (close-up).** Warung, minimarket, pasar,
+klinik, masjid, sekolah, gudang, kontrakan, rumah Pak RT, dan rumah sakit
+menampilkan ruangan diorama yang lengkap dengan perabotnya dari dekat (jarak
+±15 m, sudut 40°) plus bilah aksi untuk tempat itu. Kota di sekelilingnya
+disembunyikan supaya pandangan bersih.
+
+![Kamar kos & kantor](docs/kamar-kantor.jpg)
 
 ![Tampilan dalam](docs/tampilan-dalam.jpg)
 
@@ -204,7 +216,7 @@ src/world/palette.js     palet warna + 10 "mood" per jam (langit, kabut, matahar
 src/world/weather.js     empat keadaan cuaca + transisi halus antar keadaan
 src/world/               tekstur kanvas, material, geometri, terrain,
                          props, bangunan, penggabungan statis, tata letak kota
-src/world/interiors.js   ruangan "tampilan dalam" untuk 10 bangunan (close-up)
+src/world/interiors.js   ruangan dalam: 10 close-up + kamar kos & kantor (dimasuki)
 src/characters/rig.js    rig 19 tulang + pembentukan tubuh (loft + skin weight)
 src/characters/animator.js  pose prosedural + IK kaki + kedip mata
 src/game/data.js         seluruh data desain (karier, kandidat, item, resep)

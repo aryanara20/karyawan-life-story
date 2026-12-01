@@ -270,7 +270,7 @@ function hexA(hex, a) {
 }
 
 export function batikTex(color = '#8a5a34', light = '#e8d3a8') {
-  return makeTex('batik', 256, (ctx, S) => {
+  return build('batik', 256, (ctx, S) => {
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, S, S);
     // garis miring halus

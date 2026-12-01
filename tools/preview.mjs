@@ -703,8 +703,24 @@ async function renderInterior() {
   const room = rooms[id];
   scene.updateMatrixWorld(true);
 
+  // opsional: pemain di dalam ruangan (sama seperti saat bermain)
+  let px = room.focus.x, pz = room.focus.z;
+  if (args.player) {
+    const { Player } = await import('../src/game/player.js');
+    const p = new Player(room.world || { colliders: [], circles: [] }, {});
+    px = room.spawn?.x ?? room.focus.x;
+    pz = room.spawn?.z ?? room.focus.z;
+    p.pos.set(px, 0, pz);
+    p.rig.root.position.copy(p.pos);
+    p.rig.root.rotation.y = Math.PI;
+    p.rig.root.updateMatrixWorld(true);
+    if (p.rig.skeleton) p.rig.skeleton.update();
+    scene.add(p.rig.root);
+    px = room.focus.x + (px - room.focus.x) * 0.45;
+    pz = room.focus.z + (pz - room.focus.z) * 0.45;
+  }
   const cam = makeCamera(
-    { x: room.focus.x, y: 1.1, z: room.focus.z },
+    { x: px, y: 1.1, z: pz },
     +(args.dist || room.camDist),
     (room.camYaw * 180) / Math.PI,
     +(args.pitch || (room.camPitch * 180) / Math.PI),

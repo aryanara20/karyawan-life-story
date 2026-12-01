@@ -209,16 +209,11 @@ export function buildCity() {
 
   /* ---------------- Hotspot interaksi ---------------- */
   const H = (def) => w.hotspot(def);
-  // Kos
+  // Kos & kantor: titik interaksi kasur/meja/mesin absen ada DI DALAM ruangan
+  // (lihat ENTERABLE di src/world/interiors.js), jadi di kota cukup pintunya.
   H({ id: 'kos_door', place: 'kos', x: -30, z: 21.6, radius: 2.2, label: 'Pintu Kos', icon: '🚪', actions: ['masuk'] });
-  H({ id: 'kos_bed', place: 'kos', x: -32.3, z: 18.5, radius: 1.9, label: 'Kasur', icon: '🛏️', actions: ['tidur'], inside: 'kos' });
-  H({ id: 'kos_study', place: 'kos', x: -31.4, z: 19.9, radius: 1.7, label: 'Meja Kos', icon: '📖', actions: ['belajar'], inside: 'kos' });
   // Kantor
   H({ id: 'kantor_door', place: 'kantor', x: 20.5, z: -0.9, radius: 2.3, label: 'Pintu Kantor', icon: '🚪', actions: ['masuk'] });
-  H({ id: 'kantor_absen', place: 'kantor', x: 20.5, z: -3.3, radius: 2.0, label: 'Mesin Absen', icon: '🕒', actions: ['absen'], inside: 'kantor' });
-  H({ id: 'kantor_desk', place: 'kantor', x: 19.6, z: -5.9, radius: 2.0, label: 'Meja Kerja MC', icon: '💻', actions: ['kerja'], inside: 'kantor' });
-  H({ id: 'kantor_boss', place: 'kantor', x: 24.3, z: -9.6, radius: 2.0, label: 'Ruang Zukerbek', icon: '👔', actions: ['lapor'], inside: 'kantor' });
-  H({ id: 'kantor_pantry', place: 'kantor', x: 24.6, z: -3.2, radius: 1.8, label: 'Pantry', icon: '☕', actions: ['ngopi'], inside: 'kantor' });
   // Gudang
   H({ id: 'gudang_dock', place: 'gudang', x: 32.5, z: -0.9, radius: 2.4, label: 'Gudang', icon: '📦', actions: ['masuk', 'susun_stok'] });
   // Warung

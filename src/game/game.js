@@ -8,7 +8,6 @@
 import * as THREE from '../../vendor/three.module.js';
 import { createStage } from '../core/stage.js';
 import { buildCity } from '../world/layout.js';
-import { setPartVisible } from '../world/mergeStatic.js';
 import { Player } from './player.js';
 import { NPCManager } from './npcs.js';
 import { UI } from './ui.js';
@@ -25,28 +24,6 @@ import { buildInteriors } from '../world/interiors.js';
 
 const rupiah = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
-/** Kotak ruangan dari tapak bangunan, diberi margin supaya badan tidak menembus. */
-function roomBox(fp, margin = 0.62) {
-  return {
-    x0: fp.x - fp.w / 2 + margin,
-    x1: fp.x + fp.w / 2 - margin,
-    z0: fp.z - fp.d / 2 + margin,
-    z1: fp.z + fp.d / 2 - margin,
-  };
-}
-
-/** Titik di dalam ruangan untuk cutaway. */
-const INTERIORS = {
-  kos: {
-    x: -31.2, z: 19.2, camDist: 17, door: { x: -30, z: 21.9 },
-    room: roomBox(MAP.footprints.kos),
-  },
-  kantor: {
-    x: 20.6, z: -3.9, camDist: 20, door: { x: 20.5, z: -0.6 },
-    room: roomBox(MAP.footprints.kantor),
-  },
-};
 
 /** Aksi hotspot → label tombol. */
 const ACTION_LABEL = {
@@ -225,6 +202,7 @@ export class Game {
         if (this.phoneOpen || this.ui.isPanelOpen() || this.ui.isDialogOpen() || this.ui.isOverlayOpen()) {
           this.toggleMenu();
         } else if (this.closeUp) this.exitCloseUp();
+        else if (this.inside) this.exitPlace();
         else this.toggleMenu();
       }
       if (e.code === 'KeyI') this.openInventory();
@@ -331,9 +309,9 @@ export class Game {
     // kamera
     const wantDist = this.closeUp
       ? this.closeUpDist
-      : this.inside ? INTERIORS[this.inside]?.camDist ?? 20 : 36;
+      : this.inside && this.rooms && this.rooms[this.inside] ? this.rooms[this.inside].camDist : 36;
     this.stage.camRig.dist += (wantDist - this.stage.camRig.dist) * Math.min(1, dt * 3);
-    this.stage.follow(dt, this.closeUp ? this.closeUpFocus : this.player.pos);
+    this.stage.follow(dt, this.cameraFocus());
 
     // siang–malam & cuaca: dihitung tiap frame supaya benar-benar berganti
     const minutes = this.modalOpen ? 0 : dt * CONFIG.minutesPerRealSecond * (this.timeScale || 1);
@@ -385,6 +363,9 @@ export class Game {
     if (this.closeUp && this.rooms && this.rooms[this.closeUp]) {
       return `Di dalam ${this.rooms[this.closeUp].name} — pilih tindakan, atau Esc/E untuk keluar.`;
     }
+    if (this.inside && this.rooms && this.rooms[this.inside]) {
+      return `Di dalam ${this.rooms[this.inside].name} — jalan ke kasur/meja, atau ke pintu untuk keluar.`;
+    }
     const h = this.state.hourFloat;
     const hint = SCHEDULE_HINTS.find((s) => h >= s.from && h < s.to);
     return hint ? hint.text : 'Waktu bebas.';
@@ -395,7 +376,7 @@ export class Game {
     if (this.modalOpen) { this.ui.hidePrompt(); return; }
     if (this.closeUp) { this.activeHotspot = null; this.activeNpc = null; this.ui.hidePrompt(); return; }
     const npc = this.npcs.near;
-    const hs = this.player.nearestHotspot(this.city.hotspots);
+    const hs = this.player.nearestHotspot(this.hotspotList());
     this.activeHotspot = hs;
     this.activeNpc = npc;
     if (npc) {
@@ -417,7 +398,7 @@ export class Game {
     if (this.modalOpen) return;
     if (this.ui.isDialogOpen()) { this.ui.closeDialog(); return; }
     if (this.npcs.near) return this.talkToNpc(this.npcs.near);
-    const hs = this.activeHotspot || this.player.nearestHotspot(this.city.hotspots);
+    const hs = this.activeHotspot || this.player.nearestHotspot(this.hotspotList());
     if (!hs) return;
     const actions = hs.actions && hs.actions.length ? hs.actions : ['lihat'];
     if (actions.length === 1) return this.doAction(hs, actions[0]);
@@ -947,14 +928,15 @@ export class Game {
         list.push({ x: n.pos.x, z: n.pos.z, candidate: !!n.candidate });
       }
     }
+    const mapPos = this.mapPos();
     this.minimap.draw(dt, {
-      player: { x: this.player.pos.x, z: this.player.pos.z, facing: this.player.facing },
+      player: { x: mapPos.x, z: mapPos.z, facing: this.player.facing },
       npcs: list,
       vehicles: this.traffic ? this.traffic.points() : [],
       night: !!(this.stage && this.stage.night),
     });
     if (this.frame % 30 === 0 && this.ui.mapCaption) {
-      const near = nearestPlace(this.player.pos);
+      const near = nearestPlace(mapPos);
       this.ui.mapCaption.textContent = `${near.place.icon} ${near.place.name} · ${Math.round(near.dist)} m`;
     }
   }
@@ -980,7 +962,8 @@ export class Game {
   openPhone() {
     const state = this.state;
     const wx = state.weather || { icon: '☀️', name: 'Cerah' };
-    const near = nearestPlace(this.player.pos);
+    const mapAt = this.mapPos();
+    const near = nearestPlace(mapAt);
     const battery = Math.max(3, Math.round(state.stats.energy));
     const apps = [
       { id: 'map', icon: '🗺️', label: 'Peta', hint: 'Peta kota & daftar tempat' },
@@ -1028,7 +1011,8 @@ export class Game {
   openMap() {
     this.phoneOpen = false;
     const state = this.state;
-    const near = nearestPlace(this.player.pos);
+    const mapAt = this.mapPos();
+    const near = nearestPlace(mapAt);
     const body = this.ui.panel('Peta Saranjana', `
       <div class="panel-money">Kamu di dekat <b>${near.place.icon} ${near.place.name}</b> · ${Math.round(near.dist)} m
         · utara selalu di atas</div>
@@ -1058,7 +1042,7 @@ export class Game {
         width: W, height: H,
         scale: fitScale(W, H),
         cx: 0, cz: 0,
-        player: { x: this.player.pos.x, z: this.player.pos.z, facing: this.player.facing },
+        player: { x: mapAt.x, z: mapAt.z, facing: this.player.facing },
         npcs,
         vehicles: this.traffic ? this.traffic.points() : [],
         labels: true,
@@ -1070,7 +1054,7 @@ export class Game {
     const side = body.querySelector('#map-side');
     if (side) {
       const rows = PLACES
-        .map((p) => ({ p, ...bearing(this.player.pos, p) }))
+        .map((p) => ({ p, ...bearing(mapAt, p) }))
         .sort((a, b2) => a.dist - b2.dist)
         .map(({ p, dist, dir }) => `
           <div class="map-row ${p.id === near.place.id ? 'near' : ''}">
@@ -1097,7 +1081,8 @@ export class Game {
         </div>
       </div>`).join('');
     const wx = state.weather || { icon: '☀️', name: 'Cerah' };
-    const near = nearestPlace(this.player.pos);
+    const mapAt = this.mapPos();
+    const near = nearestPlace(mapAt);
     this.ui.panel('Pesan & Jurnal', `
       <div class="panel-money">Cuaca: <b>${wx.icon} ${wx.name}</b> · Sekarang di dekat ${near.place.name}</div>
       <div class="chat">${rows || '<div class="dim">Belum ada pesan. Jalan-jalan dulu, nanti ada kabar.</div>'}</div>
@@ -1137,8 +1122,11 @@ export class Game {
         <p><b>Masuk ke bangunan:</b> berdiri di depan warung, minimarket, pasar,
           klinik, masjid, sekolah, gudang, kontrakan, rumah Pak RT, atau rumah sakit,
           tekan <b>E</b> lalu pilih <b>Masuk</b> — kamera pindah ke tampilan dalam
-          ruangan itu (tutup dengan <b>Esc</b>, <b>E</b>, atau ✕). Kos dan kantor
-          benar-benar bisa dimasuki: kamera masuk ke kamar/ruangannya.</p>
+          ruangan itu (tutup dengan <b>Esc</b>, <b>E</b>, atau ✕). <b>Kos</b> dan
+          <b>kantor</b> lebih dari itu: kamu benar-benar masuk — kamar kos punya
+          kasur, meja, dan lemari; kantor punya mesin absen, meja kerja, ruang bos,
+          dan pantry. Jalan di dalamnya dengan WASD, dekati perabotnya, dan kembali
+          lewat pintu.</p>
         <p><b>Rutinitas:</b> absen sebelum 08.00, kerja sampai 17.00, lalu bebas. Tidur di kos untuk memulai hari baru.</p>
         <p>Energi habis membuatmu tidak bisa kerja. Mood rendah membuat hati susah naik.</p>
         <p>Pasangan hanya satu (monogami). Maksimal tiga anak. Tidak ada pertarungan, tidak ada konten dewasa.</p>
@@ -1250,43 +1238,119 @@ export class Game {
   }
 
   /* ------------------------------ interior ------------------------------ */
+  /**
+   * Masuk ke sebuah tempat.
+   * - kos & kantor punya ruangan sendiri di studio → pemain benar-benar
+   *   berjalan di dalamnya (hotspot kasur, meja, mesin absen, … ada di sana).
+   * - tempat lain hanya menampilkan ruangan close-up (kota tetap utuh).
+   */
   enterPlace(placeId) {
-    const it = INTERIORS[placeId];
-    if (!it) {
-      // bukan kos/kantor: tampilkan ruangan close-up (bila ada)
-      if (this.rooms && this.rooms[placeId]) return this.enterCloseUp(placeId);
-      return this.ui.toast('Pintunya terkunci.', 'bad');
-    }
-    this.inside = placeId;
-    this.player.ignoreColliders = true;
-    this.player.room = it.room || null;
-    this.player.pos.set(it.x, 0, it.z);
-    this.player.stop();
-    const key = placeId === 'kantor' ? 'office' : 'kos';
-    const b = this.buildings[key];
-    if (b && b.parts) {
-      for (const part of ['roof', 'front']) {
-        if (b.parts[part]) setPartVisible(this.world, b.parts[part], false);
+    const room = this.rooms && this.rooms[placeId];
+    if (!room) return this.ui.toast('Pintunya terkunci.', 'bad');
+    if (room.enterable) return this.enterRoom(placeId);
+    return this.enterCloseUp(placeId);
+  }
+
+  /* ------------------- ruangan yang bisa dimasuki pemain ------------------- */
+
+  enterRoom(placeId) {
+    const room = this.rooms[placeId];
+    if (!room || !room.enterable) return this.enterCloseUp(placeId);
+    const go = () => {
+      this.inside = placeId;
+      room.group.visible = true;
+      this.setCityVisible(false);
+      this.player.rig.root.visible = true;   // pemain ikut masuk ke ruangan
+      // pindahkan pemain ke dalam ruangan, dengan tabrakan perabot ruangan itu
+      this.player.world = room.world;
+      this.player.colliders = room.world.colliders;
+      this.player.circles = room.world.circles;
+      this.player.ignoreColliders = false;
+      this.player.room = room.bounds;
+      this.player.pos.set(room.spawn.x, 0, room.spawn.z);
+      this.player.stop();
+      this.player.facing = Math.PI;
+      this.player.rig.root.position.set(room.spawn.x, 0, room.spawn.z);
+      this.player.rig.root.rotation.y = Math.PI;
+      // kamera masuk ke ruangan
+      if (this.stage) {
+        const rig = this.stage.camRig;
+        rig.yaw = room.camYaw;
+        rig.pitch = room.camPitch;
+        rig.dist = room.camDist;
+        rig.smooth.set(room.spawn.x, 1.1, room.spawn.z);
+        rig.target.copy(rig.smooth);
       }
-    }
-    this.ui.toast(placeId === 'kantor' ? 'Di dalam kantor.' : 'Di dalam kamar kos.', 'ok');
+      this.ensureRoomLight();
+      if (this.roomLight) {
+        this.roomLight.position.set(room.focus.x, 2.55, room.focus.z + 0.6);
+        this.roomLight.intensity = 26;
+      }
+      this.ui.toast(`${room.icon} ${room.name} — kamu masuk.`, 'ok');
+      this.ui.setHint(`Di dalam ${room.name} — E untuk berinteraksi, atau pilih Pintu untuk keluar.`);
+    };
+    if (this.stage) this.ui.fadeThrough(go);
+    else go();
   }
 
   exitPlace() {
     if (!this.inside) return;
-    const it = INTERIORS[this.inside];
-    const key = this.inside === 'kantor' ? 'office' : 'kos';
-    const b = this.buildings[key];
-    if (b && b.parts) {
-      for (const part of ['roof', 'front']) {
-        if (b.parts[part]) setPartVisible(this.world, b.parts[part], true);
+    const room = this.rooms[this.inside];
+    const back = () => {
+      if (room) room.group.visible = false;
+      this.setCityVisible(true);
+      if (this.roomLight) this.roomLight.intensity = 0;
+      this.inside = null;
+      // kembalikan tabrakan & posisi pemain ke kota
+      this.player.world = this.world;
+      this.player.colliders = this.world.colliders;
+      this.player.circles = this.world.circles;
+      this.player.ignoreColliders = false;
+      this.player.room = null;
+      const door = room && room.cityDoor ? room.cityDoor : { x: -30, z: 21.9 };
+      this.player.pos.set(door.x, 0, door.z);
+      this.player.stop();
+      this.player.facing = Math.PI;
+      this.player.rig.root.position.set(door.x, 0, door.z);
+      this.player.rig.root.rotation.y = Math.PI;
+      if (this.stage) {
+        const rig = this.stage.camRig;
+        rig.yaw = (26 * Math.PI) / 180;
+        rig.pitch = (33 * Math.PI) / 180;
+        rig.dist = 36;
+        rig.smooth.set(door.x, 1.1, door.z);
+        rig.target.copy(rig.smooth);
       }
+    };
+    if (this.stage) this.ui.fadeThrough(back);
+    else back();
+  }
+
+  /** Posisi pemain di peta kota (saat di dalam ruangan: pakai pintunya). */
+  mapPos() {
+    const room = this.inside && this.rooms && this.rooms[this.inside];
+    if (room && room.cityDoor) return room.cityDoor;
+    return this.player.pos;
+  }
+
+  /** Titik yang diikuti kamera: pemain di kota, ruangan saat di dalam. */
+  cameraFocus() {
+    if (this.closeUp) return this.closeUpFocus;
+    const room = this.inside && this.rooms && this.rooms[this.inside];
+    if (room && room.enterable) {
+      const f = room.focus;
+      const p = this.player.pos;
+      // 55% ruangan, 45% pemain → ruangan tetap terbingkai, pemain terlihat
+      return { x: f.x + (p.x - f.x) * 0.45, y: 0, z: f.z + (p.z - f.z) * 0.45 };
     }
-    this.inside = null;
-    this.player.ignoreColliders = false;
-    this.player.room = null;
-    this.player.pos.set(it.door.x, 0, it.door.z);
-    this.player.stop();
+    return this.player.pos;
+  }
+
+  /** Hotspot yang relevan: isi ruangan kalau sedang di dalam, kota kalau di luar. */
+  hotspotList() {
+    const room = this.inside && this.rooms && this.rooms[this.inside];
+    if (room && room.enterable) return room.hotspots;
+    return this.city.hotspots;
   }
 
   /* --------------------- tampilan dalam (close-up) --------------------- */

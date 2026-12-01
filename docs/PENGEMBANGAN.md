@@ -98,7 +98,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `palette.js` (146) | `PALETTE` (warna karakter & kota), `MOODS` per jam, `moodAt(hour)`, `isNight(hour)`, `hex()`. | mengubah suasana jam |
 | `weather.js` (129) | `WEATHER` (cerah/berawan/mendung/hujan), `class Weather` (`update`, `sample`, `force`, `describe`), `weatherById`. | menambah jenis cuaca |
 | `mergeStatic.js` (86) | `mergeStaticWorld(w)` → gabungkan semua mesh statis per material jadi batch; `setPartVisible(w, partGroup, visible)`. | performa / cutaway |
-| `interiors.js` (426) | `INTERIOR_PLACES` (10 ruangan), `THEMES`, `shell()`, `buildInteriors(scene)` → `rooms[id]`. Ruangan diorama di studio z ≈ 220. | mengubah tampilan dalam bangunan |
+| `interiors.js` (≈760) | `INTERIOR_PLACES` (10 ruangan close-up) + `ENTERABLE` (kos & kantor yang benar-benar bisa dimasuki), `THEMES` (10 tema), `shell()`, `buildInteriors(scene)` → `rooms[id]` (`{group, enterable, bounds, colliders, hotspots, world, spawn, cityDoor, camDist, …}`). Studio z ≈ 220 (close-up) dan z ≈ 324 (ruangan yang bisa dimasuki). | mengubah tampilan dalam bangunan |
 
 ### Karakter (`src/characters`)
 
@@ -298,7 +298,43 @@ trotoar utara `z ≈ -0,6 / -0,9`, trotoar selatan `z ≈ 9,6`, depan pasar
 berbaris rapi. Tiap titik tetap digeser `findFreeSpot()` saat dibuat, dan warga
 mengelak sendiri kalau tersangkut.
 
-### 6.4 Menambah ruangan "tampilan dalam"
+### 6.4a Ruangan yang benar-benar bisa dimasuki (kos & kantor)
+
+Selain close-up, ada dua ruangan yang pemain masuki sungguhan. Semuanya di
+`src/world/interiors.js`:
+
+```js
+const ENTERABLE = {
+  gudang2: {
+    name: 'Gudang Belakang', sub: 'Rak dan palet', icon: '📦',
+    theme: 'gudang',                 // tema perabot dari THEMES
+    camDist: 12, camPitch: 37, camYaw: 0.12,
+    spawn: { x: 0, z: 1.6 },         // titik muncul (koordinat lokal ruangan)
+    door: { x: 32.5, z: -0.9 },      // titik kembali di kota
+    solid: [{ x: 0, z: -1.2, w: 2, d: 0.9 }],   // tabrakan perabot (lokal)
+    hotspots: [
+      { id: 'g2_susun', x: 0, z: -0.6, radius: 1.6, label: 'Susun Stok', icon: '📦', actions: ['susun_stok'] },
+      { id: 'g2_out', x: 0, z: 2.2, radius: 1.3, label: 'Pintu', icon: '🚪', actions: ['keluar'] },
+    ],
+  },
+};
+```
+
+`buildInteriors()` otomatis menghasilkan `rooms[id]` dengan `bounds`, `world`
+(dunia kecil berisi tabrakan perabot), `hotspots` versi koordinat absolut,
+`spawn`, dan `cityDoor`. `game.js` tidak perlu diubah: `enterPlace()` memilih
+`enterRoom()` karena `enterable: true`.
+
+Yang harus dijaga:
+
+- `world.bounds` memakai bentuk `{ minX, maxX, minZ, maxZ }` (dipakai
+  `resolveCircle`), sedangkan `player.room` memakai `{ x0, x1, z0, z1 }`.
+  Keduanya diisi otomatis — jangan diubah manual.
+- Pastikan `spawn` tidak berada di dalam kotak `solid` (pemain akan tersangkut).
+- Setiap ruangan wajib punya hotspot `actions: ['keluar']`, kalau tidak pemain
+  hanya bisa keluar lewat `Esc`.
+
+### 6.4b Menambah ruangan "tampilan dalam"
 
 `src/world/interiors.js`:
 
@@ -413,6 +449,8 @@ langsung di `stage.js`.
 | Frame drop setelah menambah warga | Satu warga = 1 rig 13 skinned mesh. Batas aman ±25 rig di scene, dan hanya yang < 30 m di-update (`CULL_DIST`). |
 | Uji `localStorage` selalu gagal | `GameState.save()` mengembalikan `false` tanpa `localStorage` (jsdom Node). Uji dengan `url: 'http://localhost/'`. |
 | Kamera "melompat" 200 m saat masuk ruangan | Pindah kamera wajib lewat `ui.fadeThrough()`; kalau tidak, `camRig.smooth` terlihat meluncur dari kota ke studio. |
+| Pemain tidak bisa bergerak / posisi jadi `NaN` di dalam ruangan | `room.world.bounds` harus `{minX,maxX,minZ,maxZ}`; bentuk `{x0,x1,z0,z1}` membuat `resolveCircle()` menghasilkan `NaN`. |
+| Pemain tersangkut di titik muncul ruangan | `spawn` berada di dalam salah satu kotak `solid` (mis. mesin absen). Geser spawn atau perkecil kotaknya. |
 | Warga/objek kota masih terlihat di latar ruangan | `enterCloseUp()` memanggil `setCityVisible(false)`; kalau menambah kelompok objek baru ke scene, tambahkan juga di situ. |
 
 ---
@@ -437,7 +475,8 @@ npm run preview          # PNG scene game (butuh @napi-rs/canvas)
 | `--out=/tmp/x.png --w=1100 --h=720` | berkas & ukuran |
 | `--tx, --tz, --ty --dist --yaw --pitch --fov` | kamera bebas (city) |
 | `--px, --pz --hour --weather` | posisi pemain, jam, cuaca (game) |
-| `--room=warung` | ruangan close-up (interior) |
+| `--room=warung` · `--room=kos` | ruangan close-up / kamar yang bisa dimasuki |
+| `--player=1` | tambahkan pemain ke dalam ruangan (uji bingkai kamera) |
 | `--preset=mc --pose=walk --phase=0.18 --strip=0,.25,.5,.75` | karakter, pose, fase, strip langkah |
 | `--seat --hide=a,b --only=a,b` | duduk di kursi, sembunyikan/tampilkan bagian karakter (uji rig) |
 | `--sunAz --sunEl --shadow` | arah matahari & radius bayangan |
@@ -467,7 +506,7 @@ Angka acuan (diukur di mesin pengembangan):
 | Segitiga statis kota | ±508 ribu |
 | Scene game @ 09.30 dengan 23 warga + 6 kendaraan | ±360 ribu |
 | Satu ruangan close-up | ±73 ribu |
-| Bundel tunggal | ±1,7 MB (skrip ±1,68 MB) |
+| Bundel tunggal | ±1,7 MB (skrip ±1,70 MB) |
 
 ---
 
