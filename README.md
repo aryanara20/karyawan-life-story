@@ -204,6 +204,7 @@ src/world/palette.js     palet warna + 10 "mood" per jam (langit, kabut, matahar
 src/world/weather.js     empat keadaan cuaca + transisi halus antar keadaan
 src/world/               tekstur kanvas, material, geometri, terrain,
                          props, bangunan, penggabungan statis, tata letak kota
+src/world/interiors.js   ruangan "tampilan dalam" untuk 10 bangunan (close-up)
 src/characters/rig.js    rig 19 tulang + pembentukan tubuh (loft + skin weight)
 src/characters/animator.js  pose prosedural + IK kaki + kedip mata
 src/game/data.js         seluruh data desain (karier, kandidat, item, resep)
@@ -228,11 +229,15 @@ node tools/preview.mjs --scene=game --hour=21 --weather=hujan  # uji malam & huj
 node tools/preview.mjs --scene=city  --out=/tmp/city.png      # seluruh kota
 node tools/preview.mjs --scene=char --preset=selly --pose=walk --out=/tmp/c.png
 node tools/preview.mjs --scene=char --strip=0,0.25,0.5,0.75   # siklus langkah
+node tools/preview.mjs --scene=interior --room=warung          # ruangan close-up
 node tools/check.mjs                                          # uji cepat
 ```
 
 `preview.mjs` merender dengan rasterizer JS sendiri, jadi bisa dipakai di mesin
-tanpa GPU. Detail arsitektur ada di [`docs/PIPELINE.md`](docs/PIPELINE.md);
+tanpa GPU. Panduan mengembangkan kode — peta modul, API, resep menambah tempat/NPC/
+minigame, dan daftar jebakan — ada di
+[`docs/PENGEMBANGAN.md`](docs/PENGEMBANGAN.md); detail pipeline render ada di
+[`docs/PIPELINE.md`](docs/PIPELINE.md);
 analisis awal & batasan lingkup ada di [`ANALYSIS.md`](ANALYSIS.md).
 
 ---

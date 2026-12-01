@@ -1,0 +1,513 @@
+# Panduan Pengembangan — Karyawan Life Story
+
+Dokumen ini untuk **mengembangkan** game ini: peta modul, alur data, API yang
+stabil, resep menambah isi, dan jebakan yang sudah pernah ditemui. Semua angka
+dan nama fungsi di sini diambil langsung dari kode di `src/`, bukan rencana.
+
+- Status terakhir: `main` → branch `arena/423e4de4-karyawan-life-story`
+- 27 modul ES, ±13.000 baris, tanpa dependensi runtime (Three.js di-vendor)
+- Satu berkas hasil: `dist/karyawan-life-story.html` (±1,7 MB)
+
+Kalau kamu hanya ingin *bermain*, buka `README.md`. Kalau ingin mengubah kode,
+mulai dari §3 dan §6.
+
+---
+
+## 1. Prinsip yang tidak boleh dilanggar
+
+| Prinsip | Konsekuensi praktis |
+| --- | --- |
+| **Semua aset prosedural** | Tidak ada file gambar/model/audio. Tekstur dibuat `textures.js` di atas `<canvas>`, musik tidak ada. Jangan menambah `fetch()` ke CDN. |
+| **Satu berkas bisa dibawa** | `tools/build-single.mjs` menempel semua modul jadi satu HTML. Konsekuensinya: **tidak boleh ada `await` di top-level**, tidak boleh import dinamis, urutan modul harus topologis. |
+| **Renderer boleh mati** | Tanpa WebGL, game masuk `showWebglFallback()` tapi HUD tetap hidup. Jangan menaruh logika gameplay di dalam `stage`. |
+| **Kamera diorama terkunci** | FOV 29°, pitch 33°, yaw 26°, jarak 36 m. Ini identitas visual game — jangan diubah tanpa alasan kuat. |
+| **Waktu berjalan nyata** | 1 detik nyata = 1,5 menit game (×1/×2/×4). Semua efek visual harus fungsi dari `state.hourFloat`, bukan animasi sekali jalan. |
+| **Hemat di CPU** | NPC di-cull 30 m, mini-map 12 fps, HUD sync tiap 6 frame. Tambahan fitur harus ikut aturan ini. |
+
+---
+
+## 2. Arsitektur: dari boot sampai frame
+
+```
+index.html
+  └─ <script type="module" src="./src/game/game.js">
+        Game.boot()                        ← src/game/game.js
+          1. GameState.load()              ← src/game/state.js
+          2. buildCity()                   ← src/world/layout.js
+               ├─ WorldContext()           ← src/world/context.js
+               ├─ buildTerrain(w)          ← src/world/terrain.js
+               ├─ B.<jenisBangunan>(w,…)   ← src/world/buildings.js   (di dalamnya props.js)
+               ├─ w.hotspot(...) / w.label(...)
+               └─ mergeStaticWorld(w)      ← src/world/mergeStatic.js
+          3. createStage({canvas,…})       ← src/core/stage.js
+          4. Weather()                     ← src/world/weather.js
+          5. Player(world)                 ← src/game/player.js
+          6. buildInteriors(scene)         ← src/world/interiors.js
+          7. NPCManager(scene, world)      ← src/game/npcs.js
+          8. Traffic(scene)                ← src/game/traffic.js
+          9. MiniMap(canvas)               ← src/game/minimap.js
+         10. bindInput / bindHud / intro()
+        Game.loop()  ── requestAnimationFrame ──▶ Game.update(dt)
+```
+
+Saat mulai, `boot()` juga menetapkan `window.__KLS = this` — dipakai untuk
+debugging di konsol dan untuk uji jsdom (lihat §8).
+
+### 2.1 Urutan satu frame (`Game.update`, ±60 baris)
+
+1. `this.modalOpen` = ada dialog/panel/overlay/ponsel terbuka?
+2. Gerak:
+   - kalau `this.closeUp` → hanya `player.anim.update()` (kamera di ruangan)
+   - kalau `!modalOpen` → `state.advance()`, `player.update()`, `npcs.update()`, `traffic.update()`
+   - kalau modal → animasi pemain melambat saja
+3. Kamera: `camRig.dist` didekati ke target (36 kota / `INTERIORS[id].camDist` / `closeUpDist`),
+   lalu `stage.follow(dt, pos)`.
+4. Lingkungan: `weather.update()` → `stage.setEnvironment(hour, wx)` →
+   `updateEnvironment(dt)` → `updateRain(dt)` → `updateNightLights(hour)` →
+   `traffic.setNight(stage.night)`.
+5. HUD: `ui.sync()` tiap 6 frame, `setHint`/`syncNotes` tiap 12 frame.
+6. Penanda klik → label dunia → prompt interaksi → mini-map.
+7. Ganti hari → `state.save()` + toast; lewat 23.30 → peringatan tidur.
+
+Semua yang butuh "jalan terus tanpa pemain" (cuaca, jam, lalu-lintas) harus
+dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
+
+---
+
+## 3. Peta modul
+
+### Inti (`src/core`)
+
+| Berkas | Isi | Buka kalau… |
+| --- | --- | --- |
+| `stage.js` (500) | Renderer, kamera diorama (`camRig`), langit shader, hujan, post-process (ACES + tilt-shift + vignette), `setEnvironment/applyEnvironment/updateEnvironment/setQuality/resize/follow/render`. | mengubah warna cahaya, kabut, post-process, kamera |
+| `util.js` (107) | `clamp/lerp/damp/makeRng/makeNoise2D/formatRupiah/clockLabel/angleLerp`. | butuh angka acak ber-seed atau tween |
+
+### Dunia (`src/world`)
+
+| Berkas | Isi | Buka kalau… |
+| --- | --- | --- |
+| `mapData.js` (82) | `MAP` (jalan, trotoar, sungai, alun-alun, taman, kolam, `footprints`), `PLACES` (16 tempat), `STREET_LAMPS`, `NPC_ROUTES`. **Sumber kebenaran tata kota.** | memindah/menambah bangunan, mengubah nama tempat |
+| `context.js` (137) | `WorldContext`: `add()`, `block()`, `blockCircle()`, `hotspot()`, `label()`, `isFree()`; menyimpan `colliders`, `circles`, `hotspots`, `labels`, `nightLights`, `waterMaterials`. | menaruh apa pun ke dunia |
+| `terrain.js` (594) | Tanah, jalan aspal, trotoar, zebra, sungai + jembatan, sawah bertingkat, alun-alun, taman, `TERRAIN_Y`. | mengubah bentuk kota |
+| `buildings.js` (1609) | `house/office/warehouse/kos/warung/pasar/masjid/sekolah/klinik/minimarket/kontrakan/rumahSakit/pendopo/gazebo` + perabot `officeDesk/officeChair/bed/wardrobe/bookshelf/sofa/rug/wallPoster/filingCabinet/waterDispenser`. Semua **solid** (dinding kotak penuh). | mengubah tampilan luar bangunan |
+| `props.js` (958) | Pohon (palem, rindang, beringin, pisang), semak, bunga, pot, pagar, lampu jalan, tiang listrik + kabel, bangku, tong sampah, set meja, motor, mobil, angkot, truk, gerobak, krat, karung, drum, tandon, gas, jemuran, papan nama, bendera, los pasar, kucing, ayam, AC, kanopi, batu, halte, detail atap, trim fasad. | menambah benda kota |
+| `materials.js` (260) | `M` — pabrik material memoized (`M.wood()`, `M.plasterWarm()`, … ±70 nama), `characterMaterial`, `blobShadowMaterial`, `setNightFactor/setRim`. | butuh material baru |
+| `textures.js` (498) | Semua tekstur kanvas: plester, papan, genteng, paving, aspal, rumput, ilalang, batik, kanopi, papan nama, blob bayangan, awan, air, kain, daun. `HEADLESS` untuk Node. | menggambar tekstur |
+| `geometry.js` (494) | `roundedBox`, `signPanelGeometry`, `tubePath`, `blobGeometry`, `roofGable/roofHip/roofShed/gableRidgeCap`, `domeGeometry`, `stairsGeometry`, `awningGeometry`, `ringGeometry`, `mergeGeometries`, `weldGeometry`, `StaticBatcher`. | butuh bentuk geometri baru |
+| `palette.js` (146) | `PALETTE` (warna karakter & kota), `MOODS` per jam, `moodAt(hour)`, `isNight(hour)`, `hex()`. | mengubah suasana jam |
+| `weather.js` (129) | `WEATHER` (cerah/berawan/mendung/hujan), `class Weather` (`update`, `sample`, `force`, `describe`), `weatherById`. | menambah jenis cuaca |
+| `mergeStatic.js` (86) | `mergeStaticWorld(w)` → gabungkan semua mesh statis per material jadi batch; `setPartVisible(w, partGroup, visible)`. | performa / cutaway |
+| `interiors.js` (426) | `INTERIOR_PLACES` (10 ruangan), `THEMES`, `shell()`, `buildInteriors(scene)` → `rooms[id]`. Ruangan diorama di studio z ≈ 220. | mengubah tampilan dalam bangunan |
+
+### Karakter (`src/characters`)
+
+| Berkas | Isi |
+| --- | --- |
+| `rig.js` (928) | `CHARACTER_PRESETS` (mc, selly, ama, ilma, zukerbek, petani, warga1-3, bara, kanz, pebri, raga, …), `buildCharacter(preset)` → `{ root, skeleton, bones, … }`. Rangka 19 tulang, mesh di-skin. |
+| `animator.js` (388) | `class Animator(rig)` — `setState(name, opts)` (idle/walk/run/sit/wave/…), `lookAt(target, weight)`, `update(dt)`, IK kaki (`_solveLeg`), `NPC_ACTIONS`. |
+
+### Permainan (`src/game`)
+
+| Berkas | Isi |
+| --- | --- |
+| `game.js` (1464) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
+| `state.js` (356) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
+| `data.js` (239) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_SCENES`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`. **Semua penyeimbangan angka ada di sini.** |
+| `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
+| `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
+| `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
+| `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
+| `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
+| `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. |
+
+### Alat (`tools/`)
+
+| Berkas | Fungsi |
+| --- | --- |
+| `build-single.mjs` (156) | Bundler mini: tulis ulang `import/export` jadi tabel `__mods`, urut topologis, tempel ke `index.html` → `dist/karyawan-life-story.html`. |
+| `check.mjs` (102) | 1) semua import relatif valid, 2) semua modul bisa dimuat di Node, 3) logika `GameState` (absen/kerja/belanja/hadiah/tidur) jalan, 4) bundel valid secara sintaks. |
+| `preview.mjs` (738) | Renderer CPU + penulis PNG: `--scene=city\|game\|char\|interior`. Satu-satunya cara memeriksa gambar tanpa GPU. |
+
+---
+
+## 4. Alur data penting
+
+### 4.1 `buildCity()` → dunia
+
+```js
+const { world, buildings, hotspots, labels, stats } = buildCity();
+```
+
+- `world` (`WorldContext`) = `group` (Three.Group berisi **semua** mesh statis
+  sebelum digabung), `colliders[]`, `circles[]`, `hotspots[]`, `labels[]`,
+  `nightLights[]`, `waterMaterials[]`, `npcSpots{}`.
+- `buildings` = peta `id → { group, parts }`. **`parts` bukan Object3D** —
+  jangan pakai `.children.find()`. Untuk menyembunyikan bagian pakai
+  `setPartVisible(world, parts.roof, false)`.
+- `hotspots` = `{ id, place, x, z, radius, label, icon, actions[], inside? }`.
+- Setelah `mergeStaticWorld(w)`, mesh asli **dihapus** dan diganti batch per
+  material. Karena itu jangan menyimpan referensi `Mesh` dari tahap build.
+
+### 4.2 Tabrakan
+
+Tiga sumber, semuanya di `WorldContext`:
+
+| Sumber | Dipakai oleh |
+| --- | --- |
+| `w.block(x, z, w, d)` | dinding, pagar, badan bangunan |
+| `w.blockCircle(x, z, r)` | pohon, tiang, tong |
+| `player.room` / `ignoreColliders` | saat kamera masuk kos/kantor |
+
+`player.js` memakai AABB longgar + dorong lingkaran (`resolveCircle`), radius
+badan 0,4 m. NPC memakai fungsi yang sama (`findFreeSpot`, `isBlocked`) dengan
+radius 0,38 m — jadi menambah tabrakan otomatis berlaku untuk pemain **dan**
+warga.
+
+### 4.3 Status permainan
+
+`GameState` satu-satunya pemilik kebenaran (uang, energi, jam, relasi).
+`ui.sync(state, weather)` hanya membaca. Efek samping (toast, catatan) dibuat di
+`game.js`, bukan di `state.js`, kecuali `notes` lewat `pushNote()`.
+
+Simpanan: `localStorage['karyawan-life-story.save.v2']`, `serialize()` menyimpan `time, stats,
+career, flags, relationships, inventory, notes`. Menambah field persisten =
+tambah di `serialize()` **dan** `load()`, lalu naikkan `v` (sekarang 2).
+
+---
+
+## 5. API ringkas yang paling sering dipakai
+
+```js
+// dunia
+w.add(geo, mat, { x, y, z, rx, ry, rz, cast, receive, parent, name })
+w.block(x, z, w, d)            // tabrakan kotak
+w.blockCircle(x, z, r)         // tabrakan lingkaran
+w.hotspot({ id, place, x, z, radius, label, icon, actions: ['masuk'], inside })
+w.label(text, x, z, y = 3.4, kindClass = '')
+w.isFree(x, z, pad = 0.5)      // sebelum menaruh prop
+
+// material & geometri
+M.wood() / M.plasterWarm() / M.accent() / …   // memoized, jangan new Material manual
+roundedBox(w, h, d, radius = 0.06, seg = 3)
+roofGable(w, d, h) · roofHip(w, d, h) · domeGeometry(r, h) · tubePath(points, radii)
+
+// pemain
+player.pos.set(x, 0, z) · player.moveTo(x, z) · player.stop()
+player.nearestHotspot(world.hotspots, 3.2) → hotspot | null
+player.update(dt, { up, down, left, right, run })
+
+// warga
+npcs.update(dt, playerPos, hourFloat, paused)
+npcs.near  // NPC terdekat atau null
+npcs.add(id, presetName, { x, z, place, hour: [dari, sampai], name, wander, candidate })
+npcs.addWalker({ id, preset, name, hour, speed, route: [{x,z}, …], from: 0.4, loop: true, back: false })
+
+// UI
+await ui.dialog({ name, sub, icon, text, choices: [{ label, primary }] }) → indeks | -1
+const body = ui.panel(title, html)     // kembalikan elemen isi untuk onclick
+ui.overlay(html) › ui.closeOverlay()   // minigame
+ui.closeUp({ icon, name, sub, actions, onAction, onClose })
+ui.fadeThrough(() => { /* pindah kamera */ })  // kedip 140 ms
+
+// state
+state.advance(menit) · state.spend(n) · state.earn(n, alasan) · state.changeStat('energy', -10)
+state.pushNote('…') · state.save() · GameState.hasSave() · GameState.clearSave()
+
+// stage
+stage.setEnvironment(hour, weatherSample) · stage.updateEnvironment(dt) · stage.updateRain(dt)
+stage.follow(dt, pos) · stage.render(dt) · stage.setQuality('low' | 'high') · stage.resize()
+stage.camRig = { yaw, pitch, dist, target, smooth }   // ubah untuk kamera khusus
+```
+
+---
+
+## 6. Resep pengembangan
+
+### 6.1 Menambah bangunan + tempat baru
+
+1. **`src/world/mapData.js`** — tambah tapak di `MAP.footprints` dan entri di
+   `PLACES` (`id, name, x, z, kind, icon, y` untuk tinggi label).
+2. **`src/world/buildings.js`** — tulis `export function lapak(w, opts)`.
+   Ikuti pola bangunan lain: hitung `cw/cd`, `w.block(x, z, cw + 0.6, cd + 0.6)`,
+   badan dari `roundedBox`, atap dari `roofGable/roofShed`, papan nama dari
+   `signboard(w, …)`. Kembalikan `{ group, parts: {}, center }`.
+3. **`src/world/layout.js`** — panggil `buildings.lapak = B.lapak(w, { x, z })`
+   di dalam `buildCity()`. `w.label()` sudah otomatis dari `PLACES`.
+4. **`src/game/minimap.js`** — kalau bentuknya khusus (bukan persegi biasa),
+   tambah blok gambar di `drawCityMap()`; kalau persegi, tambahkan ke
+   `MAP` dan ia ikut tergambar.
+5. **Hotspot** di `layout.js`:
+   `H({ id:'lapak_main', place:'lapak', x:…, z:…, radius:2.4, label:'Lapak', icon:'🏪', actions:['masuk','belanja'] })`.
+6. **Aksi** (`masuk`, `belanja`, …) tidak perlu ditambah kalau sudah ada di
+   `doAction()`; kalau baru, lihat 6.2.
+7. `node tools/build-single.mjs && node tools/check.mjs`, lalu cek gambar:
+   `node tools/preview.mjs --scene=city --tx=… --tz=… --dist=24`.
+
+> Tabrakan, label dunia, pin peta, dan deteksi "tempat terdekat" semuanya ikut
+> otomatis begitu `PLACES` + `footprints` + `w.block()` benar.
+
+### 6.2 Menambah aksi interaksi
+
+```js
+// src/game/game.js — di dalam switch (action) pada doAction()
+case 'cuci_motor': {
+  if (!state.spend(8000)) return ui.toast('Uang tidak cukup.', 'bad');
+  state.advance(20);
+  state.changeStat('mood', 4);
+  return ui.toast('Motor kinclong.', 'ok');
+}
+```
+
+Lalu tambahkan label tombolnya di `ACTION_LABEL` (file yang sama, bagian atas):
+
+```js
+const ACTION_LABEL = { …, cuci_motor: 'Cuci Motor' };
+```
+
+Baru pasang di hotspot: `actions: ['cuci_motor']`. Kalau hotspot punya >1 aksi,
+`interact()` otomatis menampilkan dialog pilihan; kalau 1 aksi, langsung jalan.
+Aksi `masuk`/`keluar` sengaja tidak pernah muncul di bilah ruangan close-up.
+
+### 6.3 Menambah warga
+
+**Warga menetap** (kandidat / tokoh) — `src/game/npcs.js`:
+
+```js
+const extra = [
+  { id: 'juru', preset: 'warga2', name: 'Pak Juru', place: 'sungai', hour: [6, 18], wander: 2.5 },
+];
+```
+
+`preset` harus ada di `CHARACTER_PRESETS` (`rig.js`). Untuk kandidat romantis,
+tambah objek di `CANDIDATES` (`data.js`) — NPC-nya dibuat otomatis dari daftar
+itu, termasuk jam kerja, likes/dislikes, sapaan, dan topik.
+
+**Warga lalu-lalang** — array `WALKERS`:
+
+```js
+{ id: 'tono', preset: 'warga1', name: 'Tono', hour: [6, 20], speed: 1.2,
+  route: [{ x: -34, z: -0.6 }, { x: 34, z: -0.6 }], from: 0.55 }
+```
+
+Aturan rute (sudah diverifikasi bebas halangan):
+trotoar utara `z ≈ -0,6 / -0,9`, trotoar selatan `z ≈ 9,6`, depan pasar
+`x -34..-24 @ z -0,5`, pematang sawah `x 2..30 @ z -21,5`, taman
+`x 16..31 @ z 17,5`, alun-alun `x -6..12, z -2,6..-11,4`.
+`loop: true` untuk memutar, tanpa itu bolak-balik. `from` (0..1) mencegah warga
+berbaris rapi. Tiap titik tetap digeser `findFreeSpot()` saat dibuat, dan warga
+mengelak sendiri kalau tersangkut.
+
+### 6.4 Menambah ruangan "tampilan dalam"
+
+`src/world/interiors.js`:
+
+1. Tambah entri `INTERIOR_PLACES`:
+   ```js
+   lapak: { name: 'Lapak Pak Juru', sub: 'Buka 07.00–17.00', icon: '🏪',
+            theme: 'warung', camDist: 15, camPitch: 40 },
+   ```
+   `theme` memilih tema perabot; `SIZE[theme]` menentukan `w × d × h`.
+2. Kalau perlu tema baru, tulis fungsi di `THEMES` yang menerima `(g, s)`
+   (`g` = `THREE.Group` ruangan, `s` = `{ w, d, h }`). Pakai pembantu `bx/cyl/ball/table/stool/chair/shelfUnit` — semuanya sudah menangani bayangan.
+3. Tambah aksi `masuk` di hotspot tempat itu (lihat 6.2/6.1 langkah 5).
+4. Tidak perlu mengubah `game.js`: `enterPlace()` otomatis memakai close-up
+   untuk tempat yang ada di `rooms`.
+5. Verifikasi: `node tools/preview.mjs --scene=interior --room=lapak`.
+
+Ruangan dibangun di studio `z ≈ 220` (3 per baris). Selama tidak dipakai,
+grupnya `visible = false` sehingga tidak menambah draw call di kota; satu
+ruangan ±73 ribu segitiga. Saat masuk, `setCityVisible(false)` menyembunyikan
+kota + warga + kendaraan supaya latar bersih.
+
+### 6.5 Menambah item, karier, rumah, atau kandidat
+
+Semua di `src/game/data.js`, tanpa menyentuh UI:
+
+```js
+// ITEMS
+es_teh: { name: 'Es Teh Manis', price: 4000, icon: '🧊', energy: 8, mood: 5 },
+
+// CAREER — array berurutan, `need` = performa minimum
+{ level: 4, title: 'Kepala Bagian', salary: 8500000, need: 88, note: '…' },
+
+// HOUSING — `cost` = biaya pindah, bukan sewa bulanan
+{ id: 'kontrakan2', name: 'Kontrakan Dua Kamar', cost: 1800000, energy: 6, mood: 8, note: '…' },
+```
+
+Panel toko (`openShop`), tas, dan dompet membaca `ITEMS` langsung, jadi item
+baru muncul otomatis. Kandidat baru juga otomatis jadi NPC — cukup pastikan
+`place` merujuk `PLACES` yang ada dan `look` merujuk preset di `rig.js`.
+
+### 6.6 Menambah minigame
+
+```js
+// src/game/minigames.js
+export function cuciPiring(ui, { rounds = 3 } = {}) {
+  return new Promise((resolve) => {
+    const s = shell(ui, 'Cuci Piring', 'Klik piring kotor.', '…');  // overlay siap pakai
+    // … bangun UI di s.body, pasang onclick …
+    const finish = (aborted) => { ui.closeOverlay(); resolve({ done: !aborted, score, reward, aborted }); };
+    s.closeBtn.onclick = () => finish(true);
+  });
+}
+```
+
+Kontraknya harus sama dengan yang lain: **Promise** `{ done, score, reward, aborted }`.
+Pemanggil di `game.js` (`work()`, `sideJob()`, `fishing()`) yang mengurus
+`state.earn()`/`changeStat()`. `ui.overlay()` otomatis memblokir input kota
+karena `isOverlayOpen()` masuk `modalOpen`.
+
+### 6.7 Menambah aplikasi ponsel
+
+Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi
+fitur. Di `game.js`:
+
+```js
+// 1) daftar ikon di openPhone()
+{ id: 'kabar', icon: '📰', label: 'Kabar', hint: 'Berita kota hari ini' }
+
+// 2) router di phoneApp(id)
+case 'kabar': return this.openKabar();
+```
+
+Aturan lama tetap: **semua fitur harus bisa dicapai dari HP**.
+
+### 6.8 Menambah prop / material / tekstur
+
+- Prop: fungsi `export function x(w, …)` di `props.js`, tambahkan
+  `w.blockCircle(x, z, r)` untuk benda padat, kembalikan mesh.
+- Material: tambah entri di objek `M` (`materials.js`) — otomatis memoized dan
+  ikut aturan warna post-process. Jangan membuat `MeshStandardMaterial` di
+  tempat lain supaya tekstur dan skala UV konsisten.
+- Tekstur: fungsi di `textures.js` yang menggambar ke `<canvas>` 2D dan
+  mengembalikan `THREE.CanvasTexture`. Wajib aman di `HEADLESS` (Node) —
+  `preview.mjs` dan `check.mjs` memuat modul ini tanpa DOM.
+
+### 6.9 Menambah cuaca atau mengubah suasana jam
+
+`weather.js`: tambah kunci di `WEATHER` dengan bentuk yang sama
+(`{ id, name, icon, hint, sunMul, ambMul, fogMul, rain, cloud, tint, expoMul }`),
+lalu masukkan ke `ORDER`. `palette.js`: ubah `MOODS` (satu baris per jam) —
+`sun`, `sunI`, `amb`, `ambI`, `fog`, `fogD`, `sky`, `exposure`, `cloud`.
+`stage.setEnvironment()` yang menyalakan hasilnya; jangan menaruh angka warna
+langsung di `stage.js`.
+
+---
+
+## 7. Jebakan yang sudah pernah memakan waktu
+
+| Gejala | Sebab & solusi |
+| --- | --- |
+| Layar hitam total | Mencampur jalur warna: post-process pakai `NoToneMapping` + `LinearSRGBColorSpace`; tanpa post pakai `ACESFilmic` + `SRGBColorSpace` + exposure 1,12. Pilih satu, jangan campur. |
+| Warna aneh / pudar | Jangan interpolasi warna sebagai bilangan bulat hex. Pakai `THREE.Color` per kanal (`mixHex` di `weather.js`, `moodAt` di `palette.js`). |
+| `node --check` gagal "duplicate declaration" | `game.js` sudah mengimpor `{ PLACES, MAP }` dari `mapData.js` di baris atas. Cek impor sebelum menambah. |
+| `buildings.kos.children` tidak ada | `buildings[id]` = `{ group, parts }`, bukan `Object3D`. `parts` juga bukan grup mesh — pakai `setPartVisible()`. |
+| Prop yang ikut bergerak malah menambah tabrakan | Builder `props.js` memanggil `w.block()` / `w.blockCircle()`; untuk kendaraan bergerak dan ruangan close-up berikan konteks kosong `NO_BLOCK` (`{ block(){}, blockCircle(){} }`, lihat `traffic.js`). |
+| Lampu kendaraan tidak bisa dimatikan sendiri | Semua bagian mobil berbagi material; pakai kerucut cahaya aditif di tanah untuk efek lampu. |
+| Objek yang seharusnya tak tampak tetap ter-render di `preview.mjs` | `traverse()` di preview tidak menghormati `visible` induk. `scene.remove()` grup yang tidak dipakai (lihat `renderInterior`). |
+| Ruangan di dalam bangunan kota hilang setelah build | `mergeStaticWorld()` menggabungkan **dan menghapus** mesh asli. Ruangan close-up karena itu dibangun di scene terpisah (studio z ≈ 220), bukan di dalam bangunan. |
+| Bundler gagal "top-level await" | `build-single.mjs` membungkus modul dalam fungsi; jangan pakai `await` di tingkat modul. |
+| Bundler salah urut | Tambahkan modul ke graf lewat `import` biasa; bundler mengurutkan topologis sendiri. Import melingkar didaftarkan dulu sebelum isi modul. |
+| Teks di papan nama buram | `signPanelGeometry()`/`roundedBox()` tidak punya `.parameters`; jangan andalkan itu untuk UV. Pakai `roundedBoxUV()` bila tekstur perlu skala. |
+| Frame drop setelah menambah warga | Satu warga = 1 rig 13 skinned mesh. Batas aman ±25 rig di scene, dan hanya yang < 30 m di-update (`CULL_DIST`). |
+| Uji `localStorage` selalu gagal | `GameState.save()` mengembalikan `false` tanpa `localStorage` (jsdom Node). Uji dengan `url: 'http://localhost/'`. |
+| Kamera "melompat" 200 m saat masuk ruangan | Pindah kamera wajib lewat `ui.fadeThrough()`; kalau tidak, `camRig.smooth` terlihat meluncur dari kota ke studio. |
+| Warga/objek kota masih terlihat di latar ruangan | `enterCloseUp()` memanggil `setCityVisible(false)`; kalau menambah kelompok objek baru ke scene, tambahkan juga di situ. |
+
+---
+
+## 8. Alat & verifikasi
+
+Tidak ada GPU di lingkungan pengembangan ini, jadi bukti visual memakai
+renderer CPU. **Selalu nyatakan ini apa adanya** saat melaporkan hasil.
+
+```bash
+npm run dev              # server statis di :8080 (buka index.html)
+npm run build            # dist/karyawan-life-story.html
+npm run check            # import + modul + logika state + bundel
+npm run preview          # PNG scene game (butuh @napi-rs/canvas)
+```
+
+`tools/preview.mjs` — semua opsi:
+
+| Opsi | Arti |
+| --- | --- |
+| `--scene=city\|game\|char\|interior` | apa yang dirender |
+| `--out=/tmp/x.png --w=1100 --h=720` | berkas & ukuran |
+| `--tx, --tz, --ty --dist --yaw --pitch --fov` | kamera bebas (city) |
+| `--px, --pz --hour --weather` | posisi pemain, jam, cuaca (game) |
+| `--room=warung` | ruangan close-up (interior) |
+| `--preset=mc --pose=walk --phase=0.18 --strip=0,.25,.5,.75` | karakter, pose, fase, strip langkah |
+| `--seat --hide=a,b --only=a,b` | duduk di kursi, sembunyikan/tampilkan bagian karakter (uji rig) |
+| `--sunAz --sunEl --shadow` | arah matahari & radius bayangan |
+
+Harness jsdom (tanpa GPU, memuat bundel jadi):
+
+```js
+import { JSDOM } from '/tmp/tools/node_modules/jsdom/lib/api.js';
+const dom = new JSDOM(html, {
+  runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/',
+  beforeParse(win) { win.HTMLCanvasElement.prototype.getContext = () => null; },
+});
+await new Promise((r) => setTimeout(r, 6000));
+const g = dom.window.__KLS;   // Game
+```
+
+Yang bisa diuji lewat jsdom: boot tanpa error, `enterPlace`/`exitCloseUp`,
+dialog & panel, `doAction` (uang/energi berubah), pergerakan warga
+(`npcs.updateWalker`), simpan/muat. Yang **tidak** bisa: WebGL, gambar akhir,
+kinerja nyata.
+
+Angka acuan (diukur di mesin pengembangan):
+
+| Ukuran | Nilai |
+| --- | --- |
+| `buildCity()` | ±1,5 detik |
+| Segitiga statis kota | ±508 ribu |
+| Scene game @ 09.30 dengan 23 warga + 6 kendaraan | ±360 ribu |
+| Satu ruangan close-up | ±73 ribu |
+| Bundel tunggal | ±1,7 MB (skrip ±1,68 MB) |
+
+---
+
+## 9. Konvensi kode
+
+- ES module, `import` relatif dengan ekstensi `.js`; `import * as THREE from '../../vendor/three.module.js'`.
+- Komentar & nama fungsi berbahasa Indonesia, istilah teknis tetap Inggris.
+- Fungsi builder selalu menerima `w` (`WorldContext`) sebagai argumen pertama.
+- Semua material lewat `M`, semua acak lewat `w.rng` atau `makeRng(seed)` agar
+  kota deterministik (seed `424242` di `buildCity`).
+- Jangan menambah file biner. Gambar dokumentasi (`docs/*.jpg`) dibuat lewat
+  `tools/preview.mjs` + `@napi-rs/canvas`.
+- Gaya UI: panel/dialog/overlay hanya lewat `UI`; jangan menyentuh DOM langsung
+  dari `game.js` kecuali label dunia dan penanda klik.
+- Angka penyeimbangan (harga, gaji, jam, kebutuhan promosi) **hanya** di
+  `data.js` — jangan disebar ke `game.js`.
+
+---
+
+## 10. Checklist sebelum commit
+
+1. `node tools/check.mjs` → "Semua pemeriksaan lolos."
+2. `node tools/build-single.mjs` → `dist/` diperbarui (tidak masuk git).
+3. Perubahan visual → render `preview.mjs` minimal satu sudut yang relevan.
+4. Perubahan gameplay → jalankan harness jsdom, pastikan tanpa `jsdomError`.
+5. Tambah fitur baru? Perbarui: `README.md` (pemain) dan
+   `docs/PIPELINE.md` (teknis), lalu tabel di dokumen ini kalau modulnya baru.
+6. Commit dengan pesan Indonesia yang menyebut modul yang disentuh.
+
+---
+
+## 11. Kalau ingin melanjutkan yang belum selesai
+
+Bukan janji, hanya keadaan kode saat ini:
+
+- `minigames.js` — `mancing()` masih menyisakan tumpukan cleanup rAF saat
+  overlay ditutup dua kali; aman dimainkan, tapi perlu dirapikan.
+- Pekerjaan sampingan (`sideJob`) baru tiga jenis (susun stok, masak, kebun);
+  jalur "lahan kosong" (`lihat_lahan`) masih berupa pesan.
+- Anak & keluarga: `haveChild()` dan `flags.children` sudah ada, belum ada
+  adegan/hari besar yang memakainya.
+- Tema close-up baru delapan (`warung, minimarket, pasar, klinik, masjid,
+  sekolah, gudang, rumah`); `rs` memakai tema klinik.

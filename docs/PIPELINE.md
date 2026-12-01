@@ -1,5 +1,8 @@
 # Pipeline: dari kode ke diorama
 
+> Catatan: dokumen ini menjelaskan **cara gambar dibuat**. Untuk peta modul,
+> API, dan resep menambah isi game, lihat [`PENGEMBANGAN.md`](PENGEMBANGAN.md).
+
 Semua isi dunia dibangkitkan saat halaman dimuat (±1–2 detik), lalu digabung
 menjadi beberapa ratus mesh agar ringan. Tidak ada berkas model, tekstur,
 atau audio di repo — hanya kode dan Three.js.
