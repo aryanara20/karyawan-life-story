@@ -1,0 +1,17 @@
+{
+  "name": "karyawan-life-story",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Simulasi kehidupan bergaya diorama 3D di kota kecil Saranjana: kerja, naik jabatan, dan mencari rumah untuk pulang.",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 8080 --bind 0.0.0.0",
+    "preview": "node tools/preview.mjs --scene=game --out=/tmp/game.png --w=1200 --h=780",
+    "preview:char": "node tools/preview.mjs --scene=char --preset=mc --pose=walk --out=/tmp/char.png --w=520 --h=760",
+    "preview:city": "node tools/preview.mjs --scene=city --out=/tmp/city.png --w=1200 --h=780",
+    "build": "node tools/build-single.mjs --out=dist/karyawan-life-story.html",
+    "check": "node tools/check.mjs"
+  },
+  "keywords": ["game", "threejs", "life-sim", "procedural", "diorama"],
+  "license": "MIT"
+}

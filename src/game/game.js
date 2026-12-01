@@ -1,0 +1,1008 @@
+/**
+ * game.js — perakitan seluruh permainan.
+ *
+ * Alur: bangun kota → panggung render → pemain + NPC → input → loop.
+ * Semua aturan permainan ada di state.js; berkas ini menyambungkan dunia,
+ * UI, dan aksi interaksi.
+ */
+import * as THREE from '../../vendor/three.module.js';
+import { createStage } from '../core/stage.js';
+import { buildCity } from '../world/layout.js';
+import { setPartVisible } from '../world/mergeStatic.js';
+import { Player } from './player.js';
+import { NPCManager } from './npcs.js';
+import { UI } from './ui.js';
+import { GameState } from './state.js';
+import { susunKata, mancing, masak, workTyping } from './minigames.js';
+import {
+  CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
+} from './data.js';
+import { PLACES } from '../world/mapData.js';
+
+const rupiah = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/** Titik di dalam ruangan untuk cutaway. */
+const INTERIORS = {
+  kos: { x: -31.2, z: 19.2, camDist: 17, door: { x: -30, z: 21.9 } },
+  kantor: { x: 20.6, z: -3.9, camDist: 20, door: { x: 20.5, z: -0.6 } },
+};
+
+/** Aksi hotspot → label tombol. */
+const ACTION_LABEL = {
+  masuk: 'Masuk', keluar: 'Keluar', tidur: 'Tidur', belajar: 'Belajar', absen: 'Absen',
+  kerja: 'Kerja', lembur: 'Lembur', lapor: 'Lapor ke Bos', ngopi: 'Beli Kopi',
+  susun_stok: 'Susun Stok', makan: 'Makan', belanja: 'Belanja', santai: 'Santai',
+  date: 'Kencan', mancing: 'Memancing', ibadah: 'Ibadah', checkup: 'Periksa',
+  bantu_guru: 'Bantu Guru', belanja_hadiah: 'Beli Hadiah', lihat_kontrakan: 'Lihat Kontrakan',
+  lihat_lahan: 'Lihat Lahan', berkebun: 'Berkebun', sidejob: 'Bantu Warung',
+  ngobrol_warga: 'Ngobrol',
+};
+
+export class Game {
+  constructor() {
+    this.canvas = document.getElementById('scene');
+    this.ui = new UI(document.getElementById('ui'));
+    this.state = new GameState();
+    this.paused = false;
+    this.input = { up: false, down: false, left: false, right: false, run: false };
+    this.last = performance.now();
+    this.frame = 0;
+    this.inside = null;
+    this.labels = [];
+    this.labelEls = [];
+    this.timers = [];
+    this.modalOpen = false;
+  }
+
+  /* ====================================================================== */
+  async boot() {
+    const ui = this.ui;
+    window.__KLS = this;
+    ui.setLoading(0.08, 'Menyiapkan tanah & jalan…');
+    await raf();
+
+    const state = this.state;
+    const saved = GameState.hasSave() ? state.load() : false;
+    this.resumed = saved;
+
+    ui.setLoading(0.2, 'Membangun Saranjana…');
+    await raf();
+    const city = buildCity();
+    this.city = city;
+    this.world = city.world;
+    this.buildings = city.buildings;
+
+    ui.setLoading(0.45, 'Menyalakan lampu & matahari…');
+    await raf();
+    let stage = null;
+    try {
+      stage = createStage({ canvas: this.canvas, quality: detectQuality(), mobile: isMobile() });
+    } catch (err) {
+      console.error('[stage] WebGL tidak tersedia:', err);
+      this.webglError = err;
+    }
+    this.stage = stage;
+    this.scene = stage ? stage.scene : new THREE.Scene();
+    this.scene.add(this.world.group);
+    if (stage) stage.setHour(state.hourFloat);
+
+    ui.setLoading(0.68, 'Menghidupkan pemain & warga…');
+    await raf();
+    this.player = new Player(this.world, {});
+    this.scene.add(this.player.rig.root);
+    this.npcs = new NPCManager(this.scene, this.world);
+
+    ui.setLoading(0.85, 'Menyiapkan buku harian…');
+    await raf();
+    this.buildLabels();
+    this.bindInput();
+    this.bindHud();
+
+    this.player.rig.root.position.set(this.player.pos.x, 0, this.player.pos.z);
+    if (saved) this.player.pos.set(-30, 0, 21.4);
+
+    ui.setLoading(1, 'Siap.');
+    ui.hideLoading();
+    this.bindGlobalKeys();
+
+    if (!stage) {
+      this.showWebglFallback();
+      return;
+    }
+    this.stage.follow(1, this.player.pos);
+    this.loop();
+
+    if (!saved) this.intro();
+    else {
+      this.ui.toast('Lanjut dari simpanan terakhir.', 'ok');
+      this.state.pushNote('Melanjutkan permainan.');
+      this.ui.syncNotes(this.state.notes);
+    }
+  }
+
+  showWebglFallback() {
+    const box = document.createElement('div');
+    box.className = 'fatal';
+    box.innerHTML = `<b>Peramban ini belum bisa menjalankan WebGL.</b><br>
+      Game butuh WebGL 2 untuk menggambar kota 3D. Coba peramban terbaru
+      (Chrome, Edge, Firefox, Safari) atau aktifkan akselerasi perangkat keras.`;
+    document.body.appendChild(box);
+    this.ui.sync(this.state);
+  }
+
+  /* ====================================================================== */
+  buildLabels() {
+    this.labelWrap = document.createElement('div');
+    this.labelWrap.id = 'labels';
+    document.getElementById('ui').appendChild(this.labelWrap);
+    for (const l of this.city.labels || []) {
+      const d = document.createElement('div');
+      d.className = 'world-label ' + (l.class || '');
+      d.textContent = l.text;
+      this.labelWrap.appendChild(d);
+      this.labelEls.push({ el: d, l });
+    }
+  }
+
+  updateLabels() {
+    const cam = this.stage.camera;
+    const v = new THREE.Vector3();
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    for (const it of this.labelEls) {
+      v.set(it.l.x, it.l.y ?? 3.4, it.l.z);
+      const dist = cam.position.distanceTo(v);
+      v.project(cam);
+      const onScreen = v.z > -1 && v.z < 1 && Math.abs(v.x) < 1.25 && Math.abs(v.y) < 1.25;
+      const visible = onScreen && dist < 70;
+      it.el.style.display = visible ? 'block' : 'none';
+      if (!visible) continue;
+      it.el.style.transform = `translate(-50%,-50%) translate(${(v.x * 0.5 + 0.5) * w}px, ${(-v.y * 0.5 + 0.5) * h}px)`;
+      it.el.style.opacity = String(Math.max(0.15, Math.min(0.9, 1 - dist / 80)));
+    }
+  }
+
+  /* ====================================================================== */
+  bindInput() {
+    const keys = {
+      KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+      KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (keys[e.code]) {
+        this.input[keys[e.code]] = true;
+        if (this.inside === null) this.player.stop();
+      }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.input.run = true;
+      if (e.code === 'KeyE') this.interact();
+      if (e.code === 'Escape') this.toggleMenu();
+      if (e.code === 'KeyI') this.openInventory();
+      if (e.code === 'KeyR') this.openRelations();
+      if (e.code === 'KeyK') this.openCareer();
+      if (e.code === 'KeyH') this.openHelp();
+      if (e.code === 'Space' && this.modalOpen) e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (keys[e.code]) this.input[keys[e.code]] = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.input.run = false;
+    });
+    window.addEventListener('blur', () => {
+      this.input.up = this.input.down = this.input.left = this.input.right = false;
+    });
+
+    // klik untuk berjalan
+    const ray = new THREE.Raycaster();
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const ndc = new THREE.Vector2();
+    const hit = new THREE.Vector3();
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.modalOpen) return;
+      const r = this.canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, this.stage.camera);
+      if (ray.ray.intersectPlane(plane, hit)) {
+        this.player.moveTo(hit.x, hit.z);
+        this.clickMark(hit.x, hit.z);
+      }
+    });
+    window.addEventListener('resize', () => this.stage.resize());
+  }
+
+  clickMark(x, z) {
+    if (!this.mark) {
+      const g = new THREE.RingGeometry(0.28, 0.42, 20);
+      const m = new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.85, depthWrite: false });
+      this.mark = new THREE.Mesh(g, m);
+      this.mark.rotation.x = -Math.PI / 2;
+      this.mark.renderOrder = 3;
+      this.scene.add(this.mark);
+      this.markT = 0;
+    }
+    this.mark.position.set(x, 0.03, z);
+    this.mark.visible = true;
+    this.markT = 0.55;
+  }
+
+  bindGlobalKeys() {
+    // tombol HUD
+    this.ui.actions.inventory.onclick = () => this.openInventory();
+    this.ui.actions.relations.onclick = () => this.openRelations();
+    this.ui.actions.career.onclick = () => this.openCareer();
+    this.ui.actions.help.onclick = () => this.openHelp();
+    this.ui.actions.menu.onclick = () => this.toggleMenu();
+  }
+
+  bindHud() {
+    this.state.on((type, payload) => {
+      if (type === 'note') this.ui.syncNotes(this.state.notes);
+      if (type === 'stat' && payload.key === 'health' && payload.value < 25) {
+        this.ui.toast('Kesehatanmu rendah. Cari klinik atau istirahat.', 'bad');
+      }
+    });
+    this.ui.sync(this.state);
+    this.ui.setHint(SCHEDULE_HINTS[0].text);
+  }
+
+  /* ====================================================================== */
+  loop() {
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
+      this.update(dt);
+      this.stage.render(dt);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  update(dt) {
+    const state = this.state;
+    this.frame += 1;
+    this.modalOpen = this.ui.isDialogOpen() || this.ui.isPanelOpen() || this.ui.isOverlayOpen();
+
+    if (!this.modalOpen) {
+      state.advance(dt * CONFIG.minutesPerRealSecond);
+      this.player.update(dt, this.input);
+      this.npcs.update(dt, this.player.pos, state.hourFloat, false);
+    } else {
+      this.player.anim.update(dt * 0.4);
+    }
+
+    // kamera
+    this.stage.camRig.dist += ((this.inside ? INTERIORS[this.inside]?.camDist ?? 20 : 36) - this.stage.camRig.dist) * Math.min(1, dt * 3);
+    this.stage.follow(dt, this.player.pos);
+    this.stage.setHourIfChanged ? this.stage.setHourIfChanged(state.hourFloat) : null;
+    if (this.frame % 20 === 0) this.stage.setHour(state.hourFloat);
+
+    // HUD
+    this.ui.sync(state);
+    if (this.frame % 12 === 0) {
+      this.ui.setHint(this.currentHint());
+      this.ui.syncNotes(state.notes);
+    }
+
+    // penanda klik
+    if (this.markT > 0) {
+      this.markT -= dt;
+      this.mark.scale.setScalar(1 + (0.55 - this.markT) * 1.2);
+      this.mark.material.opacity = Math.max(0, this.markT);
+      if (this.markT <= 0) this.mark.visible = false;
+    }
+
+    this.updateLabels();
+    this.updatePrompt();
+
+    // otomatis simpan saat ganti hari
+    const day = state.day;
+    if (this.lastDay !== day) {
+      this.lastDay = day;
+      state.save();
+      this.ui.toast(`Hari ${day} dimulai.`, 'ok');
+    }
+    // pengingat malam
+    if (state.hourFloat > 23.4 && !this.nightWarned) {
+      this.nightWarned = true;
+      this.ui.toast('Sudah lewat tengah malam. Pulang dan tidur.', 'bad');
+    }
+    if (state.hourFloat < 4) this.nightWarned = false;
+  }
+
+  currentHint() {
+    const h = this.state.hourFloat;
+    const hint = SCHEDULE_HINTS.find((s) => h >= s.from && h < s.to);
+    return hint ? hint.text : 'Waktu bebas.';
+  }
+
+  /* --------------------------- prompt interaksi --------------------------- */
+  updatePrompt() {
+    if (this.modalOpen) { this.ui.hidePrompt(); return; }
+    const npc = this.npcs.near;
+    const hs = this.player.nearestHotspot(this.city.hotspots);
+    this.activeHotspot = hs;
+    this.activeNpc = npc;
+    if (npc) {
+      const hearts = this.state.relationships[npc.id]?.hearts;
+      this.ui.prompt('💬', `Bicara dengan ${npc.name}`, 'E');
+      return;
+    }
+    if (hs) {
+      const action = (hs.actions && hs.actions[0]) || 'lihat';
+      this.ui.prompt(hs.icon || '✦', `${ACTION_LABEL[action] || action.toUpperCase()} — ${hs.label}`, 'E');
+      return;
+    }
+    if (this.player.target) return this.ui.hidePrompt();
+    this.ui.hidePrompt();
+  }
+
+  async interact() {
+    if (this.modalOpen) return;
+    if (this.ui.isDialogOpen()) { this.ui.closeDialog(); return; }
+    if (this.npcs.near) return this.talkToNpc(this.npcs.near);
+    const hs = this.activeHotspot || this.player.nearestHotspot(this.city.hotspots);
+    if (!hs) return;
+    const actions = hs.actions && hs.actions.length ? hs.actions : ['lihat'];
+    if (actions.length === 1) return this.doAction(hs, actions[0]);
+    // pilih aksi
+    const idx = await this.ui.dialog({
+      name: hs.label,
+      sub: 'Pilih tindakan',
+      icon: hs.icon || '✦',
+      text: `Di sini kamu bisa melakukan beberapa hal.`,
+      choices: actions.map((a) => ({ label: ACTION_LABEL[a] || a })).concat([{ label: 'Batal' }]),
+    });
+    if (idx < 0 || idx >= actions.length) return;
+    this.doAction(hs, actions[idx]);
+  }
+
+  /* ====================================================================== */
+  async talkToNpc(npc) {
+    this.player.faceTowards(npc.pos.x, npc.pos.z);
+    npc.anim.lookAt(new THREE.Vector3(this.player.pos.x, 1.55, this.player.pos.z), 1);
+    if (npc.candidate) return this.talkToCandidate(npc.candidate, npc);
+    // warga biasa
+    const lines = [
+      'Saranjana sekarang makin ramai, ya.',
+      'Kerja di kantor itu berat? Katanya lembur terus.',
+      'Kalau malam minggu, alun-alun penuh orang.',
+      'Harga cabai naik lagi. Semua pada mengeluh.',
+      'Kamu masih muda. Jangan lupa menabung.',
+    ];
+    await this.ui.say(npc.name, pick(lines), '💬', 'Warga Saranjana');
+    this.state.changeStat('mood', 1);
+  }
+
+  async talkToCandidate(c, npc) {
+    const rel = this.state.relationships[c.id];
+    rel.met = true;
+    const hearts = rel.hearts;
+    const heartStr = '❤'.repeat(Math.min(10, hearts)) + '♡'.repeat(Math.max(0, 10 - hearts));
+    const greet = pick(c.greet);
+    const choices = [{ label: 'Tanya sesuatu', primary: true }];
+    if (rel.lastTalk !== this.state.day) choices.push({ label: 'Mengobrol santai (+1 ❤)' });
+    const giftables = Object.keys(this.state.inventory).filter((k) => this.state.inventory[k] > 0 && ITEMS[k]?.gift);
+    if (giftables.length) choices.push({ label: 'Beri hadiah' });
+    if (hearts >= 4 && !this.state.flags.married) choices.push({ label: 'Ajak kencan (Rp60.000)' });
+    if (this.state.canPropose(c.id)) choices.push({ label: 'Lamar dia (Rp2.000.000)', primary: true });
+    if (this.state.flags.partner === c.id && this.state.flags.engaged) choices.push({ label: 'Bicarakan pernikahan' });
+    if (this.state.flags.married && this.state.flags.partner === c.id) choices.push({ label: 'Bicara soal keluarga' });
+    choices.push({ label: 'Pamit' });
+
+    const res = await this.ui.dialog({
+      name: c.name,
+      sub: `${c.role} · ${heartStr}`,
+      icon: '💬',
+      text: greet,
+      choices,
+    });
+    const labels = choices.map((x) => x.label);
+    const chosen = labels[res];
+    if (!chosen || chosen === 'Pamit' || res < 0) return;
+
+    if (chosen.startsWith('Tanya')) {
+      const topics = c.topics;
+      const ti = await this.ui.dialog({
+        name: c.name,
+        sub: c.role,
+        icon: '🗨️',
+        text: 'Ia menunggu pertanyaanmu.',
+        choices: topics.map((t) => ({ label: t.q })).concat([{ label: 'Sudah, cukup.' }]),
+      });
+      if (ti >= 0 && ti < topics.length) {
+        const r = this.state.talkTo(c.id);
+        await this.ui.dialog({
+          name: c.name,
+          sub: `❤ ${Math.min(10, r.hearts)}/10`,
+          icon: '💬',
+          text: topics[ti].a,
+          choices: [{ label: 'Lanjut' }],
+        });
+      }
+    } else if (chosen.startsWith('Mengobrol')) {
+      const r = this.state.talkTo(c.id);
+      await this.ui.dialog({
+        name: c.name,
+        sub: `❤ ${Math.min(10, r.hearts)}/10`,
+        icon: '💬',
+        text: pick(c.greet),
+        choices: [{ label: 'Lanjut' }],
+      });
+    } else if (chosen === 'Beri hadiah') {
+      const gi = await this.ui.dialog({
+        name: 'Beri Hadiah',
+        sub: 'Pilih dari tasmu',
+        icon: '🎁',
+        text: 'Apa yang mau kamu berikan?',
+        choices: giftables.map((k) => ({ label: `${ITEMS[k].icon} ${ITEMS[k].name} ×${this.state.inventory[k]}` }))
+          .concat([{ label: 'Batal' }]),
+      });
+      const key = giftables[gi];
+      if (key) {
+        const r = this.state.talkTo(c.id, key);
+        await this.ui.dialog({
+          name: c.name,
+          sub: `❤ ${Math.min(10, r.hearts)}/10`,
+          icon: ITEMS[key].icon,
+          text: r.giftText || 'Ia menerimanya.',
+          choices: [{ label: 'Lanjut' }],
+        });
+      }
+    } else if (chosen.startsWith('Ajak kencan')) {
+      await this.doDate(c);
+    } else if (chosen.startsWith('Lamar')) {
+      const r = this.state.propose(c.id);
+      await this.ui.dialog({
+        name: c.name,
+        sub: 'Lamaran',
+        icon: '💍',
+        text: r.ok ? 'Ia terdiam lama, lalu mengangguk. Tangannya gemetar.' : r.msg,
+        choices: [{ label: r.ok ? 'Peluk dia' : 'Baiklah' }],
+      });
+      if (r.ok) { this.state.save(); }
+    } else if (chosen.startsWith('Bicarakan pernikahan')) {
+      const r = this.state.marry();
+      await this.ui.dialog({
+        name: 'Pernikahan',
+        sub: 'Pendopo alun-alun',
+        icon: '💐',
+        text: r.ok
+          ? 'Akadnya sederhana. Warga Saranjana datang membawa nasi kotak dan doa.'
+          : r.msg,
+        choices: [{ label: 'Lanjut' }],
+      });
+      if (r.ok) this.state.save();
+    } else if (chosen.startsWith('Bicara soal keluarga')) {
+      const ci = await this.ui.dialog({
+        name: c.name,
+        sub: 'Keluarga',
+        icon: '👶',
+        text: `Kalian sudah punya ${this.state.flags.children} anak. Mau menambah lagi?`,
+        choices: [{ label: 'Ya, kalau rezekinya ada (Rp3.000.000)' }, { label: 'Nanti dulu' }],
+      });
+      if (ci === 0) {
+        const r = this.state.haveChild();
+        this.ui.toast(r.ok ? `Anak ke-${r.children} lahir.` : r.msg, r.ok ? 'ok' : 'bad');
+      }
+    }
+    this.state.save();
+  }
+
+  async doDate(c) {
+    if (!this.state.spend(60000)) {
+      return this.ui.say('Dompet', 'Uangmu tidak cukup untuk kencan.', '👛');
+    }
+    this.state.advance(90);
+    const scene = pick(DATE_SCENES);
+    const idx = await this.ui.dialog({
+      name: scene.title,
+      sub: `Kencan dengan ${c.name}`,
+      icon: '🌇',
+      text: scene.text,
+      choices: scene.choices.map((ch) => ({
+        label: ch.t + (ch.money ? ` (${rupiah(-ch.money)})` : ''),
+      })),
+    });
+    const ch = scene.choices[idx];
+    if (!ch) return;
+    const r = this.state.dateWith(c.id, ch);
+    if (!r.ok) return this.ui.say('Kencan', r.msg, '👛');
+    await this.ui.dialog({
+      name: c.name,
+      sub: `❤ ${r.hearts}/10`,
+      icon: '💗',
+      text: ch.reply,
+      choices: [{ label: 'Pulang bersama' }],
+    });
+    this.ui.toast(`Kencan dengan ${c.name} selesai.`, 'ok');
+  }
+
+  /* ====================================================================== */
+  async doAction(hs, action) {
+    const state = this.state;
+    const ui = this.ui;
+    switch (action) {
+      case 'masuk': return this.enterPlace(hs.place);
+      case 'keluar': return this.exitPlace();
+      case 'tidur': return this.sleep();
+      case 'absen': {
+        const r = state.clockIn();
+        ui.toast(r.msg, r.ok ? 'ok' : 'bad');
+        if (r.ok) state.advance(5);
+        return;
+      }
+      case 'kerja': return this.work();
+      case 'lembur': return this.overtime();
+      case 'lapor': return this.reportToBoss();
+      case 'ngopi': {
+        if (!state.spend(6000)) return ui.toast('Uang tidak cukup.', 'bad');
+        state.changeStat('energy', 12, 'Kopi');
+        state.changeStat('mood', 3);
+        state.advance(10);
+        return;
+      }
+      case 'makan': {
+        if (!state.spend(15000)) return ui.toast('Uang tidak cukup.', 'bad');
+        state.changeStat('energy', 24, 'Makan');
+        state.changeStat('mood', 5);
+        state.advance(30);
+        ui.toast('Kenyang. Siap kerja lagi.', 'ok');
+        return;
+      }
+      case 'belanja': return this.openShop();
+      case 'belanja_hadiah': return this.openShop(true);
+      case 'santai': {
+        state.advance(45);
+        state.changeStat('mood', 9, 'Santai');
+        state.changeStat('energy', 6);
+        return ui.toast('Kamu duduk sebentar. Pikiran lebih tenang.', 'ok');
+      }
+      case 'ibadah': {
+        state.advance(30);
+        state.changeStat('mood', 7, 'Ibadah');
+        state.changeStat('health', 2);
+        return ui.toast('Hati terasa lebih lapang.', 'ok');
+      }
+      case 'checkup': {
+        if (!state.spend(35000)) return ui.toast('Biaya periksa Rp35.000.', 'bad');
+        state.changeStat('health', 26, 'Periksa');
+        state.advance(40);
+        return ui.toast('Dokter bilang: kurang tidur dan kurang sayur.', 'ok');
+      }
+      case 'bantu_guru': {
+        state.advance(60);
+        state.changeStat('reputation', 5, 'Bantu sekolah');
+        state.changeStat('mood', 4);
+        state.changeStat('energy', -8);
+        return ui.toast('Anak-anak berebut bercerita padamu.', 'ok');
+      }
+      case 'belajar': {
+        state.advance(90);
+        state.changeStat('energy', -10);
+        state.changeStat('reputation', 2, 'Belajar');
+        state.career.performance = Math.min(100, state.career.performance + 1.5);
+        return ui.toast('Kamu membaca sampai mata perih.', 'ok');
+      }
+      case 'susun_stok': return this.sideJob('susun');
+      case 'sidejob': return this.sideJob('masak');
+      case 'mancing': return this.fishing();
+      case 'berkebun': return this.sideJob('kebun');
+      case 'lihat_kontrakan': return this.openHousing();
+      case 'lihat_lahan': {
+        return ui.dialog({
+          name: 'Lahan Kosong',
+          sub: 'Samping warung',
+          icon: '🪧',
+          text: 'Lahan ini dijual Rp45.000.000. Terlalu jauh dari tabunganmu sekarang, tapi suatu hari…',
+          choices: [{ label: 'Catat di buku' }],
+        });
+      }
+      case 'ngobrol_warga': {
+        state.advance(15);
+        state.changeStat('mood', 3);
+        return ui.say('Pak RT', 'Kalau kamu betah di Saranjana, jangan lupa ikut kerja bakti hari Minggu.', '🏡');
+      }
+      default:
+        return ui.say(hs.label, 'Tidak ada yang bisa dilakukan di sini sekarang.', hs.icon || '✦');
+    }
+  }
+
+  /* ------------------------------ kerja ------------------------------ */
+  async work() {
+    const state = this.state;
+    if (!state.career.clockedIn) {
+      return this.ui.say('Meja Kerja', 'Kamu belum absen. Absen dulu di mesin dekat pintu.', '💻');
+    }
+    if (state.hourFloat < 8 || state.hourFloat > 17.5) {
+      return this.ui.say('Meja Kerja', 'Jam kerja 08.00–17.00. Sekarang bukan waktunya.', '🕒');
+    }
+    if (state.stats.energy < 12) {
+      return this.ui.say('Meja Kerja', 'Energimu terlalu rendah. Makan atau istirahat dulu.', '😵');
+    }
+    const res = await workTyping(this.ui, { seconds: 26, target: 12 });
+    state.advance(60);
+    if (res.aborted) return;
+    const hard = res.fraction > 0.6;
+    const r = state.workShift(hard);
+    this.ui.toast(`${hard ? 'Rekap beres!' : 'Rekap selesai, banyak salah.'} ${rupiah(r.pay)}`, hard ? 'ok' : '');
+    const next = state.canPromote();
+    if (next) await this.offerPromotion(next);
+    state.save();
+  }
+
+  async offerPromotion(next) {
+    const idx = await this.ui.dialog({
+      name: 'Zukerbek',
+      sub: 'Ruang Manajer',
+      icon: '👔',
+      text: `"Laporanmu bagus. Mulai bulan depan kamu ${next.title}, gaji ${rupiah(next.salary)}. Jangan mengecewakan saya."`,
+      choices: [{ label: 'Terima jabatan', primary: true }, { label: 'Minta waktu' }],
+    });
+    if (idx === 0) {
+      const p = this.state.promote();
+      if (p) this.ui.toast(`Naik jabatan: ${p.title}`, 'ok');
+    }
+  }
+
+  async overtime() {
+    const r = this.state.overtime(1);
+    this.ui.toast(r.msg, r.ok ? 'ok' : 'bad');
+    if (r.ok) this.state.advance(60);
+  }
+
+  async reportToBoss() {
+    const state = this.state;
+    const c = state.canPromote();
+    if (c) return this.offerPromotion(c);
+    const perf = Math.round(state.career.performance);
+    await this.ui.say('Zukerbek',
+      `"Performa kamu ${perf}. Untuk naik ke ${CAREER[Math.min(CAREER.length - 1, state.career.level + 1)].title}, saya perlu lihat lebih dari ini."`,
+      '👔', 'Ruang Manajer');
+  }
+
+  sleep() {
+    const state = this.state;
+    if (state.hourFloat < 17 && state.hourFloat > 4) {
+      this.ui.toast('Belum waktunya tidur. Masih ada hari.', 'bad');
+      return;
+    }
+    state.sleep();
+    this.stage.setHour(state.hourFloat);
+    this.state.save();
+    this.ui.toast(`Hari ${state.day}. Bangun dengan energi ${Math.round(state.stats.energy)}.`, 'ok');
+  }
+
+  /* ------------------------------ side job ------------------------------ */
+  async sideJob(kind) {
+    const state = this.state;
+    if (state.stats.energy < 15) return this.ui.toast('Energi tidak cukup.', 'bad');
+    if (kind === 'masak') {
+      const res = await masak(this.ui, { rounds: 2 });
+      if (res.aborted || !res.reward) return;
+      state.earn(res.reward, 'Bantu masak');
+      state.advance(60);
+      state.changeStat('energy', -14);
+      state.changeStat('reputation', 1);
+      return;
+    }
+    if (kind === 'susun') {
+      const res = await susunKata(this.ui, { rounds: 3, seconds: 50 });
+      if (res.aborted) return;
+      const pay = 15000 + res.score * 9000;
+      state.earn(pay, 'Susun stok');
+      state.advance(60);
+      state.changeStat('energy', -16);
+      state.career.performance = Math.min(100, state.career.performance + 1);
+      this.ui.toast(`Stok rapi. ${rupiah(pay)}`, 'ok');
+      return;
+    }
+    // kebun
+    state.advance(50);
+    state.changeStat('energy', -12);
+    const pay = 12000 + Math.round(Math.random() * 9000);
+    state.earn(pay, 'Berkebun');
+    state.changeStat('health', 2);
+    this.ui.toast('Kamu memanen sayur dan menjualnya ke pasar.', 'ok');
+  }
+
+  async fishing() {
+    const state = this.state;
+    const res = await mancing(this.ui, { casts: 3 });
+    if (res.aborted) return;
+    state.advance(75);
+    state.changeStat('energy', -8);
+    if (!res.catches.length) {
+      return this.ui.say('Mancing', 'Tidak ada yang menggigit. Setidaknya kamu sempat duduk diam.', '🎣');
+    }
+    const names = res.catches.map((f) => f.name).join(', ');
+    const idx = await this.ui.dialog({
+      name: 'Hasil Mancing',
+      sub: names,
+      icon: '🎣',
+      text: `Kamu mendapat ${res.catches.length} tangkapan senilai ${rupiah(res.reward)}.`,
+      choices: [{ label: 'Jual semuanya', primary: true }, { label: 'Simpan untuk dimasak' }],
+    });
+    if (idx === 0) {
+      state.earn(res.reward, 'Jual ikan');
+      this.ui.toast(`Ikan terjual. ${rupiah(res.reward)}`, 'ok');
+    } else {
+      state.changeStat('mood', 4);
+      this.ui.toast('Ikan disimpan. Nanti bisa dimasak.', 'ok');
+    }
+  }
+
+  /* ------------------------------ toko ------------------------------ */
+  async openShop(giftOnly = false) {
+    const state = this.state;
+    const keys = Object.keys(ITEMS).filter((k) => (giftOnly ? ITEMS[k].gift : true));
+    const body = this.ui.panel(giftOnly ? 'Toko Hadiah' : 'Belanja',
+      `<div class="panel-money">Uang: <b>${rupiah(state.stats.money)}</b></div>
+       <div class="shop-grid"></div>`);
+    const grid = body.querySelector('.shop-grid');
+    for (const k of keys) {
+      const it = ITEMS[k];
+      const card = document.createElement('button');
+      card.className = 'shop-card';
+      card.innerHTML = `<span class="si">${it.icon}</span><span class="sn">${it.name}</span>
+        <span class="sp">${rupiah(it.price)}</span><span class="sx">×${state.inventory[k] || 0}</span>`;
+      card.onclick = () => {
+        const r = state.buy(k, 1);
+        if (!r.ok) return this.ui.toast(r.msg, 'bad');
+        this.ui.toast(`${it.name} dibeli.`, 'ok');
+        this.openShop(giftOnly);
+      };
+      grid.appendChild(card);
+    }
+    this.pause(true);
+  }
+
+  openInventory() {
+    const state = this.state;
+    const items = Object.entries(state.inventory).filter(([, q]) => q > 0);
+    const body = this.ui.panel('Tas & Barang',
+      `<div class="panel-money">Uang: <b>${rupiah(state.stats.money)}</b></div>
+       <div class="inv-list">${items.length ? '' : '<div class="dim">Tasmu kosong.</div>'}</div>`);
+    const list = body.querySelector('.inv-list');
+    for (const [k, q] of items) {
+      const it = ITEMS[k];
+      if (!it) continue;
+      const row = document.createElement('div');
+      row.className = 'inv-row';
+      row.innerHTML = `<span class="si">${it.icon}</span><span class="sn">${it.name}</span><span class="sx">×${q}</span>`;
+      if (it.energy || it.mood || it.health) {
+        const b = document.createElement('button');
+        b.className = 'btn small';
+        b.textContent = 'Pakai';
+        b.onclick = () => {
+          const r = state.consume(k);
+          this.ui.toast(r.ok ? `${it.name} dipakai.` : r.msg, r.ok ? 'ok' : 'bad');
+          this.openInventory();
+        };
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    }
+    this.pause(true);
+  }
+
+  openRelations() {
+    const state = this.state;
+    const body = this.ui.panel('Hubungan', '<div class="rel-grid"></div>');
+    const grid = body.querySelector('.rel-grid');
+    for (const c of CANDIDATES) {
+      const r = state.relationships[c.id];
+      const card = document.createElement('div');
+      card.className = 'rel-card' + (state.flags.partner === c.id ? ' partner' : '') + (r.left ? ' gone' : '');
+      const hearts = Math.min(10, r.hearts);
+      card.innerHTML = `
+        <div class="rel-name">${c.name}${state.flags.partner === c.id ? ' 💍' : ''}</div>
+        <div class="rel-role">${c.role}</div>
+        <div class="rel-hearts">${'❤'.repeat(hearts)}${'♡'.repeat(10 - hearts)}</div>
+        <div class="rel-note">${r.left ? 'Sudah pindah dari Saranjana.' : r.met ? `Kencan: ${r.dates}×` : 'Belum kenal.'}</div>`;
+      grid.appendChild(card);
+    }
+    const foot = document.createElement('div');
+    foot.className = 'panel-foot';
+    foot.innerHTML = `<div class="dim">Temui mereka di tempat kerjanya pada jam kerja. Hadiah yang tepat menambah hati lebih banyak.</div>`;
+    body.appendChild(foot);
+    this.pause(true);
+  }
+
+  openCareer() {
+    const state = this.state;
+    const info = state.careerInfo;
+    const next = CAREER[state.career.level + 1];
+    const rows = CAREER.map((c) => `
+      <div class="career-row ${c.level === state.career.level ? 'current' : ''}">
+        <span class="cl">${c.level}</span>
+        <span class="ct">${c.title}</span>
+        <span class="cs">${rupiah(c.salary)}</span>
+      </div>`).join('');
+    const body = this.ui.panel('Karier', `
+      <div class="panel-money">Jabatan: <b>${info.title}</b> · ${rupiah(info.salary)}/bulan</div>
+      <div class="perf"><div class="perf-label">Performa ${Math.round(state.career.performance)}${next ? ` / ${next.need} untuk naik` : ''}</div>
+        <div class="perf-track"><i style="width:${Math.min(100, state.career.performance)}%"></i></div></div>
+      <div class="career-list">${rows}</div>
+      <div class="dim">Hadir: ${state.career.attendance} hari · Tidak masuk: ${state.career.missed} · Shift: ${state.career.shiftsWorked}</div>
+      <div class="panel-foot">
+        <button class="btn" id="btn-ot">Lembur 1 jam (+Rp50.000)</button>
+      </div>`);
+    const ot = body.querySelector('#btn-ot');
+    if (ot) ot.onclick = () => { this.overtime(); this.openCareer(); };
+    this.pause(true);
+  }
+
+  openHousing() {
+    const state = this.state;
+    const body = this.ui.panel('Tempat Tinggal', `<div class="house-grid"></div>`);
+    const grid = body.querySelector('.house-grid');
+    for (const h of HOUSING) {
+      const card = document.createElement('div');
+      card.className = 'house-card' + (state.flags.home === h.id ? ' current' : '');
+      card.innerHTML = `<div class="rel-name">${h.name}</div>
+        <div class="rel-role">${rupiah(h.cost)}/bulan</div>
+        <div class="dim">${h.note}</div>`;
+      if (state.flags.home !== h.id) {
+        const b = document.createElement('button');
+        b.className = 'btn small';
+        b.textContent = 'Pindah (biaya 1 bulan di muka)';
+        b.onclick = () => {
+          if (!state.spend(h.cost)) return this.ui.toast('Uangmu tidak cukup.', 'bad');
+          state.flags.home = h.id;
+          state.pushNote(`Pindah ke ${h.name}.`);
+          this.ui.toast(`Sekarang tinggal di ${h.name}.`, 'ok');
+          this.openHousing();
+        };
+        card.appendChild(b);
+      }
+      grid.appendChild(card);
+    }
+    this.pause(true);
+  }
+
+  openHelp() {
+    this.ui.panel('Cara Bermain', `
+      <div class="help">
+        <p><b>Tujuan:</b> bertahan hidup, naik jabatan, dan menemukan seseorang untuk pulang.</p>
+        <p><b>Gerak:</b> WASD / panah, atau klik tanah. <b>Shift</b> untuk berlari.</p>
+        <p><b>E</b> berinteraksi · <b>I</b> tas · <b>R</b> hubungan · <b>K</b> karier · <b>Esc</b> menu.</p>
+        <p><b>Rutinitas:</b> absen sebelum 08.00, kerja sampai 17.00, lalu bebas. Tidur di kos untuk memulai hari baru.</p>
+        <p>Energi habis membuatmu tidak bisa kerja. Mood rendah membuat hati susah naik.</p>
+        <p>Pasangan hanya satu (monogami). Maksimal tiga anak. Tidak ada pertarungan, tidak ada konten dewasa.</p>
+      </div>`);
+    this.pause(true);
+  }
+
+  toggleMenu() {
+    if (this.ui.isPanelOpen()) { this.ui.closePanel(); this.pause(false); return; }
+    if (this.ui.isDialogOpen()) { this.ui.closeDialog(); return; }
+    const body = this.ui.panel('Menu', `
+      <div class="menu-list">
+        <button class="btn" id="m-save">Simpan permainan</button>
+        <button class="btn" id="m-load">Muat simpanan</button>
+        <button class="btn" id="m-quality">Kualitas: <span id="m-q">${this.quality || 'tinggi'}</span></button>
+        <button class="btn ghost" id="m-reset">Mulai ulang</button>
+      </div>
+      <div class="dim" style="margin-top:14px">Karyawan Life Story · dibuat sepenuhnya dari kode, tanpa aset pihak ketiga.</div>`);
+    body.querySelector('#m-save').onclick = () => {
+      this.state.save();
+      this.ui.toast('Permainan disimpan.', 'ok');
+    };
+    body.querySelector('#m-load').onclick = () => {
+      if (this.state.load()) {
+        this.ui.toast('Simpanan dimuat.', 'ok');
+        this.player.pos.set(-30, 0, 21.4);
+        this.ui.sync(this.state);
+      } else this.ui.toast('Tidak ada simpanan.', 'bad');
+    };
+    body.querySelector('#m-quality').onclick = () => {
+      this.quality = (this.quality || 'tinggi') === 'tinggi' ? 'rendah' : 'tinggi';
+      this.stage.setQuality(this.quality === 'tinggi' ? 'high' : 'low');
+      body.querySelector('#m-q').textContent = this.quality;
+    };
+    body.querySelector('#m-reset').onclick = () => {
+      GameState.clearSave();
+      location.reload();
+    };
+    this.pause(true);
+  }
+
+  pause(v) {
+    this.paused = v;
+    if (!v) this.last = performance.now();
+  }
+
+  /* ------------------------------ interior ------------------------------ */
+  enterPlace(placeId) {
+    const it = INTERIORS[placeId];
+    if (!it) return this.ui.toast('Pintunya terkunci.', 'bad');
+    this.inside = placeId;
+    this.player.ignoreColliders = true;
+    this.player.pos.set(it.x, 0, it.z);
+    this.player.stop();
+    const key = placeId === 'kantor' ? 'office' : 'kos';
+    const b = this.buildings[key];
+    if (b && b.parts) {
+      for (const part of ['roof', 'front']) {
+        if (b.parts[part]) setPartVisible(this.world, b.parts[part], false);
+      }
+    }
+    this.ui.toast(placeId === 'kantor' ? 'Di dalam kantor.' : 'Di dalam kamar kos.', 'ok');
+  }
+
+  exitPlace() {
+    if (!this.inside) return;
+    const it = INTERIORS[this.inside];
+    const key = this.inside === 'kantor' ? 'office' : 'kos';
+    const b = this.buildings[key];
+    if (b && b.parts) {
+      for (const part of ['roof', 'front']) {
+        if (b.parts[part]) setPartVisible(this.world, b.parts[part], true);
+      }
+    }
+    this.inside = null;
+    this.player.ignoreColliders = false;
+    this.player.pos.set(it.door.x, 0, it.door.z);
+    this.player.stop();
+  }
+
+  /* ------------------------------ pembuka ------------------------------ */
+  async intro() {
+    this.pause(true);
+    await this.ui.dialog({
+      name: 'Saranjana, 05.40',
+      sub: 'Hari pertama kerja',
+      icon: '🌅',
+      text: `Kamu baru pindah ke Saranjana dengan satu koper dan Rp${CONFIG.startMoney.toLocaleString('id-ID')}.
+        Hari ini hari pertama kamu bekerja di <b>PT. Maju Mundur Aman Sentosa</b>.
+        Kosmu sempit, tapi atapnya tidak bocor.`,
+      choices: [{ label: 'Lihat sekitar', primary: true }],
+    });
+    await this.ui.dialog({
+      name: 'Catatan Kecil',
+      sub: 'Yang harus kamu ingat',
+      icon: '📓',
+      text: `• Absen sebelum <b>08.00</b> di kantor.<br>
+        • Gaji pertama dibayar harian: Rp${Math.round(3500000 / 22).toLocaleString('id-ID')} per shift.<br>
+        • Temui warga di tempatnya bekerja, ajak bicara, dan jangan lupa makan.<br>
+        • Kalau lelah, tidur di kasur kos untuk memulai hari baru.`,
+      choices: [{ label: 'Mulai hari', primary: true }],
+    });
+    this.state.flags.tutorialDone = true;
+    this.state.pushNote('Hari pertama kerja di PT. Maju Mundur Aman Sentosa.');
+    this.pause(false);
+    this.state.save();
+  }
+}
+
+/* ---------------------------------------------------------------------- */
+function raf() {
+  return new Promise((r) => requestAnimationFrame(() => r()));
+}
+function isMobile() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+function detectQuality() {
+  if (isMobile()) return 'low';
+  const mem = navigator.deviceMemory || 8;
+  return mem <= 4 ? 'low' : 'high';
+}
+
+/* bootstrap */
+if (typeof window !== 'undefined' && !window.__KLS_BOOTED) {
+  window.__KLS_BOOTED = true;
+  const start = () => {
+    const g = new Game();
+    g.quality = 'tinggi';
+    g.boot().catch((err) => {
+      console.error(err);
+      const box = document.createElement('div');
+      box.className = 'fatal';
+      box.innerHTML = `<b>Gagal memuat game.</b><br><code>${String(err && err.message || err)}</code>
+        <br><br>Coba muat ulang halaman. Kalau tetap gagal, periksa konsol peramban.`;
+      document.body.appendChild(box);
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+}
