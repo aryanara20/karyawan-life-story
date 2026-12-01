@@ -312,7 +312,7 @@ export function lampPost(w, x, z, opts = {}) {
   });
   const bulb = mesh(new THREE.SphereGeometry(0.14, 10, 8), bulbMat, 0.44, h - 0.24, 0, false);
   g.add(bulb);
-  w.nightLights.push({ type: 'bulb', material: bulbMat });
+  w.nightLights.push({ type: 'bulb', material: bulbMat, x, z });
   g.position.set(x, 0, z);
   w.blockCircle(x, z, 0.28);
   return g;

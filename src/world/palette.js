@@ -100,16 +100,16 @@ export const hex = (c) => (typeof c === 'number' ? `#${c.toString(16).padStart(6
 
 /** Palet suasana per jam (0..24) untuk langit, kabut, dan matahari. */
 export const MOODS = [
-  { h: 0,  sun: 0x8fa6d8, sunI: 0.12, amb: 0x2c3a5e, ambI: 0.5,  sky: 0x1b2544, fog: 0x1b2544, fogD: 0.014, exposure: 0.95 },
-  { h: 5,  sun: 0xb3b7e0, sunI: 0.2,  amb: 0x46527a, ambI: 0.55, sky: 0x34406b, fog: 0x34406b, fogD: 0.012, exposure: 0.98 },
-  { h: 6.5,sun: 0xffc38a, sunI: 1.0,  amb: 0x8a7c8f, ambI: 0.7,  sky: 0xffd6ad, fog: 0xf4d8bd, fogD: 0.008, exposure: 1.02 },
-  { h: 9,  sun: 0xffe3b6, sunI: 2.0,  amb: 0x9fc0d8, ambI: 0.85, sky: 0xcfe7f7, fog: 0xdfeef4, fogD: 0.005, exposure: 1.0 },
-  { h: 12, sun: 0xfff2d8, sunI: 2.5,  amb: 0xb3d4ea, ambI: 0.95, sky: 0xbfe3ff, fog: 0xdcecf2, fogD: 0.004, exposure: 1.0 },
-  { h: 15, sun: 0xffe0b0, sunI: 2.2,  amb: 0xa9c8dd, ambI: 0.9,  sky: 0xc7e2f2, fog: 0xe2ecf0, fogD: 0.005, exposure: 1.0 },
-  { h: 17.5,sun: 0xffb072, sunI: 1.7, amb: 0x9d94a8, ambI: 0.8, sky: 0xffbb8c, fog: 0xf8c9a5, fogD: 0.007, exposure: 1.03 },
-  { h: 19, sun: 0xf07a55, sunI: 0.75, amb: 0x5f607f, ambI: 0.7, sky: 0x8f6a86, fog: 0x9c738f, fogD: 0.011, exposure: 1.0 },
-  { h: 21, sun: 0x6f86c4, sunI: 0.18, amb: 0x33405f, ambI: 0.55, sky: 0x27324f, fog: 0x27324f, fogD: 0.013, exposure: 0.96 },
-  { h: 24, sun: 0x8fa6d8, sunI: 0.12, amb: 0x2c3a5e, ambI: 0.5,  sky: 0x1b2544, fog: 0x1b2544, fogD: 0.014, exposure: 0.95 },
+  { h: 0,  sun: 0x9fb6e8, sunI: 0.42, amb: 0x9aa2bd, ambI: 0.56, sky: 0x1e2c52, fog: 0x27324f, fogD: 0.010, exposure: 1.06 },
+  { h: 5,  sun: 0xa8bde8, sunI: 0.50, amb: 0x93a3cc, ambI: 0.60, sky: 0x3a4a78, fog: 0x455379, fogD: 0.009, exposure: 1.05 },
+  { h: 6.5,sun: 0xffc38a, sunI: 1.00, amb: 0x8a7c8f, ambI: 0.72, sky: 0xffd6ad, fog: 0xf4d8bd, fogD: 0.008, exposure: 1.04 },
+  { h: 9,  sun: 0xffe3b6, sunI: 2.00, amb: 0x9fc0d8, ambI: 0.88, sky: 0xcfe7f7, fog: 0xdfeef4, fogD: 0.005, exposure: 1.02 },
+  { h: 12, sun: 0xfff2d8, sunI: 2.50, amb: 0xb3d4ea, ambI: 0.95, sky: 0xbfe3ff, fog: 0xdcecf2, fogD: 0.004, exposure: 1.02 },
+  { h: 15, sun: 0xffe0b0, sunI: 2.20, amb: 0xa9c8dd, ambI: 0.90, sky: 0xc7e2f2, fog: 0xe2ecf0, fogD: 0.005, exposure: 1.02 },
+  { h: 17.5,sun: 0xffd9b4, sunI: 1.45, amb: 0xaeb0bd, ambI: 0.80, sky: 0xffd7b8, fog: 0xf7e2cd, fogD: 0.0065, exposure: 1.00 },
+  { h: 19, sun: 0xffc9a8, sunI: 0.80, amb: 0x9fa3b8, ambI: 0.72, sky: 0xbda3b4, fog: 0xc7aeb8, fogD: 0.008, exposure: 1.02 },
+  { h: 21, sun: 0x9fb6e8, sunI: 0.45, amb: 0x9aa2bd, ambI: 0.52, sky: 0x27324f, fog: 0x2c3a5e, fogD: 0.010, exposure: 1.06 },
+  { h: 24, sun: 0x9fb6e8, sunI: 0.42, amb: 0x9aa2bd, ambI: 0.56, sky: 0x1e2c52, fog: 0x27324f, fogD: 0.010, exposure: 1.06 },
 ];
 
 /** Interpolasi palet suasana untuk jam tertentu (0..24). */
@@ -120,7 +120,16 @@ export function moodAt(hour) {
     if (h >= MOODS[i].h && h <= MOODS[i + 1].h) { a = MOODS[i]; b = MOODS[i + 1]; break; }
   }
   const t = b.h === a.h ? 0 : (h - a.h) / (b.h - a.h);
-  const mix = (x, y) => Math.round(x + (y - x) * t);
+  // interpolasi per kanal — mencampur nilai hex bulat membuat kanal biru "pinjam"
+  // dari kanal hijau (mis. 0xffd9b4 → 0xffcf01) dan warna jadi aneh/gelap.
+  const mix = (x, y) => {
+    const xr = (x >> 16) & 255, xg = (x >> 8) & 255, xb = x & 255;
+    const yr = (y >> 16) & 255, yg = (y >> 8) & 255, yb = y & 255;
+    const r = Math.round(xr + (yr - xr) * t);
+    const g = Math.round(xg + (yg - xg) * t);
+    const bl = Math.round(xb + (yb - xb) * t);
+    return (r << 16) | (g << 8) | bl;
+  };
   return {
     sun: mix(a.sun, b.sun),
     sunI: a.sunI + (b.sunI - a.sunI) * t,

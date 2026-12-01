@@ -9,7 +9,7 @@
 export const CONFIG = {
   startMoney: 500000,
   livingCostMonthly: 1950000,
-  minutesPerRealSecond: 2.4,     // 1 detik nyata = 2,4 menit game
+  minutesPerRealSecond: 1.5,     // 1 detik nyata = 1,5 menit game (24 jam ≈ 16 menit)
   dayStartHour: 6,
   dayEndHour: 23.5,
   shiftHours: 8,

@@ -90,11 +90,31 @@ dengan pelunakan. Saat di dalam ruangan jaraknya mengecil (17–20 m) sementara
 atap & dinding depan disembunyikan.
 
 `stage.js` merender ke render target HDR, lalu satu quad shader mengerjakan:
-ACES tone mapping → saturasi → kontras → **tilt-shift** vertikal (9 tap, membuat
-kota terlihat miniatur) → vignette → sRGB. Pada kualitas rendah / perangkat
-mobile, post-process dimatikan dan tone mapping memakai jalur bawaan renderer.
-Ada jaring pengaman: bila hasil frame ke-5 hitam total (shader gagal di GPU
-tertentu), post-process otomatis dimatikan.
+penguatan eksposur → ACES tone mapping → saturasi → kontras → **tilt-shift**
+vertikal (12 tap, membuat kota terlihat miniatur) → vignette → sRGB.
+Pada kualitas rendah / perangkat mobile, post-process dimatikan dan tone mapping
+memakai jalur bawaan renderer (`ACESFilmicToneMapping` + `SRGBColorSpace`,
+eksposur 1,12). Kedua jalur tidak boleh dicampur: memakai ACES dua kali atau
+keluaran linear adalah penyebab layar gelap. Ada jaring pengaman: bila hasil
+frame ke-6 hitam total (shader gagal di GPU tertentu), post-process otomatis
+dimatikan dan jalur langsung dipasang.
+
+### 6b. Cuaca & waktu
+
+`palette.js` menyimpan 10 baris `MOODS` (jam 0, 5, 6.5, 9, 12, 15, 17.5, 19,
+21, 24) berisi warna matahari, hemisfer, langit, kabut, kerapatan kabut, dan
+eksposur. `moodAt(hour)` menginterpolasi **per kanal** (mencampur nilai hex
+bulat membuat kanal biru "pinjam" dari kanal hijau sehingga warna jadi aneh).
+
+`weather.js` memilih keadaan berikutnya secara acak terbobot, menyimpan sisa
+durasi 2–5 jam game, dan memblending `sunMul/ambMul/fogMul/rain/cloud/tint/
+expoMul` selama ±0,55 jam game. `stage.setEnvironment(hour, weather)` menggabung
+keduanya menjadi nilai target; `updateEnvironment(dt)` menghaluskan nilai itu
+agar perubahan cahaya terasa mengalir, bukan melompat. Lampu jalan mengikuti
+`isNight()` lewat `Game.updateNightLights()`.
+
+Alat bantu: `node tools/preview.mjs --scene=game --hour=21 --weather=hujan`
+memakai palet yang sama sehingga bisa dipakai memeriksa malam & hujan tanpa GPU.
 
 ## 7. Bundling
 

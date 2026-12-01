@@ -29,6 +29,7 @@ export class UI {
           <div class="hud-card clock-card">
             <div class="clock-row"><span id="hud-day">Hari 1</span><span id="hud-week">Minggu 1</span></div>
             <div class="clock-big"><span id="hud-clock">06:00</span><span id="hud-mood-icon">🌤️</span></div>
+            <div class="clock-weather" id="hud-weather"><span id="hud-weather-icon">☀️</span><span id="hud-weather-name">Cerah</span></div>
             <div class="clock-hint" id="hud-hint">Mandí, sarapan, berangkat.</div>
           </div>
           <div class="hud-card stat-card">
@@ -133,7 +134,7 @@ export class UI {
   }
 
   /* ------------------------------- HUD ------------------------------- */
-  sync(state) {
+  sync(state, weather = null) {
     this.$('hud-day').textContent = `Hari ${state.day}`;
     this.$('hud-week').textContent = `Minggu ${state.week} · Tahun ${state.year}`;
     this.$('hud-clock').textContent = `${pad2(state.hour)}:${pad2(state.minute)}`;
@@ -147,6 +148,12 @@ export class UI {
     }
     const h = state.hourFloat;
     this.$('hud-mood-icon').textContent = h < 6 ? '🌙' : h < 9 ? '🌅' : h < 15 ? '☀️' : h < 18.5 ? '🌤️' : h < 21 ? '🌇' : '🌙';
+    if (weather) {
+      const icon = this.$('hud-weather-icon');
+      const name = this.$('hud-weather-name');
+      if (icon && icon.textContent !== weather.icon) icon.textContent = weather.icon;
+      if (name && name.textContent !== weather.name) name.textContent = weather.name;
+    }
   }
 
   setHint(text) {

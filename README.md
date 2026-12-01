@@ -36,7 +36,7 @@ npm run build      # → dist/karyawan-life-story.html
 | Lari | `Shift` |
 | Interaksi / bicara | `E` |
 | Tas · Hubungan · Karier · Bantuan | `I` · `R` · `K` · `H` |
-| Menu (simpan/muat) | `Esc` |
+| Menu (simpan/muat, kecepatan waktu ×1/×2/×4, kualitas) | `Esc` |
 
 HUD juga bisa disentuh (layar sentuh): tombol di kanan bawah.
 
@@ -103,6 +103,34 @@ sawah di utara, sungai + dermaga di selatan, taman kota. 24 titik interaksi,
 terkunci mengikuti pemain. Saat masuk kos/kantor, atap & dinding depan
 disembunyikan (cutaway) dan kamera mendekat.
 
+### Cuaca & siklus waktu
+
+Waktu berjalan sendiri: **1 detik nyata = 1,5 menit game** (24 jam game ≈ 16 menit).
+Kecepatan bisa diganti ×1/×2/×4 dari menu (`Esc`).
+
+Langit, kabut, warna matahari, dan eksposur diambil dari palet 10 titik jam
+(`src/world/palette.js`) lalu dihaluskan tiap frame — jadi fajar, siang, senja,
+dan malam benar-benar berbeda, bukan sekadar angka. Malam tetap terbaca:
+hemisfer cahaya bulan tidak pernah turun di bawah 0,62 dan lampu jalan menyala
+(plus lingkaran cahaya hangat di trotoar).
+
+![Malam di Jalan Utama: lampu jalan menyala, langit biru tua](docs/game-night.jpg)
+
+Cuaca berganti sendiri tiap **2–5 jam game** di antara empat keadaan:
+
+| Cuaca | Matahari | Kabut | Hujan | Efek bermain |
+| --- | --- | --- | --- | --- |
+| ☀️ Cerah | 100% | tipis | — | cuaca terbaik untuk memancing |
+| ⛅ Berawan | 78% | sedang | — | netral |
+| ☁️ Mendung | 50% | tebal | — | suasana murung, mood turun sedikit |
+| 🌧️ Hujan | 33% | tebal + kelabu | deras | warga berlindung, jalan lengang |
+
+Transisi antar cuaca memakan ±0,55 jam game, jadi langit menggelap dan hujan
+turun perlahan (bukan lompatan). Setiap perubahan memunculkan notifikasi dan
+tercatat di jurnal; HUD menampilkan ikon cuaca di samping jam.
+
+![Hujan di Jalan Utama: cahaya redup, kabut kelabu](docs/game-rain.jpg)
+
 **Karakter** memakai rangka tulang sungguhan: 19 `Bone` + `SkinnedMesh`,
 bobot kulit diblending di sekitar sendi, dan animasi prosedural dengan
 **IK dua-tulang** untuk kaki — jadi tumit menapak, lutut menekuk, dan lengan
@@ -117,7 +145,9 @@ makan, memancing, bicara, melambai, mengangkat barang, kerja, menelepon.
 index.html               kerangka + seluruh CSS
 src/core/util.js         matematika, RNG, format
 src/core/stage.js        renderer, kamera diorama, cahaya, post-process
-src/world/               palet, tekstur kanvas, material, geometri, terrain,
+src/world/palette.js     palet warna + 10 "mood" per jam (langit, kabut, matahari)
+src/world/weather.js     empat keadaan cuaca + transisi halus antar keadaan
+src/world/               tekstur kanvas, material, geometri, terrain,
                          props, bangunan, penggabungan statis, tata letak kota
 src/characters/rig.js    rig 19 tulang + pembentukan tubuh (loft + skin weight)
 src/characters/animator.js  pose prosedural + IK kaki + kedip mata
@@ -137,6 +167,7 @@ tools/check.mjs          pemeriksaan import, logika, dan bundel
 
 ```bash
 node tools/preview.mjs --scene=game  --out=/tmp/game.png      # tampilan kamera game
+node tools/preview.mjs --scene=game --hour=21 --weather=hujan  # uji malam & hujan
 node tools/preview.mjs --scene=city  --out=/tmp/city.png      # seluruh kota
 node tools/preview.mjs --scene=char --preset=selly --pose=walk --out=/tmp/c.png
 node tools/preview.mjs --scene=char --strip=0,0.25,0.5,0.75   # siklus langkah
@@ -155,8 +186,9 @@ analisis awal & batasan lingkup ada di [`ANALYSIS.md`](ANALYSIS.md).
 * **Pernikahan/anak/ending tahun ke-10** sudah ada mekaniknya, tetapi perayaannya
   masih berupa teks, bukan adegan khusus.
 * Interaksi memakai menu + jarak, belum ada objek yang bisa diangkat/dipindah.
-* Belum ada cuaca hujan (hanya siklus siang–malam).
-* Perangkat sangat lama tanpa WebGL2 akan melihat pesan fallback.
+* Hujan berupa garis jatuh + kabut; belum ada genangan, cipratan, atau petir.
+* Perangkat sangat lama tanpa WebGL2 akan melihat pesan fallback; kalau
+  post-process gagal (layar hitam), game otomatis beralih ke render langsung.
 
 ## Lisensi & orisinalitas
 

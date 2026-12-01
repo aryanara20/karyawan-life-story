@@ -657,22 +657,30 @@ async function renderGame() {
     +(args.pitch || 34),
     +(args.fov || 29)
   );
-  const sunDir = new THREE.Vector3(-0.55, 0.78, 0.3).normalize();
+  // pencahayaan diturunkan dari palet jam + cuaca, sama seperti stage.setEnvironment()
+  const { moodAt, isNight } = await import('../src/world/palette.js');
+  const { WEATHER } = await import('../src/world/weather.js');
+  const wx = WEATHER[args.weather] || WEATHER.cerah;
+  const m = moodAt(hour);
+  const night = isNight(hour);
+  const dayT = Math.max(0, Math.min(1, (hour - 5.5) / 13));
+  const ang = Math.PI * (0.08 + 0.84 * dayT);
+  const sunDir = new THREE.Vector3(-Math.cos(ang) * 78, Math.max(6, Math.sin(ang) * 64), 22 - Math.sin(ang) * 26).normalize();
   const r = new CPUPreview(W, H);
   r.renderScene(scene, cam, {
     sunDir,
-    sunColor: new THREE.Color(2.5, 2.2, 1.85),
-    ambSky: new THREE.Color(0.55, 0.66, 0.8),
-    ambGround: new THREE.Color(0.42, 0.36, 0.28),
-    fogColor: new THREE.Color(0.74, 0.83, 0.88),
-    fogDensity: 0.0032,
-    skyTop: new THREE.Color(0.42, 0.6, 0.78),
-    skyBottom: new THREE.Color(0.86, 0.89, 0.9),
-    exposure: 0.95,
+    sunColor: new THREE.Color(m.sun).multiplyScalar(m.sunI * wx.sunMul),
+    ambSky: new THREE.Color(m.amb).multiplyScalar(m.ambI * wx.ambMul * 0.95),
+    ambGround: new THREE.Color(night ? 0x2a2c3e : 0x8a6f4a).multiplyScalar(m.ambI * wx.ambMul * 0.66),
+    fogColor: new THREE.Color(m.fog).lerp(new THREE.Color(wx.tint ?? 0xeef2f4), 0.6 * Math.max(0, 1 - wx.sunMul)),
+    fogDensity: m.fogD * wx.fogMul,
+    skyTop: new THREE.Color(m.sky).multiplyScalar(night ? 0.95 : 0.88),
+    skyBottom: new THREE.Color(m.fog),
+    exposure: m.exposure * 1.22 * (wx.expoMul ?? 1),
     shadowRadius: 10,
   });
   r.toPNG(OUT);
-  console.log(JSON.stringify({ scene: 'game', out: OUT, tris: r.triCount, npcs: npcs.npcs.length, hour }));
+  console.log(JSON.stringify({ scene: 'game', out: OUT, tris: r.triCount, npcs: npcs.npcs.length, hour, weather: wx.id }));
 }
 
 const scenes = { city: renderCity, char: renderChar, game: renderGame };

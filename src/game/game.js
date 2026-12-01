@@ -13,6 +13,7 @@ import { Player } from './player.js';
 import { NPCManager } from './npcs.js';
 import { UI } from './ui.js';
 import { GameState } from './state.js';
+import { Weather } from '../world/weather.js';
 import { susunKata, mancing, masak, workTyping } from './minigames.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
@@ -101,7 +102,17 @@ export class Game {
     this.stage = stage;
     this.scene = stage ? stage.scene : new THREE.Scene();
     this.scene.add(this.world.group);
-    if (stage) stage.setHour(state.hourFloat);
+
+    // cuaca: berganti sendiri tiap 2–5 jam game, diblending halus
+    this.weather = new Weather();
+    this.weather.onChange = (next) => {
+      this.ui.toast(`${next.icon} ${next.name} — ${next.hint}`, 'ok');
+      this.state.pushNote(`Cuaca berubah: ${next.name.toLowerCase()}.`);
+    };
+    if (stage) {
+      stage.setEnvironment(state.hourFloat, this.weather.sample());
+      this.buildLampPools();
+    }
 
     ui.setLoading(0.68, 'Menghidupkan pemain & warga…');
     await raf();
@@ -279,7 +290,7 @@ export class Game {
     this.modalOpen = this.ui.isDialogOpen() || this.ui.isPanelOpen() || this.ui.isOverlayOpen();
 
     if (!this.modalOpen) {
-      state.advance(dt * CONFIG.minutesPerRealSecond);
+      state.advance(dt * CONFIG.minutesPerRealSecond * (this.timeScale || 1));
       this.player.update(dt, this.input);
       this.npcs.update(dt, this.player.pos, state.hourFloat, false);
     } else {
@@ -289,11 +300,20 @@ export class Game {
     // kamera
     this.stage.camRig.dist += ((this.inside ? INTERIORS[this.inside]?.camDist ?? 20 : 36) - this.stage.camRig.dist) * Math.min(1, dt * 3);
     this.stage.follow(dt, this.player.pos);
-    this.stage.setHourIfChanged ? this.stage.setHourIfChanged(state.hourFloat) : null;
-    if (this.frame % 20 === 0) this.stage.setHour(state.hourFloat);
+
+    // siang–malam & cuaca: dihitung tiap frame supaya benar-benar berganti
+    const minutes = this.modalOpen ? 0 : dt * CONFIG.minutesPerRealSecond * (this.timeScale || 1);
+    const hoursDelta = minutes / 60;
+    this.weather.update(dt, hoursDelta);
+    const wx = this.weather.sample();
+    this.stage.setEnvironment(state.hourFloat, wx);
+    this.stage.updateEnvironment(dt);
+    this.stage.updateRain(dt);
+    this.updateNightLights(state.hourFloat);
 
     // HUD
-    this.ui.sync(state);
+    this.state.weather = { id: wx.id, name: wx.name, icon: wx.icon };
+    if (this.frame % 6 === 0) this.ui.sync(state, wx);
     if (this.frame % 12 === 0) {
       this.ui.setHint(this.currentHint());
       this.ui.syncNotes(state.notes);
@@ -683,7 +703,6 @@ export class Game {
       return;
     }
     state.sleep();
-    this.stage.setHour(state.hourFloat);
     this.state.save();
     this.ui.toast(`Hari ${state.day}. Bangun dengan energi ${Math.round(state.stats.energy)}.`, 'ok');
   }
@@ -894,12 +913,27 @@ export class Game {
     if (this.ui.isDialogOpen()) { this.ui.closeDialog(); return; }
     const body = this.ui.panel('Menu', `
       <div class="menu-list">
+        <div class="menu-row"><span>Kecepatan waktu</span>
+          <span class="speed-btns">
+            <button class="btn small" data-speed="1">×1</button>
+            <button class="btn small" data-speed="2">×2</button>
+            <button class="btn small" data-speed="4">×4</button>
+          </span>
+        </div>
         <button class="btn" id="m-save">Simpan permainan</button>
         <button class="btn" id="m-load">Muat simpanan</button>
         <button class="btn" id="m-quality">Kualitas: <span id="m-q">${this.quality || 'tinggi'}</span></button>
         <button class="btn ghost" id="m-reset">Mulai ulang</button>
       </div>
       <div class="dim" style="margin-top:14px">Karyawan Life Story · dibuat sepenuhnya dari kode, tanpa aset pihak ketiga.</div>`);
+    body.querySelectorAll('[data-speed]').forEach((b) => {
+      b.onclick = () => {
+        this.timeScale = +b.dataset.speed;
+        this.ui.toast(`Kecepatan waktu ×${this.timeScale}`, 'ok');
+        body.querySelectorAll('[data-speed]').forEach((x) => x.classList.remove('primary'));
+        b.classList.add('primary');
+      };
+    });
     body.querySelector('#m-save').onclick = () => {
       this.state.save();
       this.ui.toast('Permainan disimpan.', 'ok');
@@ -926,6 +960,49 @@ export class Game {
   pause(v) {
     this.paused = v;
     if (!v) this.last = performance.now();
+  }
+
+  /**
+   * Lingkaran cahaya di tanah bawah lampu jalan (aditif, murah) supaya malam
+   * terasa "hidup" — tanpa perlu banyak PointLight.
+   */
+  buildLampPools() {
+    const lights = this.world.nightLights || [];
+    if (!lights.length || !this.stage) return;
+    const geo = new THREE.CircleGeometry(2.2, 18);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffc98a, transparent: true, opacity: 0, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true,
+    });
+    const pool = new THREE.Mesh(geo, mat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.03;
+    pool.renderOrder = 2;
+    for (const l of lights) {
+      if (l.x == null) continue;
+      const m = pool.clone();
+      m.position.set(l.x + 0.44, 0.03, l.z);
+      this.world.group.add(m);
+      l.pool = m;
+    }
+    this.lampPoolMat = mat;
+  }
+
+  /** Lampu jalan & jendela menyala saat malam / mendung. */
+  updateNightLights(hour) {
+    const lights = this.world.nightLights || [];
+    if (!lights.length) return;
+    const night = hour < 6.2 || hour > 18.2;
+    const overcast = this.weather && this.weather.sample().sunMul < 0.6;
+    const want = night ? 2.6 : overcast ? 0.9 : 0;
+    this._lampLevel = this._lampLevel ?? 0;
+    this._lampLevel += (want - this._lampLevel) * 0.08;
+    if (Math.abs(this._lampLevel - (this._lampApplied || -1)) < 0.02) return;
+    this._lampApplied = this._lampLevel;
+    for (const l of lights) {
+      if (l.material) l.material.emissiveIntensity = this._lampLevel;
+      if (l.pool) l.pool.material.opacity = Math.min(0.5, this._lampLevel * 0.17);
+    }
   }
 
   /* ------------------------------ interior ------------------------------ */
@@ -1003,7 +1080,9 @@ function isMobile() {
 function detectQuality() {
   if (isMobile()) return 'low';
   const mem = navigator.deviceMemory || 8;
-  return mem <= 4 ? 'low' : 'high';
+  const cores = navigator.hardwareConcurrency || 8;
+  // hanya perangkat benar-benar lemah yang memakai jalur tanpa post-process
+  return mem <= 2 || cores <= 2 ? 'low' : 'high';
 }
 
 /* bootstrap */
