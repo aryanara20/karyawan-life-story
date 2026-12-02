@@ -122,6 +122,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`; `masak` juga tidak lagi dipakai sejak dapur jadi adegan penuh di `masak.js` — keduanya masih tersedia sebagai cadangan.) |
 | `sceneShell.js` (1166) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
+| `kebun.js` (≈300) | `openKebun(game)`: adegan **Berkebun** di sawah — tiga petak, 3× siram lalu panen; hama muncul tiap 1,4–2,6 dtk dan hidup 2,4 dtk (kalau lolos: satu tingkat pertumbuhan hilang + satu kesalahan). Mengembalikan `{harvests, misses, aborted}`; upah di `game.sideJob('kebun')` (`FARM` di `data.js`). |
 | `susun.js` (≈330) | `openSusun(game)`: adegan **Susun Stok** di gudang — 3 krat, label diisi dengan menekan huruf (klik atau keyboard), salah huruf memotong 1,5 dtk, waktu habis = krat berantakan. Mengembalikan `{crates, misses, aborted}`; upah di `game.sideJob('susun')` (`STORAGE` di `data.js`). |
 | `masak.js` (≈300) | `openMasak(game)`: adegan **Bantu Masak** di dapur warung — Selly menyebut 4 bahan (nyala ±0,62 dtk), pemain mengulanginya; 3 pesanan per sesi; mengembalikan `{dishes, misses, aborted}`. Aturan uang/waktu tetap di `game.sideJob('masak')` (`KITCHEN` di `data.js`). |
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
@@ -494,6 +495,7 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
 | Daftar ikan & harga | `data.js` `FISH_TABLE` | berat & harga diacak di `fishing.js` |
 | Menu & harga makan | `data.js` `MEAL_MENU` | `price`, `energy`, `mood`, `minutes`, `bites`, `plate` |
 | Latar | `sceneShell.js` | `paintWaterScene()`, `paintWarungScene()`, `paintKitchenScene()` — ikut `state.hourFloat` |
+| Sawah (petak & hama) | `data.js` `FARM` | `plots`, `waters`, `harvests`, `minutes`, `energy`, `base`, `perHarvest`, `missPenalty`, `minPay`, `pestEvery`, `pestLife` |
 | Gudang (krat & waktu) | `data.js` `STORAGE` | `rounds`, `seconds`, `wrongPenalty`, `minutes`, `energy`, `base`, `perCrate`, `missPenalty`, `minPay`, `decoys`, `crates` |
 | Dapur (bahan & urutan) | `data.js` `KITCHEN` | `rounds`, `seq`, `flash`, `gap`, `minutes`, `energy`, `base`, `perDish`, `missPenalty`, `minPay`, `ingredients`, `orders` |
 
@@ -524,6 +526,11 @@ per tik, lalu `{crates, misses, aborted}`. Perhatikan `const session =
 pickCrates()` **di luar** `startCrate()` — kalau diambil per krat, krat yang sama
 bisa muncul dua kali (pernah kejadian di uji jsdom).
 
+**Berkebun** (`kebun.js`) menambah satu pola lagi: papan petak DOM + penjadwal
+hama (`schedulePest()` berantai lewat `setTimeout`) dan timer per hama. Hati-hati:
+semua timer hama harus dibersihkan di `clearTimers()`, kalau tidak hama dari sesi
+lama bisa "mengganggu" setelah layar ditutup.
+
 **Menambah adegan baru** (mis. "mandi di sungai"): buat `src/game/mandi.js`
 dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
 → `s.close(cb)` + `resolve(...)`, lalu panggil dari `doAction()` di `game.js`.
@@ -550,7 +557,8 @@ yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
 
 - Pelukis yang ada: `paintWaterScene()` (dermaga), `paintWarungScene()` (warung
   Selly), `paintKitchenScene()` (dapur bantu masak), `paintStorageScene()`
-  (gudang susun stok), `paintDeskScene()` (meja kerja + monitor).
+  (gudang susun stok), `paintFarmScene()` (sawah berkebun), `paintDeskScene()`
+  (meja kerja + monitor).
 - `paintWaterScene(ctx, {w,h,t,hour})` dan `paintWarungScene(...)` dipecah jadi
   `*Static` (dilukis sekali) + `*Live` (tiap bingkai: kilau, riak, uap, cahaya
   lampu). Yang statis disimpan di `layerCache` lewat `makeLayer(key, w, h, hour)`

@@ -153,7 +153,7 @@ menggantung berisi wajan dan centong, rak bumbu berstoples, tungku dengan api
 yang menari, serbet, lemari bawah, dan keranjang anyaman. Kartu pesanan, wajan
 DOM, dan tombol bahan dipasang di atasnya.*
 
-Keempat latar digambar dengan aturan kartun yang sama — garis tinta tebal,
+Kelima latar digambar dengan aturan kartun yang sama — garis tinta tebal,
 bentuk gembul, dua nada per bidang — dan UI-nya ikut digayakan jadi kertas
 stiker. Resep gambarnya ada di `docs/PENGEMBANGAN.md` §6.6c.
 
@@ -176,6 +176,24 @@ dengan berkas cahaya dan debu melayang, dua rak besi penuh kardus, stensil
 "GUDANG" di dinding, lampu bohlam yang berkedip pelan, timbangan gantung,
 garis kuning lantai, palet + karung, dan troli tangan. Krat DOM, label, dan
 tombol huruf dipasang di atasnya.*
+
+**Berkebun** di sawah — sesi tiga panen. Ada tiga petak di pematang; tiap petak
+butuh **tiga kali siram** sebelum padinya menguning.
+
+1. **Siram** — tekan petak (atau tombol 1–3). Titik biru menunjukkan tingkat air.
+2. **Hama** (🐛 🐦 🦗) muncul di petak acak; tekan petaknya untuk mengusir.
+   Kalau dibiarkan 2,4 detik, hama memakan satu tingkat pertumbuhan.
+3. **Panen** — padi menguning → tekan sekali lagi untuk memanen.
+4. Upah: **Rp8.000 + Rp4.200/panen − Rp800/hama lolos** (minimum Rp3.000).
+   Satu sesi = **50 menit game**, energi −12, **kesehatan +2**, mood +3 kalau
+   bersih. Keluar lebih awal = tidak dibayar, tidak memakan waktu.
+
+![Latar sawah: langit biru, gunung, petak hijau, dangau, orang-orangan sawah](docs/layar-sawah.jpg)
+
+*Latar sawah — `paintFarmScene()`: langit bergradasi dengan awan gembul dan
+burung, dua lapis gunung, empat pita petak dengan kilau air, dangau beratap
+jerami di atas tiang, orang-orangan sawah, serta padi yang membingkai bawah
+layar. Petak DOM dan tombol siram dipasang di atasnya.*
 
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
@@ -373,6 +391,7 @@ src/game/fishing.js      adegan memancing: lembar kail, tanda seru, 20 menit
 src/game/eating.js       adegan makan: piring, geser untuk menyuap, bayar
 src/game/masak.js        adegan bantu masak: urutan bahan, 3 pesanan, 60 menit
 src/game/susun.js        adegan susun stok: tempel label krat, 3 krat, 60 menit
+src/game/kebun.js        adegan berkebun: siram & panen 3 petak, usir hama
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

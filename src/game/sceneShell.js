@@ -2038,3 +2038,273 @@ export function paintStorageScene(ctx, opts = {}) {
   paintWithLayer(ctx, opts, 'storage', storageStatic, storageLive);
 }
 
+/* ------------------------------------------------------------------ */
+/*  Sawah: tempat "Berkebun"                                           */
+/* ------------------------------------------------------------------ */
+
+function farmStatic(ctx, { w, h, hour }) {
+  const warm = hour > 16.5 || hour < 6.5;
+  const horizon = h * 0.42;
+
+  // ---- langit ----
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, warm ? '#7fa8d8' : '#79b8e8');
+  sky.addColorStop(0.6, warm ? '#f2b183' : '#b8dcf0');
+  sky.addColorStop(1, warm ? '#ffd6a0' : '#e6f3f6');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+
+  // matahari + halo
+  const sunX = w * 0.78;
+  const sunY = horizon * (warm ? 0.52 : 0.3);
+  const halo = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, h * 0.3);
+  halo.addColorStop(0, warm ? 'rgba(255,238,190,0.9)' : 'rgba(255,255,235,0.85)');
+  halo.addColorStop(1, 'rgba(255,240,190,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, horizon);
+  outlined(ctx, () => ctx.arc(sunX, sunY, h * 0.048, 0, Math.PI * 2), '#ffedb0', 3, 'rgba(190,140,60,0.5)');
+
+  // awan
+  const cloud = (cx, cy, s, a) => {
+    ctx.save();
+    ctx.globalAlpha = a;
+    outlined(ctx, () => blobs(ctx, [
+      [cx - s * 0.5, cy, s * 0.34], [cx, cy - s * 0.16, s * 0.44], [cx + s * 0.5, cy + s * 0.04, s * 0.32],
+      [cx + s * 0.16, cy + s * 0.16, s * 0.3], [cx - s * 0.22, cy + s * 0.16, s * 0.28],
+    ]), '#ffffff', 3, 'rgba(150,180,200,0.45)');
+    ctx.restore();
+  };
+  cloud(w * 0.16, h * 0.13, h * 0.1, 0.95);
+  cloud(w * 0.42, h * 0.08, h * 0.07, 0.8);
+  cloud(w * 0.62, h * 0.19, h * 0.055, 0.7);
+
+  // burung
+  ink(ctx, 2.4, 'rgba(70,90,110,0.55)');
+  for (const [bx, by, sc] of [[0.26, 0.2, 1], [0.31, 0.24, 0.8], [0.36, 0.18, 0.7]]) {
+    const cx2 = w * bx;
+    const cy2 = h * by;
+    ctx.beginPath();
+    ctx.moveTo(cx2 - 8 * sc, cy2);
+    ctx.quadraticCurveTo(cx2 - 3 * sc, cy2 - 6 * sc, cx2, cy2);
+    ctx.quadraticCurveTo(cx2 + 3 * sc, cy2 - 6 * sc, cx2 + 8 * sc, cy2);
+    ctx.stroke();
+  }
+
+  // ---- gunung & bukit jauh ----
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.05, horizon);
+    ctx.lineTo(w * 0.2, horizon - h * 0.16);
+    ctx.lineTo(w * 0.32, horizon - h * 0.06);
+    ctx.lineTo(w * 0.44, horizon - h * 0.13);
+    ctx.lineTo(w * 0.6, horizon);
+    ctx.closePath();
+  }, warm ? '#8ea3b8' : '#9fb6c6', 3, 'rgba(80,100,120,0.55)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.52, horizon);
+    ctx.quadraticCurveTo(w * 0.72, horizon - h * 0.1, w * 1.04, horizon - h * 0.02);
+    ctx.lineTo(w * 1.04, horizon);
+    ctx.closePath();
+  }, warm ? '#7f9a86' : '#8fb08a', 3, 'rgba(64,92,66,0.5)');
+
+  // ---- petak sawah (pita hijau) ----
+  const bands = [
+    { y: horizon, hh: h * 0.12, c: warm ? '#7ea84e' : '#88b855' },
+    { y: horizon + h * 0.11, hh: h * 0.14, c: warm ? '#6f9a44' : '#78a94b' },
+    { y: horizon + h * 0.24, hh: h * 0.16, c: warm ? '#5f8a3c' : '#6a9a42' },
+    { y: horizon + h * 0.39, hh: h * 0.62, c: warm ? '#4c7333' : '#57893a' },
+  ];
+  bands.forEach((b, i) => {
+    ctx.fillStyle = b.c;
+    ctx.fillRect(0, b.y, w, b.hh);
+    ink(ctx, 2.6, 'rgba(40,70,34,0.45)');
+    ctx.beginPath();
+    ctx.moveTo(0, b.y);
+    ctx.lineTo(w, b.y);
+    ctx.stroke();
+    // alur petak
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ink(ctx, 2, 'rgba(30,60,30,0.6)');
+    for (let k = 1; k < 5; k++) {
+      const yy = b.y + (b.hh / 5) * k;
+      ctx.beginPath();
+      ctx.moveTo(0, yy);
+      ctx.lineTo(w, yy);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // kilau air
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = warm ? '#ffe6b0' : '#dff2ff';
+    for (let k = 0; k < 6; k++) {
+      const rx = ((k * 0.19 + i * 0.07) % 1) * w;
+      ctx.fillRect(rx, b.y + b.hh * (0.3 + (k % 3) * 0.18), w * 0.09, 3);
+    }
+    ctx.restore();
+  });
+
+  // ---- dangau (gubuk sawah) ----
+  const dx = w * 0.15;
+  const dy = horizon + h * 0.015;
+  const dw = w * 0.14;
+  const dh = h * 0.15;
+  const floorY2 = dy + dh * 0.62;
+  // tiang ke tanah
+  for (const t of [0.14, 0.86]) {
+    outlined(ctx, () => rr(ctx, dx + dw * t - 5, floorY2, 10, dh * 0.5, 4), '#8a5a30', 2.6, 'rgba(46,28,12,0.92)');
+  }
+  // lantai + pagar
+  outlined(ctx, () => rr(ctx, dx + dw * 0.06, floorY2 - 8, dw * 0.88, 12, 4), '#c99a5e', 3.2, 'rgba(50,30,12,0.92)');
+  outlined(ctx, () => rr(ctx, dx + dw * 0.06, floorY2 - dh * 0.24, dw * 0.88, 7, 3), '#b98a52', 2.4, 'rgba(50,30,12,0.9)');
+  ink(ctx, 2, 'rgba(60,38,16,0.7)');
+  for (let i = 1; i < 6; i++) {
+    const px2 = dx + dw * (0.06 + (i / 6) * 0.88);
+    ctx.beginPath();
+    ctx.moveTo(px2, floorY2 - dh * 0.24);
+    ctx.lineTo(px2, floorY2 - 6);
+    ctx.stroke();
+  }
+  // badan gubuk
+  outlined(ctx, () => rr(ctx, dx + dw * 0.12, dy + dh * 0.26, dw * 0.76, dh * 0.34, 4), warm ? '#caa268' : '#d8b478', 3, 'rgba(50,30,12,0.9)');
+  // atap jerami
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(dx - dw * 0.02, dy + dh * 0.3);
+    ctx.lineTo(dx + dw * 0.5, dy - dh * 0.02);
+    ctx.lineTo(dx + dw * 1.02, dy + dh * 0.3);
+    ctx.closePath();
+  }, warm ? '#c8a05a' : '#d8b06a', 3.2, 'rgba(70,46,16,0.92)');
+  ink(ctx, 1.8, 'rgba(90,60,24,0.45)');
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(dx + dw * (0.06 + i * 0.15), dy + dh * 0.28);
+    ctx.lineTo(dx + dw * 0.5, dy + dh * (0.04 + i * 0.015));
+    ctx.stroke();
+  }
+  // tali jemuran kecil
+  ink(ctx, 2, 'rgba(70,50,24,0.55)');
+  ctx.beginPath();
+  ctx.moveTo(dx + dw * 0.12, dy + dh * 0.62);
+  ctx.quadraticCurveTo(dx + dw * 0.5, dy + dh * 0.7, dx + dw * 0.88, dy + dh * 0.62);
+  ctx.stroke();
+  for (let i = 0; i < 2; i++) {
+    outlined(ctx, () => rr(ctx, dx + dw * (0.32 + i * 0.22), dy + dh * 0.63, dw * 0.12, dh * 0.12, 2), '#e8e0cc', 2, 'rgba(80,60,30,0.7)');
+  }
+
+  // ---- orang-orangan sawah ----
+  const sx = w * 0.7;
+  const sy = horizon + h * 0.19;
+  outlined(ctx, () => rr(ctx, sx - 4, sy - h * 0.16, 8, h * 0.19, 3), '#8a5a30', 2.4, 'rgba(50,30,12,0.9)');
+  outlined(ctx, () => rr(ctx, sx - w * 0.05, sy - h * 0.11, w * 0.1, 7, 3), '#8a5a30', 2.4, 'rgba(50,30,12,0.9)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(sx - w * 0.022, sy - h * 0.12);
+    ctx.lineTo(sx + w * 0.022, sy - h * 0.12);
+    ctx.lineTo(sx + w * 0.016, sy - h * 0.04);
+    ctx.lineTo(sx - w * 0.016, sy - h * 0.04);
+    ctx.closePath();
+  }, '#d9694f', 2.6, 'rgba(80,30,20,0.85)');
+  outlined(ctx, () => ctx.arc(sx, sy - h * 0.145, w * 0.017, 0, Math.PI * 2), '#e8d3a8', 2.6, 'rgba(90,66,30,0.85)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(sx - w * 0.03, sy - h * 0.165);
+    ctx.lineTo(sx, sy - h * 0.185);
+    ctx.lineTo(sx + w * 0.03, sy - h * 0.165);
+    ctx.closePath();
+  }, '#c8a05a', 2.2, 'rgba(80,56,20,0.8)');
+  ink(ctx, 2, 'rgba(70,50,20,0.6)');
+  ctx.beginPath();
+  ctx.moveTo(sx - w * 0.017, sy - h * 0.15); ctx.lineTo(sx - w * 0.006, sy - h * 0.15);
+  ctx.moveTo(sx + w * 0.006, sy - h * 0.15); ctx.lineTo(sx + w * 0.017, sy - h * 0.15);
+  ctx.stroke();
+
+  // ---- padi di depan (bingkai bawah) ----
+  for (let i = 0; i < 34; i++) {
+    const x = (i / 33) * w + ((i % 3) - 1) * 10;
+    const hh = h * (0.09 + ((i * 7) % 5) * 0.018);
+    const baseY = h * 1.02;
+    ink(ctx, 3.2, i % 2 ? 'rgba(30,66,26,0.95)' : 'rgba(24,56,22,0.95)');
+    ctx.beginPath();
+    ctx.moveTo(x, baseY);
+    ctx.quadraticCurveTo(x + 9, baseY - hh * 0.6, x + 3, baseY - hh);
+    ctx.stroke();
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(x + 3, baseY - hh * 0.95, 4.2, 10, -0.22, 0, Math.PI * 2);
+    }, '#e0c86e', 1.6, 'rgba(90,80,30,0.6)');
+  }
+  // rumpun padi di pita belakang
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 40; i++) {
+    const x = ((i * 0.037) % 1) * w;
+    const y = horizon + h * (0.06 + ((i * 0.061) % 0.28));
+    ink(ctx, 2, 'rgba(28,60,24,0.8)');
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 3, y - 9);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 3, y - 10);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function farmLive(ctx, { w, h, t, hour }) {
+  const warm = hour > 16.5 || hour < 6.5;
+  // capung / kupu-kupu kecil
+  ctx.save();
+  for (let i = 0; i < 2; i++) {
+    const cx = w * (0.3 + i * 0.34) + Math.sin(t * 0.7 + i * 2) * 40;
+    const cy = h * (0.5 + i * 0.09) + Math.cos(t * 1.1 + i) * 10;
+    ctx.translate(0, 0);
+    ctx.fillStyle = 'rgba(255,250,225,0.85)';
+    ctx.strokeStyle = 'rgba(90,80,50,0.6)';
+    ctx.lineWidth = 1.4;
+    const flap = Math.sin(t * 12 + i) * 0.5;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * 6, cy - 2 + flap * 2, 7, 5, side * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#6b5a2a';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 2, 2.4, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // kilau air bergerak
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = warm ? '#ffdca0' : '#e8f7ff';
+  for (let i = 0; i < 14; i++) {
+    const yy = h * (0.47 + ((i * 0.07) % 0.3));
+    const xx = ((i * 0.13 + t * 0.02) % 1) * w;
+    ctx.fillRect(xx, yy, w * 0.05, 2.4);
+  }
+  ctx.restore();
+  // angin meniup padi
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const yy = h * (0.62 + i * 0.07);
+    const off = Math.sin(t * 0.6 + i) * w * 0.03;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.1 + off, yy);
+    ctx.quadraticCurveTo(w * 0.4, yy - 6, w * 0.7 + off, yy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Latar sawah: langit, gunung, petak hijau, dangau, orang-orangan, padi. */
+export function paintFarmScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'farm', farmStatic, farmLive);
+}
+

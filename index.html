@@ -1059,6 +1059,92 @@ html, body {
   .susun-key { width: 38px; height: 44px; font-size: 17px; }
 }
 
+/* ---------------------------- sawah: berkebun ---------------------------- */
+.kebun-card {
+  width: 230px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.5deg);
+}
+.kebun-head {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .13em;
+  color: rgba(43, 26, 16, .58); font-weight: 800; margin-bottom: 6px;
+}
+.kebun-head b { color: #2b1a10; }
+.kebun-brief { font-size: 11.5px; line-height: 1.5; color: #5a3d27; font-weight: 600; }
+.kebun-status { margin-top: 8px; font-size: 11.5px; font-weight: 800; line-height: 1.45; color: #1e5b33; min-height: 34px; }
+.kebun-status.bad { color: #9a3418; }
+.kebun-status.warn { color: #8a5a10; }
+.kebun-status.done { color: #7a4a12; }
+
+.kebun-stage {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 16px; padding: 0 10px 20px;
+}
+.kebun-plots { display: flex; gap: 14px; align-items: flex-end; }
+.kebun-plot {
+  position: relative; width: 116px; padding: 12px 8px 10px; cursor: pointer; font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: linear-gradient(180deg, rgba(253, 244, 224, .96), rgba(236, 220, 188, .96));
+  border: 2.5px solid #2b1a10; border-radius: 14px; color: #2b1a10;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3);
+  transition: transform .1s, box-shadow .1s, background .18s;
+}
+.kebun-plot:hover { transform: translate(-1px, -2px); box-shadow: 5px 7px 0 rgba(43, 26, 16, .32); }
+.kebun-plot:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(43, 26, 16, .3); }
+.kebun-plot-plant { font-size: 34px; line-height: 1; filter: drop-shadow(2px 3px 0 rgba(43, 26, 16, .18)); }
+.kebun-plot-name { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: rgba(43, 26, 16, .6); }
+.kebun-plot-drops { display: flex; gap: 4px; margin: 1px 0 2px; }
+.kebun-plot-drops i {
+  width: 9px; height: 9px; border-radius: 50%; background: #e6d6b6; border: 1.8px solid rgba(43, 26, 16, .5);
+}
+.kebun-plot-drops i.on { background: #59b0d8; border-color: #1c4a63; }
+.kebun-plot-tag {
+  font-size: 9.5px; font-weight: 900; letter-spacing: .12em; padding: 1px 7px; border-radius: 99px;
+  background: #efe0be; border: 1.8px solid rgba(43, 26, 16, .5); color: #6b4a24;
+}
+.kebun-plot.ready {
+  background: linear-gradient(180deg, #fff3cf, #ffe09a);
+  border-color: #7a4a12; box-shadow: 4px 5px 0 rgba(43, 26, 16, .3), 0 0 26px rgba(255, 206, 92, .7);
+}
+.kebun-plot.ready .kebun-plot-tag { background: #ffd76a; border-color: #2b1a10; color: #2b1a10; }
+.kebun-plot.wet { animation: kebunSplash .34s ease; }
+.kebun-plot.harvest { animation: kebunPop .4s ease; }
+.kebun-plot.scare { animation: masakShake .3s; }
+@keyframes kebunSplash { 0% { transform: translateY(-4px) scale(1.04); } 100% { transform: translateY(0) scale(1); } }
+@keyframes kebunPop { 0% { transform: scale(1); } 45% { transform: scale(1.12) rotate(-2deg); } 100% { transform: scale(1); } }
+.kebun-pest {
+  position: absolute; top: -14px; right: -12px; font-size: 26px; line-height: 1;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35));
+  animation: kebunPest 0.7s ease-in-out infinite alternate;
+}
+@keyframes kebunPest { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-6px) rotate(8deg); } }
+
+.kebun-side {
+  width: 218px; flex: none; align-self: stretch; margin: 10px 10px 10px 0; padding: 13px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10;
+}
+.kebun-side-name { font-family: var(--serif); font-size: 16px; color: #33200f; }
+.kebun-side-blurb { font-size: 11.5px; line-height: 1.5; color: #5a3d27; font-weight: 600; }
+.kebun-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.kebun-stats div {
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 8px;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .45);
+}
+.kebun-stats span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(43, 26, 16, .55); }
+.kebun-stats b { font-size: 13px; }
+.kebun-quit { width: 100%; margin-top: auto; }
+
+@media (max-width: 900px) {
+  .kebun-side { display: none; }
+  .kebun-card { width: 168px; padding: 8px 10px 10px; }
+  .kebun-plot { width: 88px; }
+  .kebun-plot-plant { font-size: 26px; }
+  .kebun-plots { gap: 8px; }
+}
+
 /* ==========================================================================
    Pass kartun: UI layar adegan (kertas + tinta + bayangan keras)
    Pasangan dari painter di sceneShell.js supaya kartu, tombol, dan piring

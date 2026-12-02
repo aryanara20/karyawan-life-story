@@ -20,9 +20,10 @@ import { openFishing } from './fishing.js';
 import { openEating } from './eating.js';
 import { openMasak } from './masak.js';
 import { openSusun } from './susun.js';
+import { openKebun } from './kebun.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -850,12 +851,20 @@ export class Game {
       return;
     }
     // kebun
-    state.advance(50);
-    state.changeStat('energy', -12);
-    const pay = 12000 + Math.round(Math.random() * 9000);
+    this.player.stop();
+    const res = await openKebun(this);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return;
+    const pay = Math.max(
+      FARM.minPay,
+      FARM.base + res.harvests * FARM.perHarvest - res.misses * FARM.missPenalty,
+    );
     state.earn(pay, 'Berkebun');
+    state.advance(FARM.minutes);
+    state.changeStat('energy', -FARM.energy);
     state.changeStat('health', 2);
-    this.ui.toast('Kamu memanen sayur dan menjualnya ke pasar.', 'ok');
+    state.changeStat('mood', res.misses === 0 ? 3 : 1);
+    this.ui.toast(`Padi masuk karung. ${rupiah(pay)}`, 'ok');
   }
 
   /** Adegan memancing: layar sungai/kolam penuh + lembar kail. */

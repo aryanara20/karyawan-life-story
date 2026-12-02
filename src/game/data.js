@@ -409,3 +409,27 @@ export const STORAGE = {
   ],
 };
 
+/* ==========================================================================
+ * Sawah: adegan "Berkebun" (kebun.js)
+ * ========================================================================== */
+
+/**
+ * Satu sesi berkebun: tiga petak, tiap petak butuh `waters` kali siram lalu
+ * dipanen. Hama muncul tiap `pestEvery` ms dan hidup `pestLife` ms.
+ * Upah di `game.sideJob('kebun')`:
+ * `base + harvests*perHarvest - misses*missPenalty` (minimum `minPay`).
+ */
+export const FARM = {
+  plots: 3,
+  waters: 3,
+  harvests: 3,
+  minutes: 50,
+  energy: 12,
+  base: 8000,
+  perHarvest: 4200,
+  missPenalty: 800,
+  minPay: 3000,
+  pestEvery: [1400, 2600],
+  pestLife: 2400,
+};
+
