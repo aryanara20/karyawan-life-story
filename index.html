@@ -1270,6 +1270,94 @@ html, body {
   .clinic-press { min-width: 170px; }
 }
 
+/* ---------------------------- kencan: berdua ---------------------------- */
+.date-card {
+  width: 336px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.4deg); max-height: calc(100% - 24px); overflow: auto;
+}
+.date-head {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em;
+  color: rgba(43, 26, 16, .58); font-weight: 800; margin-bottom: 4px;
+}
+.date-head b { color: #2b1a10; letter-spacing: .04em; }
+.date-hearts {
+  font-size: 13px; letter-spacing: .08em; color: #d8566e; line-height: 1;
+  margin-bottom: 8px; text-shadow: 1px 1px 0 rgba(43, 26, 16, .12);
+}
+.date-say {
+  font-size: 11.5px; line-height: 1.45; font-style: italic; color: #6b5340;
+  border-left: 3px solid rgba(216, 86, 110, .45); padding-left: 8px; margin-bottom: 8px;
+}
+.date-line {
+  font-family: var(--serif); font-size: 15.5px; line-height: 1.42; color: #33200f;
+  min-height: 46px; margin-bottom: 9px;
+}
+.date-line.mine { color: #2f5a7a; }
+.date-choices { display: flex; flex-direction: column; gap: 7px; }
+.date-choice {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+  padding: 7px 10px 8px; cursor: pointer; font-family: inherit; color: #2b1a10;
+  background: linear-gradient(180deg, #fffaf0, #f6ebd4);
+  border: 2px solid rgba(43, 26, 16, .55); border-radius: 11px;
+  box-shadow: 2px 3px 0 rgba(43, 26, 16, .22);
+  transition: transform .1s, box-shadow .1s, background .12s, border-color .12s;
+}
+.date-choice:hover { transform: translate(-1px, -2px); box-shadow: 3px 5px 0 rgba(43, 26, 16, .28); }
+.date-choice:active { transform: translate(1px, 2px); box-shadow: 0 1px 0 rgba(43, 26, 16, .25); }
+.date-choice:disabled { cursor: default; opacity: .55; transform: none; box-shadow: 1px 1px 0 rgba(43, 26, 16, .18); }
+.date-choice-tone {
+  font-size: 9.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase;
+  color: rgba(43, 26, 16, .5);
+}
+.date-choice-text { font-size: 12px; line-height: 1.4; font-weight: 600; }
+.date-choice.picked { opacity: 1; border-color: #2b1a10; }
+.date-choice.picked.best { background: linear-gradient(180deg, #dcf6e2, #bfeccd); border-color: #2f6a45; }
+.date-choice.picked.worst { background: linear-gradient(180deg, #ffe2d8, #ffcdbd); border-color: #9a3418; }
+.date-choice.picked .date-choice-text { color: #2b1a10; }
+.date-react {
+  font-size: 11.5px; line-height: 1.45; font-weight: 700; font-style: italic;
+  padding: 6px 9px; border-radius: 9px; background: #fffaf0;
+  border: 2px dashed rgba(43, 26, 16, .3); color: #5a3d27;
+}
+.date-react.best { color: #1e5b33; border-color: rgba(47, 106, 69, .5); background: #f0fbf2; }
+.date-react.flat { color: #9a3418; border-color: rgba(154, 52, 24, .45); background: #fff3ee; }
+
+.date-stage {
+  position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+}
+
+.date-side {
+  width: 218px; flex: none; align-self: stretch; margin: 10px 10px 10px 0; padding: 13px;
+  display: flex; flex-direction: column; gap: 7px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10;
+}
+.date-side-name { font-family: var(--serif); font-size: 16px; color: #33200f; line-height: 1.1; }
+.date-side-role {
+  font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: #b4531f;
+}
+.date-side-blurb { font-size: 11.5px; line-height: 1.5; color: #5a3d27; font-weight: 600; }
+.date-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
+.date-stats div {
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 8px;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .45);
+}
+.date-stats span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(43, 26, 16, .55); }
+.date-stats b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.date-side-note { font-size: 10.5px; line-height: 1.45; color: #6b5340; font-weight: 600; }
+.date-quit { width: 100%; margin-top: auto; }
+
+@media (max-width: 900px) {
+  .date-side { display: none; }
+  .date-card { width: 232px; padding: 9px 10px 10px; }
+  .date-line { font-size: 13.5px; min-height: 38px; }
+  .date-choice-text { font-size: 11px; }
+  .date-say { font-size: 10.5px; }
+}
+
 /* ==========================================================================
    Pass kartun: UI layar adegan (kertas + tinta + bayangan keras)
    Pasangan dari painter di sceneShell.js supaya kartu, tombol, dan piring

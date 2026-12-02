@@ -122,6 +122,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`; `masak` juga tidak lagi dipakai sejak dapur jadi adegan penuh di `masak.js` — keduanya masih tersedia sebagai cadangan.) |
 | `sceneShell.js` (≈2900) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
+| `kencan.js` (≈250) | `openKencan(game, c, 'alun'\|'taman')`: adegan **Kencan** — tiga giliran, tiap giliran tiga cara menjawab (nada `hangat`/`ringan`/`serius`). Nada `best` kandidat = ❤ +2/mood +4, nada `avoid` = 0. Mengembalikan `{hearts, mood, good, aborted}` (sudah termasuk `baseHeart`/`baseMood`); uang/waktu di `game.runDate()` (`DATE_TALK` di `data.js`). |
 | `periksa.js` (≈400) | `openPeriksa(game, 'klinik'\|'rs')`: adegan **Periksa** — tiga pengukuran: dial suhu (jarum menyapu `sweep` ms, tekan di pita `target`), dial tensi (lebih cepat & lebih sempit), lalu ritme tiga denyut jantung (`beatEvery`, jendela `window`, denyut pertama baru datang setelah `lead`). Mengembalikan `{accuracy, gain, readings, aborted}`; uang/waktu/kesehatan di `game.checkup()` (`CHECKUP` di `data.js`). |
 | `kebun.js` (≈300) | `openKebun(game)`: adegan **Berkebun** di sawah — tiga petak, 3× siram lalu panen; hama muncul tiap 1,4–2,6 dtk dan hidup 2,4 dtk (kalau lolos: satu tingkat pertumbuhan hilang + satu kesalahan). Mengembalikan `{harvests, misses, aborted}`; upah di `game.sideJob('kebun')` (`FARM` di `data.js`). |
 | `susun.js` (≈330) | `openSusun(game)`: adegan **Susun Stok** di gudang — 3 krat, label diisi dengan menekan huruf (klik atau keyboard), salah huruf memotong 1,5 dtk, waktu habis = krat berantakan. Mengembalikan `{crates, misses, aborted}`; upah di `game.sideJob('susun')` (`STORAGE` di `data.js`). |
@@ -498,6 +499,8 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
 | Latar | `sceneShell.js` | `paintWaterScene()`, `paintWarungScene()`, `paintKitchenScene()` — ikut `state.hourFloat` |
 | Sawah (petak & hama) | `data.js` `FARM` | `plots`, `waters`, `harvests`, `minutes`, `energy`, `base`, `perHarvest`, `missPenalty`, `minPay`, `pestEvery`, `pestLife` |
 | Gudang (krat & waktu) | `data.js` `STORAGE` | `rounds`, `seconds`, `wrongPenalty`, `minutes`, `energy`, `base`, `perCrate`, `missPenalty`, `minPay`, `decoys`, `crates` |
+| Kencan (giliran & nada) | `data.js` `DATE_TALK` | `rounds`, `minutes`, `price`, `baseHeart`, `baseMood`, `tones[]`, `react.{best,ok,flat}`, `by.<id>.{best,avoid,open,turns[].{her,reply.{hangat,ringan,serius}}}` |
+| Wajah pasangan 2D | `data.js` `DATE_LOOKS` | `skin`, `hair`, `style` (`bun`/`long`/`short`/`quiff`/`hijab`), `shirt`, `apron`, `vest`, `hijab`, `cap`, `bandana`, `glasses` |
 | Klinik/RS (dial & detak) | `data.js` `CHECKUP` | `rounds`, `tiers.{klinik,rs}` (`price`, `minutes`, `health`, `minHealth`, `place`, `doctor`), `checks[]` (`key`, `low`, `high`, `target`, `sweep`, `digits`, `beats`, `beatEvery`, `window`, `lead`) |
 | Dapur (bahan & urutan) | `data.js` `KITCHEN` | `rounds`, `seq`, `flash`, `gap`, `minutes`, `energy`, `base`, `perDish`, `missPenalty`, `minPay`, `ingredients`, `orders` |
 
@@ -541,6 +544,13 @@ adalah **ritme**: denyut pertama baru datang setelah `CHECKUP.checks[2].lead`
 `clearTimers()` dipanggil di `finishCheck()`, `finish()`, `abort()`, dan lewat
 `s.onCleanup()`.
 
+**Kencan** (`kencan.js`) menambah pola **percakapan bernada**: data cerita ada di
+`DATE_TALK.by[c.id]` (tiga giliran × tiga jawaban), sedangkan mekaniknya cuma
+membandingkan nada jawaban dengan `best`/`avoid` tiap orang. Supaya angka di kartu
+hasil sama dengan yang diterima `state.dateWith()`, tambahkan `baseHeart`/`baseMood`
+ke hasil sebelum dikembalikan — jangan biarkan `dateWith` menambal sendiri lewat
+`sceneResult.heart || 1`, itu pernah bikin kartu menulis "+0" padahal hati naik 1.
+
 **Menambah adegan baru** (mis. "mandi di sungai"): buat `src/game/mandi.js`
 dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
 → `s.close(cb)` + `resolve(...)`, lalu panggil dari `doAction()` di `game.js`.
@@ -568,7 +578,8 @@ yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
 - Pelukis yang ada: `paintWaterScene()` (dermaga), `paintWarungScene()` (warung
   Selly), `paintKitchenScene()` (dapur bantu masak), `paintStorageScene()`
   (gudang susun stok), `paintFarmScene()` (sawah berkebun), `paintClinicScene()`
-  (ruang periksa klinik/RS), `paintDeskScene()` (meja kerja + monitor).
+  (ruang periksa klinik/RS), `paintDateScene()` (lesehan alun-alun / taman),
+  `paintDeskScene()` (meja kerja + monitor).
 - `paintWaterScene(ctx, {w,h,t,hour})` dan `paintWarungScene(...)` dipecah jadi
   `*Static` (dilukis sekali) + `*Live` (tiap bingkai: kilau, riak, uap, cahaya
   lampu). Yang statis disimpan di `layerCache` lewat `makeLayer(key, w, h, hour)`

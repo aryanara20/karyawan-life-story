@@ -22,9 +22,10 @@ import { openMasak } from './masak.js';
 import { openSusun } from './susun.js';
 import { openKebun } from './kebun.js';
 import { openPeriksa } from './periksa.js';
+import { openKencan } from './kencan.js';
 import {
-  CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP,
+  CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -576,33 +577,101 @@ export class Game {
     this.state.save();
   }
 
+  /**
+   * Tempat kencan yang sedang kamu datangi: bangku taman kalau kamu ada di
+   * taman, kalau tidak lesehan alun-alun.
+   */
+  datePlace() {
+    const hs = this.activeHotspot || this.player.nearestHotspot(this.hotspotList());
+    return hs && hs.place === 'taman' ? 'taman' : 'alun';
+  }
+
+  /**
+   * Aksi `date` di alun-alun / taman: cari siapa yang kamu kenal dan sedang
+   * tidak sibuk, lalu ajak. Butuh ❤ ≥ 4 (atau sudah jadi pasangan) supaya
+   * kencan tetap jadi kelanjutan dari mengobrol, bukan jalan pintas.
+   */
+  async dateAt(hs) {
+    const state = this.state;
+    const ui = this.ui;
+    const place = hs && hs.place === 'taman' ? 'taman' : 'alun';
+    const hour = state.hourFloat;
+    const known = CANDIDATES.filter((c) => {
+      const rel = state.relationships[c.id];
+      if (!rel || rel.left) return false;
+      if (state.flags.partner === c.id) return true;
+      const [a, b] = c.hour;
+      const awake = a <= b ? hour >= a && hour <= b : hour >= a || hour <= b;
+      return awake && rel.met;
+    }).sort((a, b) => state.relationships[b.id].hearts - state.relationships[a.id].hearts);
+
+    if (!known.length) {
+      return ui.say(
+        place === 'taman' ? 'Taman Kota' : 'Alun-alun',
+        'Belum ada yang kamu kenal cukup dekat untuk diajak duduk berdua. Ngobrol dulu dengan warga.',
+        '🌙',
+      );
+    }
+
+    let c = known[0];
+    if (known.length > 1) {
+      const list = known.slice(0, 4);
+      const idx = await ui.dialog({
+        name: 'Ajak Kencan',
+        sub: place === 'taman' ? 'Bangku Taman Kota' : 'Lesehan Alun-Alun',
+        icon: '💗',
+        text: 'Siapa yang mau kamu temani malam ini?',
+        choices: list
+          .map((p) => ({ label: `${p.name} — ${p.role} (❤ ${state.relationships[p.id].hearts})` }))
+          .concat([{ label: 'Batal' }]),
+      });
+      if (idx < 0 || idx >= list.length) return null;
+      c = list[idx];
+    }
+
+    const rel = state.relationships[c.id];
+    if (state.flags.partner !== c.id && rel.hearts < 4) {
+      return ui.say(
+        c.name,
+        'Aku baru kenal kamu. Ngobrol dulu beberapa kali, ya — aku belum nyaman keluar malam begini.',
+        '🙂',
+      );
+    }
+    if (state.stats.money < DATE_TALK.price) {
+      return ui.toast(`Butuh ${rupiah(DATE_TALK.price)} untuk mengajak kencan.`, 'bad');
+    }
+    return this.runDate(c, place);
+  }
+
+  /**
+   * Jalankan adegan kencan (`kencan.js`): bayar di akhir, majukan waktu,
+   * lalu serahkan hati & mood ke `state.dateWith()`. Batal = tanpa biaya.
+   */
+  async runDate(c, place = 'alun') {
+    const state = this.state;
+    const ui = this.ui;
+    this.player.stop();
+    const res = await openKencan(this, c, place);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Kamu pamit lebih dulu. Tidak ada biaya.', 'bad');
+    if (!state.spend(DATE_TALK.price)) return ui.toast('Uangmu tidak cukup untuk membayar.', 'bad');
+    state.advance(DATE_TALK.minutes);
+    const r = state.dateWith(c.id, { heart: res.hearts, mood: res.mood });
+    if (!r.ok) return ui.toast(r.msg, 'bad');
+    state.pushNote(
+      `Kencan dengan ${c.name} di ${place === 'taman' ? 'taman kota' : 'alun-alun'} (${rupiah(DATE_TALK.price)}).`,
+    );
+    ui.toast(`Kencan dengan ${c.name}: ❤ ${Math.min(10, r.hearts)}/10`, 'ok');
+    state.save();
+    return null;
+  }
+
+  /** Kencan dari dialog dengan orangnya (jalur lama, sekarang memakai adegan). */
   async doDate(c) {
-    if (!this.state.spend(60000)) {
+    if (this.state.stats.money < DATE_TALK.price) {
       return this.ui.say('Dompet', 'Uangmu tidak cukup untuk kencan.', '👛');
     }
-    this.state.advance(90);
-    const scene = pick(DATE_SCENES);
-    const idx = await this.ui.dialog({
-      name: scene.title,
-      sub: `Kencan dengan ${c.name}`,
-      icon: '🌇',
-      text: scene.text,
-      choices: scene.choices.map((ch) => ({
-        label: ch.t + (ch.money ? ` (${rupiah(-ch.money)})` : ''),
-      })),
-    });
-    const ch = scene.choices[idx];
-    if (!ch) return;
-    const r = this.state.dateWith(c.id, ch);
-    if (!r.ok) return this.ui.say('Kencan', r.msg, '👛');
-    await this.ui.dialog({
-      name: c.name,
-      sub: `❤ ${r.hearts}/10`,
-      icon: '💗',
-      text: ch.reply,
-      choices: [{ label: 'Pulang bersama' }],
-    });
-    this.ui.toast(`Kencan dengan ${c.name} selesai.`, 'ok');
+    return this.runDate(c, this.datePlace());
   }
 
   /* ====================================================================== */
@@ -645,6 +714,7 @@ export class Game {
         return ui.toast('Hati terasa lebih lapang.', 'ok');
       }
       case 'checkup': return this.checkup(hs);
+      case 'date': return this.dateAt(hs);
       case 'bantu_guru': {
         state.advance(60);
         state.changeStat('reputation', 5, 'Bantu sekolah');

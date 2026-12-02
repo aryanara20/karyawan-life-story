@@ -1,9 +1,9 @@
 # Audit: aktivitas mana yang layak jadi layar penuh
 
 Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, meja kerja,
-bantu masak, susun stok, berkebun, dan periksa dibuat **selayar penuh bergaya
-kartun** (bukan dialog kecil), aktivitas lain mana yang bisa diperlakukan sama —
-dan mana yang sebaiknya tetap seperti sekarang.
+bantu masak, susun stok, berkebun, periksa, dan kencan dibuat **selayar penuh
+bergaya kartun** (bukan dialog kecil), aktivitas lain mana yang bisa
+diperlakukan sama — dan mana yang sebaiknya tetap seperti sekarang.
 
 Sumber kebenaran daftar aksi: `src/world/layout.js` (hotspot kota) dan
 `src/world/interiors.js` (hotspot dalam ruangan), perilakunya di `doAction()` pada
@@ -33,6 +33,7 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | `susun_stok` | `gudang_dock` | `susun.js` | `paintStorageScene()` — gudang | Tempel label 3 krat, 60 menit |
 | `berkebun` | `sawah_main` | `kebun.js` | `paintFarmScene()` — sawah | Siram/panen 3 petak, usir hama, 50 menit |
 | `checkup` (Periksa) | `klinik_main`, `rs_main` | `periksa.js` | `paintClinicScene()` — ruang periksa | 3 pengukuran, pulih 10–40, 40/45 menit |
+| `date` (Kencan) | `alun_pendopo`, `taman_bench` | `kencan.js` | `paintDateScene()` — lesehan alun-alun / taman | 3 giliran, ❤ +1…+7, Rp60.000, 90 menit |
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
@@ -63,7 +64,7 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 | ~~2~~ | `susun_stok` **Susun Stok** | `gudang_dock` | **SELESAI** — adegan `susun.js` + `paintStorageScene()` | 60 mnt, energi −16, performa +1, upah `12000 + 6000×krat − 1500×salah` | ✅ dikerjakan | 4 | 5 | Tiga krat, tiap krat harus dilabeli dengan menekan huruf; salah huruf memotong waktu. Latar gudang: rak besi, kardus, lampu bohlam, troli. |
 | ~~3~~ | `berkebun` **Berkebun** | `sawah_main` | **SELESAI** — adegan `kebun.js` + `paintFarmScene()` | 50 mnt, energi −12, kesehatan +2, upah `8000 + 4200×panen − 800×hama` | ✅ dikerjakan | 4 | 4 | Tiga petak; 3× siram lalu panen; hama muncul dan harus diusir. Latar sawah: petak, dangau, orang-orangan, padi. |
 | ~~4~~ | `checkup` **Periksa** | `klinik_main`, `rs_main` | **SELESAI** — adegan `periksa.js` + `paintClinicScene()` | 40/45 mnt, pulih 10–26 (klinik) atau 16–40 (RS) | ✅ dikerjakan | 3 | 3 | Tiga pengukuran: dial suhu, dial tensi (lebih cepat & sempit), ritme tiga detak. Dua hotspot berbagi satu adegan; bedanya harga Rp35 rb vs Rp60 rb. Keluar lebih awal = tidak dibayar. |
-| 5 | `date` **Kencan** | `alun_pendopo`, `taman_bench` | **belum ada handler** — jatuh ke "Tidak ada yang bisa dilakukan" | — | **Ya, tapi besar** | 5 | 2 | Aksi sudah terdaftar di hotspot tapi belum diimplementasi. Butuh penulisan dialog + sistem pilihan; bisa jadi adegan "meja untuk dua" seperti `eating.js` (pesan minum, pilih topik). Nilai emosional tertinggi di game ini. |
+| ~~5~~ | `date` **Kencan** | `alun_pendopo`, `taman_bench` | **SELESAI** — adegan `kencan.js` + `paintDateScene()` | 90 mnt, Rp60.000, ❤ +1…+7, mood +3…+15 | ✅ dikerjakan | 5 | 2 | Tiga giliran, tiga cara menjawab per giliran (dengarkan / bercanda / terus terang); tiap orang punya nada favorit dan nada yang paling salah. Latar lesehan alun-alun atau bangku taman, langit ikut jam. |
 | 6 | `santai` **Santai** | `alun_pendopo`, `taman_bench`, `sawah_main` | toast | 45 mnt, mood +9, energi +6 | Boleh | 3 | 4 | Adegan bangku taman saat senja (langit di `paintWaterScene` bisa dipakai ulang + bangku). Minigame ringan: lempar koin ke kolam / tiup dandelion. Cocok sebagai "jeda" setelah kerja. |
 | 7 | `ibadah` **Ibadah** | `masjid_main` | toast | 30 mnt, mood +7, kesehatan +2 | Boleh | 3 | 3 | Interior masjid: karpet, mihrab, lampu; adegan tenang tanpa skor (tekan tahan untuk "diam"). Risiko: terasa kosong kalau tanpa mekanik. |
 | 8 | `bantu_guru` **Bantu Guru** | `sekolah_main` | toast | 60 mnt, reputasi +5, mood +4, energi −8 | Boleh | 3 | 3 | Kelas dengan papan tulis; minigame ejaan/berhitung bareng anak (komponen `workTyping` bisa dipinjam). |
@@ -84,7 +85,8 @@ berikutnya.
 **#2 Susun Stok, #3 Berkebun, dan #4 Periksa sudah dikerjakan**
 (`susun.js` + `paintStorageScene()`, `kebun.js` + `paintFarmScene()`,
 `periksa.js` + `paintClinicScene()`). Pola "adegan + abort" sekarang dipakai di
-enam tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa —
+tujuh tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa,
+kencan —
 semuanya `aborted: true` kalau pemain keluar lebih awal, sehingga tidak ada upah
 (yang di periksa: biaya) yang dibayar untuk sesi yang tidak diselesaikan.
 
@@ -94,11 +96,19 @@ layar. Sekarang hasilnya bergantung pada pemain (`accuracy` 0–1 →
 `round(minHealth + (health-minHealth)*accuracy)`), dan klinik vs RS jadi pilihan
 uang-vs-pemulihan yang nyata (Rp35 rb/+10–26 vs Rp60 rb/+16–40).
 
-**Berikutnya #5 Kencan** (`alun_pendopo`, `taman_bench`) — tetapi sebelum
-memperbesar, tutup dulu celahnya: aksi `date` **belum punya handler** di
-`doAction()`, jadi pemain masih melihat "Tidak ada yang bisa dilakukan di sini
-sekarang." Sambungkan ke `talkToCandidate` / `doDate` dulu, baru naikkan ke
-adegan "meja untuk dua" bergaya `eating.js`.
+**#5 Kencan sudah dikerjakan** (`kencan.js` + `paintDateScene()`) dan celah
+lama itu tertutup: aksi `date` sekarang punya handler `game.dateAt()`, jadi
+memilih "Kencan" di alun-alun atau taman tidak lagi jatuh ke "Tidak ada yang
+bisa dilakukan". Kencan yang dulu hanya dialog tiga pilihan (`DATE_SCENES`, sekarang dihapus) kini adegan penuh
+dengan tiga giliran percakapan; jalur "Ajak kencan" dari dialog dengan orangnya
+memakai adegan yang sama (`game.runDate()`).
+
+**Berikutnya #6 Santai** (`alun_pendopo`, `taman_bench`, `sawah_main`): 45 menit,
+mood +9, energi +6, sekarang cuma toast. Nilai mekanisnya kecil, tetapi latarnya
+murah — `paintDateScene()` sudah punya bangku taman, langit senja, dan kolam;
+adegan "santai" bisa memakai ulang latar itu tanpa pasangan, dengan satu
+interaksi ringan (lempar koin ke kolam / tiup dandelion). **#7 Ibadah**
+(`masjid_main`) kandidat berikutnya kalau ingin adegan tenang tanpa skor.
 
 **Yang sebaiknya jangan disentuh:** `belanja`, `ngobrol_*`, `lihat_*`, `ngopi`.
 Mereka sudah bekerja baik sebagai panel/dialog; mengubahnya jadi layar penuh

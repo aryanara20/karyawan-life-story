@@ -153,7 +153,7 @@ menggantung berisi wajan dan centong, rak bumbu berstoples, tungku dengan api
 yang menari, serbet, lemari bawah, dan keranjang anyaman. Kartu pesanan, wajan
 DOM, dan tombol bahan dipasang di atasnya.*
 
-Keenam latar digambar dengan aturan kartun yang sama — garis tinta tebal,
+Semua latar adegan digambar dengan aturan kartun yang sama — garis tinta tebal,
 bentuk gembul, dua nada per bidang — dan UI-nya ikut digayakan jadi kertas
 stiker. Resep gambarnya ada di `docs/PENGEMBANGAN.md` §6.6c.
 
@@ -215,6 +215,27 @@ berpendar, jam dinding berjarum detik, lemari obat berpalu merah, sofa periksa,
 wastafel, troli alat, dan dokter berjas putih dengan stetoskop. Dial DOM,
 tombol ukur, dan kartu dokter dipasang di atasnya.*
 
+**Kencan** di alun-alun atau taman — tiga giliran percakapan. Bisa dibuka dari
+dialog dengan orangnya ("Ajak kencan", hati ≥ 4) atau langsung dari hotspot
+alun-alun/taman.
+
+1. **Duduk berdua** — lesehan di alun-alun atau bangku taman; latar ikut jam.
+2. **Tiga giliran** — ia bicara, lalu kamu pilih satu dari tiga cara menjawab:
+   *dengarkan & tenangkan*, *bercanda dulu*, atau *jawab terus terang*.
+3. Tiap orang punya nada favorit dan nada yang paling salah. Jawaban yang pas =
+   **+2 ❤ / +4 mood**; nada lain = +1/+1; nada salah = 0. Kencan tidak pernah
+   gagal, hanya naiknya berbeda.
+4. Satu kencan = **Rp60.000**, **90 menit**, energi −6. Keluar lebih awal
+   ("Sudahi kencan" atau Esc) = tanpa biaya dan tanpa waktu.
+
+![Latar kencan: langit senja, pendopo, lampion, meja dengan dua es teh](docs/layar-kencan.jpg)
+
+*Latar kencan — `paintDateScene()`: langit senja (berganti malam dan siang
+mengikuti jam), siluet kota dan kubah masjid, pendopo joglo atau lampu taman,
+lampion menggantung, tikar lesehan, gerobak jualan, meja kayu dengan dua es teh,
+piring gorengan, vas bunga, dan lilin yang menari. Pasangan digambar dari
+`DATE_LOOKS` (warna kulit, rambut, hijab/topi sesuai karakter).*
+
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
 *Latar adegan memancing — gaya **kartun bergaris tebal**: langit bergradasi,
@@ -256,7 +277,7 @@ Ama (perawat), Selly (warung), Mona (admin), Ilma (supervisor), Humaira (guru),
 Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
 
 * Bicara sekali per hari = +1 hati; hadiah yang tepat = +2.
-* Hati ≥ 4 membuka kencan (Rp60.000, tiga adegan dengan pilihan).
+* Hati ≥ 4 membuka kencan (Rp60.000): adegan tiga giliran percakapan dengan tiga cara menjawab — yang cocok memberi +2 hati.
 * Hati 10 + Rp2.000.000 = lamaran; Rp6.000.000 = menikah; maksimal **tiga anak**.
 * **Monogami ketat**: setelah berpasangan, kandidat lain mentok di 4 hati.
 * Kandidat yang tidak pernah didekati akan pindah dari Saranjana setelah satu musim.
@@ -413,6 +434,7 @@ src/game/masak.js        adegan bantu masak: urutan bahan, 3 pesanan, 60 menit
 src/game/susun.js        adegan susun stok: tempel label krat, 3 krat, 60 menit
 src/game/kebun.js        adegan berkebun: siram & panen 3 petak, usir hama
 src/game/periksa.js      adegan periksa: dial suhu & tensi, ritme detak, klinik/RS
+src/game/kencan.js       adegan kencan: tiga giliran percakapan, nada jawaban pas
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

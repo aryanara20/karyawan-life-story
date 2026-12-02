@@ -160,40 +160,6 @@ export const CANDIDATES = [
   },
 ];
 
-/** Dialog kencan: pilihan dengan efek. */
-export const DATE_SCENES = [
-  {
-    place: 'pendopo',
-    title: 'Sore di Pendopo',
-    text: 'Matahari mulai turun. Kamu duduk di bangku kayu pendopo alun-alun.',
-    choices: [
-      { t: 'Bicarakan mimpi kalian', mood: 6, heart: 1, reply: 'Kamu bercerita soal rencana lima tahun ke depan. Ia mendengarkan sampai lampu alun-alun menyala.' },
-      { t: 'Diam saja menikmati senja', mood: 3, heart: 1, reply: 'Kalian diam. Tapi diam yang tidak canggung.' },
-      { t: 'Bercanda soal atasanmu', mood: 4, heart: 0, reply: 'Ia tertawa. Kamu merasa hari ini lebih ringan dari kemarin.' },
-    ],
-  },
-  {
-    place: 'taman',
-    title: 'Bangku Taman Kota',
-    text: 'Angsa di kolam berebut roti. Kamu dan dia duduk agak berjauhan, lalu makin dekat.',
-    choices: [
-      { t: 'Beli es keliling untuk berdua', money: -15000, heart: 1, mood: 5, reply: 'Es mencair lebih cepat dari percakapan kalian.' },
-      { t: 'Bicara soal masa depan', heart: 1, mood: 4, reply: 'Ia bilang ingin tinggal di Saranjana. Kamu belum yakin, tapi tidak keberatan.' },
-      { t: 'Pura-pura tidak memperhatikan', heart: 0, mood: 1, reply: 'Ia menyadari. Ia tersenyum kecil.' },
-    ],
-  },
-  {
-    place: 'river',
-    title: 'Tepi Sungai Saranjana',
-    text: 'Airnya coklat, tapi suaranya menenangkan. Perahu kecil lewat sekali.',
-    choices: [
-      { t: 'Lempar batu tiga kali', heart: 1, mood: 4, reply: 'Batu pertama tenggelam. Yang ketiga memantul. Ia bertepuk tangan.' },
-      { t: 'Bicara soal keluarga', heart: 2, mood: 3, reply: 'Ia bercerita soal ibunya. Kamu tidak menyela.' },
-      { t: 'Tanya apa ia bahagia', heart: 1, mood: 2, reply: 'Ia berpikir lama. "Sekarang, iya."' },
-    ],
-  },
-];
-
 /* ==========================================================================
  * Minigame
  * ========================================================================== */
@@ -501,4 +467,279 @@ export const CHECKUP = {
       line: 'Stetoskop di dada. Ikuti denyutnya.',
     },
   ],
+};
+
+/* ==========================================================================
+ * Kencan: adegan "Duduk berdua" (kencan.js)
+ * ========================================================================== */
+
+/**
+ * Palet 2D untuk melukis wajah pasangan di adegan kencan (tanpa THREE).
+ * Diambil dari `CHARACTER_PRESETS` di `src/characters/rig.js`.
+ */
+export const DATE_LOOKS = {
+  ama: { skin: '#f0c39a', hair: '#2b1c14', style: 'bun', shirt: '#dfeef0', apron: '#bfe0e4' },
+  selly: { skin: '#eec49b', hair: '#3a2419', style: 'long', shirt: '#e4b45a', apron: '#d0503f' },
+  mona: { skin: '#e3b089', hair: '#241a16', style: 'bun', shirt: '#8aa2b8', glasses: true },
+  ilma: { skin: '#e8b78e', hair: '#1f1814', style: 'bun', shirt: '#f6f6f2', vest: '#2f3f5c' },
+  humaira: { skin: '#efc7a1', hair: '#2b2018', style: 'hijab', hijab: '#c9b6dd', shirt: '#e7d3a6' },
+  raga: { skin: '#d79a6c', hair: '#241a16', style: 'short', shirt: '#4a7ba8', cap: '#2f5d8a' },
+  ardi: { skin: '#c2875a', hair: '#2b2018', style: 'short', shirt: '#7d8a54' },
+  bara: { skin: '#b87a4c', hair: '#1b1512', style: 'short', shirt: '#3b4a5c', bandana: '#c85f4f' },
+  kanz: { skin: '#e0b083', hair: '#2b2320', style: 'quiff', shirt: '#6c6f8a', glasses: true },
+  pebri: { skin: '#dc9d6e', hair: '#241a16', style: 'short', shirt: '#f2ece0', apron: '#c85f4f' },
+};
+
+/**
+ * Percakapan kencan: tiga giliran, tiap giliran tiga cara menjawab.
+ *
+ * Tiap orang punya **satu nada** yang paling ia suka (`best`) dan satu yang
+ * paling salah (`avoid`). Jawaban bernada `best` = hati +2, mood +4; nada
+ * `avoid` = 0; nada lain = hati +1, mood +2. Jawaban tidak pernah "gagal total",
+ * hanya naiknya berbeda — kencan tetap selesai.
+ *
+ * Aturan uang/waktu TIDAK di sini: `kencan.js` mengembalikan
+ * `{ hearts, mood, replies, aborted }`, lalu `game.dateScene()` yang memotong
+ * Rp`price`, memajukan `minutes`, dan memanggil `state.dateWith()`.
+ */
+export const DATE_TALK = {
+  rounds: 3,
+  minutes: 90,
+  price: 60000,
+  baseHeart: 1,     // duduk berdua saja sudah menambah satu hati
+  baseMood: 3,
+  tones: [
+    { id: 'hangat', label: 'Dengarkan & tenangkan' },
+    { id: 'ringan', label: 'Bercanda dulu' },
+    { id: 'serius', label: 'Jawab terus terang' },
+  ],
+  react: {
+    best: [
+      'Ia menoleh, matanya berbinar.',
+      'Ia tertawa kecil, lalu diam agak lama.',
+      'Ia mengangguk pelan, seperti menyimpan kalimatmu.',
+    ],
+    ok: [
+      'Ia mendengarkan, lalu mengangguk.',
+      'Ia tersenyum tipis. Cukup.',
+      'Ia menyeruput es tehnya sambil memperhatikanmu.',
+    ],
+    flat: [
+      'Ia mengangguk sopan. Percakapan jadi agak kaku.',
+      'Ia menatap gelasnya. Rupanya bukan itu yang ia cari.',
+      'Ia tersenyum, tapi matanya melihat ke arah lain.',
+    ],
+  },
+  by: {
+    ama: {
+      best: 'hangat', avoid: 'ringan',
+      open: 'Aku baru lepas jaga. Bajuku masih bau klinik.',
+      turns: [
+        { her: 'Aku tadi hampir nggak datang. Takut keburu ada pasien.', reply: {
+          hangat: 'Syukurlah kamu datang. Aku menunggu sambil lihat lampu alun-alun nyala.',
+          ringan: 'Kalau ada pasien, kita periksa bareng saja.',
+          serius: 'Kamu nggak perlu menghitung menit untuk hal seperti ini.',
+        } },
+        { her: 'Tiap hari aku lihat orang sakit. Kadang aku lupa kalau diriku juga bisa capek.', reply: {
+          hangat: 'Capek itu bukan tanda lemah. Ceritakan saja, aku dengar.',
+          ringan: 'Kalau capek, minum obat. Katanya kamu yang paling tahu.',
+          serius: 'Kamu kerja buat orang lain terus. Kapan buat dirimu?',
+        } },
+        { her: 'Kamu nggak takut sama orang yang tiap hari pegang jarum?', reply: {
+          hangat: 'Justru aku tenang kalau di dekat kamu.',
+          ringan: 'Takut. Makanya aku duduk jauh-jauh begini.',
+          serius: 'Yang bikin takut bukan jarumnya. Tapi kalau kamu pergi.',
+        } },
+      ],
+    },
+    selly: {
+      best: 'ringan', avoid: 'serius',
+      open: 'Tumben kamu ngajak keluar. Aku sampai tutup warung lebih awal.',
+      turns: [
+        { her: 'Pebri heran kenapa warung tutup jam segini.', reply: {
+          hangat: 'Makasih ya, sudah meluangkan waktu.',
+          ringan: 'Jangan-jangan warungnya bangkrut gara-gara aku.',
+          serius: 'Aku tahu itu bukan hal kecil buat kamu.',
+        } },
+        { her: 'Orang-orang di warung tanya terus, kamu siapa.', reply: {
+          hangat: 'Kamu jawab apa?',
+          ringan: 'Bilang saja: pelanggan paling rajin, paling banyak utang.',
+          serius: 'Nanti aku jawab sendiri ke mereka.',
+        } },
+        { her: 'Kalau warungku tutup, kamu masih datang nggak?', reply: {
+          hangat: 'Datang. Ke mana pun.',
+          ringan: 'Aku bawa kursi sendiri kalau perlu.',
+          serius: 'Aku nggak pernah datang karena warungmu.',
+        } },
+      ],
+    },
+    mona: {
+      best: 'serius', avoid: 'ringan',
+      open: 'Aku jarang keluar malam. Besok ada rekap jam tujuh.',
+      turns: [
+        { her: 'Aku hampir nggak datang. Rekapnya belum selesai.', reply: {
+          hangat: 'Kita duduk sebentar saja. Nggak apa-apa.',
+          ringan: 'Rekapnya bisa nunggu. Yang nunggu kamu, nggak bisa.',
+          serius: 'Kalau kamu perlu pulang cepat, aku antar. Aku senang kamu tetap datang.',
+        } },
+        { her: 'Semua orang pikir hidupku cuma jadwal dan lemari arsip.', reply: {
+          hangat: 'Aku penasaran: di luar itu, kamu suka apa?',
+          ringan: 'Di lemari arsip itu ada rahasia nggak?',
+          serius: 'Aku suka caramu membuat semuanya rapi. Itu bukan hal kecil.',
+        } },
+        { her: 'Kamu tipe orang yang datang tepat waktu atau sering telat?', reply: {
+          hangat: 'Tergantung siapa yang ditunggu.',
+          ringan: 'Telat itu seni. Aku seniman.',
+          serius: 'Sering telat. Tapi untuk kamu, aku usahakan tepat.',
+        } },
+      ],
+    },
+    ilma: {
+      best: 'serius', avoid: 'ringan',
+      open: 'Ini pertama kali aku keluar kantor bukan untuk kerja.',
+      turns: [
+        { her: 'Aku keluar kantor jam enam. Jangan bilang siapa-siapa.', reply: {
+          hangat: 'Santai. Ini cuma kita.',
+          ringan: 'Wah, supervisor keluar malam. Ini headline.',
+          serius: 'Aman. Aku cuma ingin tahu kamu di luar jam kerja.',
+        } },
+        { her: 'Orang mengira aku dingin. Kamu juga?', reply: {
+          hangat: 'Nggak. Kamu cuma nggak suka basa-basi.',
+          ringan: 'Dingin? Ini hangat, kok.',
+          serius: 'Aku pernah kena tegur kamu. Tapi aku nggak pernah merasa kamu dingin.',
+        } },
+        { her: 'Aku nggak pandai bicara soal perasaan. Kamu bisa sabar?', reply: {
+          hangat: 'Nggak usah buru-buru. Aku di sini.',
+          ringan: 'Bisa. Aku sudah terlatih sabar menunggu absenmu.',
+          serius: 'Aku lebih suka orang jujur daripada orang yang pandai bicara.',
+        } },
+      ],
+    },
+    humaira: {
+      best: 'hangat', avoid: 'ringan',
+      open: 'Anak-anak nitip salam. Mereka tahu aku keluar.',
+      turns: [
+        { her: 'Anak-anak tadi bikin gambar. Katanya itu gambar aku dan seseorang.', reply: {
+          hangat: 'Seseorang itu siapa? Boleh aku lihat gambarnya?',
+          ringan: 'Semoga bukan gambar Pak RT.',
+          serius: 'Berarti mereka sudah mulai menebak, ya.',
+        } },
+        { her: 'Aku kadang pulang sambil menangis. Anak-anak nggak tahu.', reply: {
+          hangat: 'Nggak apa-apa. Kamu nggak harus kuat terus.',
+          ringan: 'Berarti aku harus sering mampir ke sekolah.',
+          serius: 'Kalau ada yang berat, telepon aku.',
+        } },
+        { her: 'Kamu nggak bosan ya, dengar cerita sekolah terus?', reply: {
+          hangat: 'Aku suka caramu bercerita.',
+          ringan: 'Bosan. Tapi aku pura-pura suka.',
+          serius: 'Cerita itu yang bikin aku tahu kamu.',
+        } },
+      ],
+    },
+    raga: {
+      best: 'ringan', avoid: 'serius',
+      open: 'Naik. Angkutannya kosong, khusus buat kamu.',
+      turns: [
+        { her: 'Tadi aku bawa angkutan kosong dari Plaza. Sepi banget.', reply: {
+          hangat: 'Sepi itu enak, kadang-kadang.',
+          ringan: 'Kosong karena kamu nggak jemput aku.',
+          serius: 'Pendapatanmu aman?',
+        } },
+        { her: 'Aku hafal tiap lubang di jalan ini. Lebih hafal dari wajah orang.', reply: {
+          hangat: 'Yang mana lubang yang paling kamu benci?',
+          ringan: 'Kalau begitu, hafalin wajahku dulu.',
+          serius: 'Berarti kamu jarang melihat orang, ya.',
+        } },
+        { her: 'Kalau aku berhenti nyopir, aku jadi apa?', reply: {
+          hangat: 'Apa pun, asal kamu nggak berhenti jemput aku.',
+          ringan: 'Jadi tukang cerita di warung Selly.',
+          serius: 'Kita pikirkan sama-sama.',
+        } },
+      ],
+    },
+    ardi: {
+      best: 'serius', avoid: 'ringan',
+      open: 'Aku sudah mandi dua kali. Masih bau kardus.',
+      turns: [
+        { her: 'Aku bawa bekal dua. Kamu mau?', reply: {
+          hangat: 'Kamu selalu bawa lebih, ya?',
+          ringan: 'Bekal dua? Berarti kamu memang nunggu aku.',
+          serius: 'Boleh. Aku jarang makan bareng orang.',
+        } },
+        { her: 'Aku nggak pintar ngomong. Maaf kalau kaku.', reply: {
+          hangat: 'Nggak apa-apa. Aku juga.',
+          ringan: 'Kaku itu bikin awet.',
+          serius: 'Aku lebih percaya orang yang sedikit bicara.',
+        } },
+        { her: 'Kamu nggak malu jalan sama orang gudang?', reply: {
+          hangat: 'Kenapa harus malu?',
+          ringan: 'Malu. Makanya aku pakai topi.',
+          serius: 'Aku di kantor, kamu di gudang. Bukan urusan orang lain.',
+        } },
+      ],
+    },
+    bara: {
+      best: 'ringan', avoid: 'hangat',
+      open: 'Bengkel aku tutup lebih awal. Jarang banget.',
+      turns: [
+        { her: 'Tanganku masih bau oli. Maaf.', reply: {
+          hangat: 'Nggak apa-apa, santai saja.',
+          ringan: 'Nggak apa-apa. Nanti aku bilang itu parfum baru.',
+          serius: 'Aku nggak peduli tanganmu.',
+        } },
+        { her: 'Aku nggak sekolah tinggi. Cuma bisa benerin mesin.', reply: {
+          hangat: 'Nggak semua orang bisa benerin mesin.',
+          ringan: 'Mesin rusak kamu benerin. Hatiku rusak, siapa yang benerin?',
+          serius: 'Itu bukan yang aku cari dari kamu.',
+        } },
+        { her: 'Kamu nggak takut sama orang kayak aku?', reply: {
+          hangat: 'Nggak.',
+          ringan: 'Takut. Makanya aku duduk di sini gemetar.',
+          serius: 'Aku lebih takut sama orang yang sok rapi.',
+        } },
+      ],
+    },
+    kanz: {
+      best: 'ringan', avoid: 'serius',
+      open: 'Aku bawa sketsa. Kalau bosan ngobrol, kita gambar.',
+      turns: [
+        { her: 'Aku bikin poster buat warung Selly. Warna kuningnya salah terus.', reply: {
+          hangat: 'Kenapa kuning?',
+          ringan: 'Kuning yang mana? Aku bisa jadi asisten warna.',
+          serius: 'Kamu terlalu perfeksionis.',
+        } },
+        { her: 'Aku nggak punya jam kerja. Tiap hari kayak hari Senin.', reply: {
+          hangat: 'Kamu tidur jam berapa semalam?',
+          ringan: 'Kalau gitu tiap hari juga bisa jadi hari Minggu.',
+          serius: 'Itu nggak sehat.',
+        } },
+        { her: 'Kalau aku pindah ke kota besar, kamu ikut?', reply: {
+          hangat: 'Kamu mau pindah?',
+          ringan: 'Ikut. Tapi aku bawa angkutan sendiri.',
+          serius: 'Aku baru mulai betah di sini.',
+        } },
+      ],
+    },
+    pebri: {
+      best: 'hangat', avoid: 'ringan',
+      open: 'Aku bawa sambal dari warung. Katanya kamu tahan pedas.',
+      turns: [
+        { her: 'Ini sambal resep ibuku. Aku nggak pernah kasih ke orang lain.', reply: {
+          hangat: 'Kamu ingat. Aku coba sampai habis.',
+          ringan: 'Kalau pedasnya bikin nangis, itu bukan salahku.',
+          serius: 'Kamu sengaja bikin ini buat aku?',
+        } },
+        { her: 'Aku lebih enak masak daripada ngobrol. Maaf.', reply: {
+          hangat: 'Nggak apa-apa. Aku juga lebih enak dengar daripada ngomong.',
+          ringan: 'Berarti aku harus banyak pesan.',
+          serius: 'Justru aku penasaran isi pikirmu.',
+        } },
+        { her: 'Kalau aku buka warung sendiri, kamu mau bantu?', reply: {
+          hangat: 'Bantu. Bagian apa pun.',
+          ringan: 'Bantu makan, maksudnya?',
+          serius: 'Coba ceritakan rencanamu.',
+        } },
+      ],
+    },
+  },
 };
