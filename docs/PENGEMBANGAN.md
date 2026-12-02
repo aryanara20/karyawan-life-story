@@ -120,7 +120,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`, tapi masih tersedia.) |
-| `sceneShell.js` (622) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar prosedural `paintWaterScene()` dan `paintWarungScene()`. |
+| `sceneShell.js` (1166) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
 | `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
@@ -511,6 +511,50 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
 dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
 → `s.close(cb)` + `resolve(...)`, lalu panggil dari `doAction()` di `game.js`.
 Jangan lupa `game.sceneScreen = s` dan `= null` saat selesai.
+
+### 6.6c Gaya kartun layar adegan (pass seni)
+
+Latar memancing dan warung tidak lagi "cat air tipis", tapi **kartun bergaris
+tebal**: bentuk gemuk, garis tinta gelap, dua nada per bidang, dan detail kecil
+yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
+
+**Aturan gambar**
+
+| Aturan | Kenapa |
+| --- | --- |
+| Semua bidang digambar lewat `outlined(ctx, path, fill, lw, ink)` | Satu tempat untuk garis luar: `lw*2` digosok dulu (stroke), baru diisi. Hasilnya garis rapi tanpa celah di sudut. |
+| Warna tinta hangat `rgba(64,38,20,.9)` untuk kayu/tanah, `rgba(24,50,58,.8)` untuk air | Garis hitam pekat terlihat murah; tinta sewarna bayangan terlihat menyatu. |
+| Tiap bentuk punya **nada kedua** (sorot di atas, bayangan di bawah) | Ini yang membedakan "kartun niat" dari "kotak warna". |
+| Sudut selalu membulat (`rr()` untuk kotak, lengkung ganda untuk daun/awan) | Bahasa bentuk kartun. |
+| Tidak ada tekstur foto/noise | Semua bidang rata + garis; tekstur hanya dari lapisan warna. |
+| Palet ikut jam (`skyPalette(hour)`, `waterBands(hour)`) | Adegan pagi/siang/sore tetap satu keluarga warna. |
+
+**Trik teknis**
+
+- `paintWaterScene(ctx, {w,h,t,hour})` dan `paintWarungScene(...)` dipecah jadi
+  `*Static` (dilukis sekali) + `*Live` (tiap bingkai: kilau, riak, uap, cahaya
+  lampu). Yang statis disimpan di `layerCache` lewat `makeLayer(key, w, h, hour)`
+  — kunci `PAINT_V|key|WxH|jam-dibulatkan-0.5`, jadi ganti jam otomatis
+  melukis ulang.
+- ⚠️ **`outlined()` wajib `beginPath()`** sebelum memanggil `draw()`. Tanpa itu,
+  `draw()` yang tidak membuka path sendiri (mis. `ctx.arc(...)`) menumpuk path
+  lama dan `fill()` ikut mengisi bentuk sebelumnya — pernah bikin papan nama
+  tertutup bidang krem raksasa.
+- Teks di dalam gambar (papan nama, menu) diukur dulu:
+  `while (fs > 9 && ctx.measureText(label).width > lebar * 0.82) fs--;`
+  supaya tidak meluber di resolusi kecil.
+- Jangan menaruh detail penting di `x = 0.3w…0.55w` setinggi tengah: di sana
+  ada kartu DOM (`.kail-card`, `.meal-side`).
+
+**UI-nya ikut digayakan.** Di `index.html` ada blok "Pass kartun: UI layar
+adegan" yang menimpa `.scene-top`, `.scene-foot`, `.kail-card`, `.fish-card`,
+`.meal-plate`, `.meal-side`, dan `.scene .btn`: kertas krem `#fdf4e0`, garis
+tinta `2,5px`, bayangan keras `4px 5px 0`, dan rotasi kecil (`-0,5deg`) supaya
+terasa seperti stiker tempel di atas lukisan. Kalau mengganti warna latar,
+cek kontras teks kartu — teks kartu sekarang **gelap** (bukan putih).
+
+Lihat `docs/AUDIT-LAYAR.md` untuk daftar aktivitas lain yang bisa dibuat
+selayar penuh dengan resep yang sama.
 
 ### 6.7 Menambah aplikasi ponsel
 

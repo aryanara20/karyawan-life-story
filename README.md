@@ -121,17 +121,26 @@ piring berisi 8 suapan di depanmu.
 3. Uang kurang? Piring tetap boleh dihabiskan, tapi pulangnya harus **mengakui
    ke Selly**: reputasi −2 dan utang tercatat di jurnal.
 
-![Latar adegan memancing: air senja, dermaga, alang-alang](docs/layar-mancing.jpg)
+Kedua latar digambar dengan aturan kartun yang sama — garis tinta tebal,
+bentuk gembul, dua nada per bidang — dan UI-nya ikut digayakan jadi kertas
+stiker. Resep gambarnya ada di `docs/PENGEMBANGAN.md` §6.6c.
 
-*Latar adegan memancing — dilukis prosedural oleh `paintWaterScene()` dan ikut
-jam game. Lapisan UI (lembar kail, tombol ANGKAT, kartu hasil) adalah DOM di
-atas kanvas ini, jadi tidak ikut pada tangkapan kanvas.*
+![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
-![Latar adegan makan: warung Selly, papan nama, rak, meja kayu](docs/layar-makan.jpg)
+*Latar adegan memancing — gaya **kartun bergaris tebal**: langit bergradasi,
+matahari berhalo, awan gembul, tiga lapis perbukitan, dermaga papan dengan tiang
+dan tali, perahu dayung, teratai, dan capung. Dilukis prosedural oleh
+`paintWaterScene()` dan ikut jam game. Lapisan UI (lembar kail, tombol ANGKAT,
+kartu hasil) adalah DOM di atas kanvas ini — sekarang bergaya kertas stiker
+(krem, garis tinta, bayangan keras) supaya satu keluarga dengan lukisannya.*
 
-*Latar adegan makan — `paintWarungScene()`: dinding bambu, lampu gantung, papan
-nama, rak, jendela senja, dan meja kayu. Piring beserta suapannya adalah DOM di
-atasnya.*
+![Latar adegan makan gaya kartun: warung Selly, jendela senja, rak, meja kayu](docs/layar-makan.jpg)
+
+*Latar adegan makan — `paintWarungScene()`: dinding bambu bergaris tinta, lampu
+gantung dengan bohlam menyala, papan nama **WARUNG SELLY** bertali, papan menu
+bertuliskan harga, rak berisi stoples dan teko, jendela senja dengan gorden
+ikat, dan meja kayu dengan tikar, sambal, es teh, serta uap yang mengepul.
+Piring beserta suapannya adalah DOM di atasnya.*
 
 ### Karier
 
@@ -332,7 +341,9 @@ tanpa GPU. Panduan mengembangkan kode — peta modul, API, resep menambah tempat
 minigame, dan daftar jebakan — ada di
 [`docs/PENGEMBANGAN.md`](docs/PENGEMBANGAN.md); detail pipeline render ada di
 [`docs/PIPELINE.md`](docs/PIPELINE.md);
-analisis awal & batasan lingkup ada di [`ANALYSIS.md`](ANALYSIS.md).
+analisis awal & batasan lingkup ada di [`ANALYSIS.md`](ANALYSIS.md);
+audit aktivitas mana yang layak jadi layar penuh ada di
+[`docs/AUDIT-LAYAR.md`](docs/AUDIT-LAYAR.md).
 
 ---
 
