@@ -224,6 +224,30 @@ aplikasi, dan jendela — lalu di dalamnya ada papan tugas harian.
   ketik teks target lewat event `keydown`, isi sel Excel, tukar potongan
   PowerPoint — semua hasilnya diperiksa langsung dari `state`.
 
+## 6f. Adegan layar: memancing & makan
+
+Dua aksi ini memakai kerangka layar penuh yang sama dengan desktop kantor
+(`sceneShell.js`): bilah judul, panggung, bilah kaki, dan latar `<canvas>`
+yang dilukis prosedural — tidak ada berkas gambar.
+
+* **Latar** dibuat fungsi murni: `paintWaterScene()` (langit + bukit + air
+  beriak + dermaga + alang-alang) dan `paintWarungScene()` (dinding bambu,
+  lampu gantung, meja kayu, uap makanan). Keduanya menerima `hour` dari
+  `state.hourFloat`, jadi senja berwarna jingga dan malam lebih gelap.
+* **Memancing** (`fishing.js`): lempar → tunggu (`FISH_BITE.waitMin…waitMax`)
+  → tanda ❗ + pelampung menyelam → jendela 1,15 detik untuk menekan ANGKAT
+  (tombol, Spasi, atau klik air). Kena = ikan diangkat, berat & harga diacak
+  dari `FISH_TABLE`, langsung dijual lewat `game.sellFish()`. Telat = lepas,
+  terlalu cepat = terkejut. Tiap lemparan memanggil `game.fishCast()`
+  (20 menit game, energi −2).
+* **Makan** (`eating.js`): piring DOM berisi 8 suapan; `pointerdown/pointermove`
+  di piring menyapu suapan terdekat (radius ±6 px), animasi mengecil + 4 remah
+  CSS. Setelah licin, tombol **Bayar** aktif → `game.payMeal(meal)`. Uang
+  kurang → tombol "akui ke Selly" (reputasi −2).
+* Semua aturan ekonomi tetap di `game.js`; scene hanya memanggil
+  `fishCast()`, `sellFish()`, `payMeal()` dan mengembalikan hasil lewat
+  `resolve()`.
+
 ## 7. Bundling
 
 `tools/build-single.mjs` adalah bundler mini tanpa dependensi:

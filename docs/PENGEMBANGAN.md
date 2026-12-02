@@ -111,15 +111,18 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 
 | Berkas | Isi |
 | --- | --- |
-| `game.js` (1603) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
+| `game.js` (1646) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
 | `state.js` (399) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
-| `data.js` (310) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_SCENES`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`. **Semua penyeimbangan angka ada di sini.** |
+| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_SCENES`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`. **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
 | `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`, tapi masih tersedia.) |
+| `sceneShell.js` (394) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar prosedural `paintWaterScene()` dan `paintWarungScene()`. |
+| `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
+| `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
 | `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
 
 ### Alat (`tools/`)
@@ -462,6 +465,53 @@ dikosongkan lagi setelah dibaca, dan handler `window` mengabaikan input lain
 jadi skrip uji bisa membaca `desktop.typeTarget`, `desktop.excelQs`,
 `desktop.ppOrder`, lalu mengirim event `keydown`/`click` seperti pemain.
 
+### 6.6b Layar adegan: memancing & makan
+
+Dua aksi yang dulu berupa dialog kecil sekarang memakai **layar penuh** dengan
+kerangka yang sama (`sceneShell.js`): bilah judul (ikon, tempat, jam game, ✕),
+panggung berisi latar `<canvas>` prosedural, dan bilah kaki (petunjuk +
+notifikasi). Modelnya sama dengan desktop kantor, hanya isinya yang beda.
+
+```
+Game.fishing()  ──▶ openFishing(game, 'sungai' | 'taman')
+   cast  ──▶ game.fishCast()   (advance 20 menit, energi −2, mood +2)
+   bite  ──▶ ❗ + jendela FISH_BITE.window (1,15 dtk)
+   angkat ─▶ game.sellFish(fish)  → uang masuk, catatan di panel kiri
+   telat / terlalu cepat → kartu "lepas" / "terkejut"
+
+Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
+   geser di piring ──▶ 8 suapan hilang (animasi + remah)
+   Bayar  ──▶ game.payMeal(meal)  → uang −harga
+   uang kurang ──▶ "akui ke Selly" (reputasi −2, dicatat di jurnal)
+```
+
+| Hal | Di mana | Catatan |
+| --- | --- | --- |
+| Durasi & biaya mancing | `data.js` `FISH_CAST` | `{minutes:20, energy:2, mood:2}` |
+| Jeda gigit & jendela angkat | `data.js` `FISH_BITE` | `waitMin/waitMax` ms, `window` ms |
+| Daftar ikan & harga | `data.js` `FISH_TABLE` | berat & harga diacak di `fishing.js` |
+| Menu & harga makan | `data.js` `MEAL_MENU` | `price`, `energy`, `mood`, `minutes`, `bites`, `plate` |
+| Latar | `sceneShell.js` | `paintWaterScene()`, `paintWarungScene()` — ikut `state.hourFloat` |
+
+**Aturan yang dipegang:**
+
+- Aturan ekonomi **tetap di `game.js`**: adegan hanya memanggil `fishCast()`,
+  `sellFish()`, `payMeal()`. Jangan kurangi uang/energi langsung dari scene.
+- Scene wajib mengisi **`game.sceneScreen`** (dan mengosongkannya saat ditutup).
+  Selama `game.sceneScreen` ada, hotkey kota (`E`, `M`, `I`, …) diblokir dan
+  `Esc` menutup layar lewat `scene.onClose`.
+  ⚠️ **Jangan pakai `game.scene`** — itu `THREE.Scene` kota. Nama itu sudah
+  pernah dipakai untuk layar adegan dan membuat seluruh hotkey mati.
+- Listener & timer **wajib** didaftarkan lewat `s.onCleanup()` atau dibersihkan
+  di `onClose`, kalau tidak keyboard tetap "nyangkut" setelah layar ditutup.
+- Latar `<canvas>` boleh gagal (jsdom tanpa Canvas 2D): adegan tetap jalan
+  dengan latar polos, jadi jangan menaruh logika permainan di dalam pelukis.
+
+**Menambah adegan baru** (mis. "mandi di sungai"): buat `src/game/mandi.js`
+dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
+→ `s.close(cb)` + `resolve(...)`, lalu panggil dari `doAction()` di `game.js`.
+Jangan lupa `game.sceneScreen = s` dan `= null` saat selesai.
+
 ### 6.7 Menambah aplikasi ponsel
 
 Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi
@@ -523,6 +573,11 @@ langsung di `stage.js`.
 | Jam di taskbar tidak bergerak setelah tugas | `applyTask()` memajukan waktu; kalau `finishTask()` tidak dipanggil (mis. `resolve` ganda), `advance()` tidak jalan. Satu tugas = satu `finishTask()`. |
 | Puzzle PowerPoint tampil kotak angka, bukan gambar | `slideImage()` butuh Canvas 2D. Di jsdom `getContext()` = `null` → jatuh ke mode angka (normal untuk uji, bukan bug). |
 | Uang bertambah dua kali | `applyTask()` membayar **dan** `state.earn()` di tempat lain. Semua upah tugas hanya lewat `applyTask()`. |
+| Seluruh hotkey kota mati setelah menambah layar baru | Guard keyboard memakai `this.sceneScreen`. Kalau tertulis `this.scene`, yang diperiksa adalah `THREE.Scene` kota yang **selalu** truthy — input langsung mati. |
+| Adegan mancing/makan tidak bisa ditutup / keyboard nyangkut | Listener `keydown` di `fishing.js`/`eating.js` harus dicabut lewat `s.onCleanup()`. Kalau `game.sceneScreen` tidak dikosongkan, hotkey kota juga tetap mati. |
+| `getBoundingClientRect()` selalu 0 di jsdom, dan loop 3D tidak jalan | jsdom tanpa WebGL: `Game.update()` tidak pernah dijalankan, jadi jangan menguji perpindahan pemain. Uji plumbing input lewat `game.input.down` dan uji DOM lewat elemen. |
+| Latar adegan hitam di jsdom | `HTMLCanvasElement.getContext` = `null` di jsdom → `openScene` melewati pelukis dan hanya memakai latar CSS. Bukan bug; uji logika lewat DOM. |
+| Klik/geser piring tidak memakan apa pun | Hit test memakai `getBoundingClientRect()`, yang selalu 0 di jsdom. Uji dengan mengirim `pointerdown` langsung ke elemen `.meal-bite`. |
 | Warga/objek kota masih terlihat di latar ruangan | `enterCloseUp()` memanggil `setCityVisible(false)`; kalau menambah kelompok objek baru ke scene, tambahkan juga di situ. |
 
 ---
@@ -578,7 +633,7 @@ Angka acuan (diukur di mesin pengembangan):
 | Segitiga statis kota | ±508 ribu |
 | Scene game @ 09.30 dengan 23 warga + 6 kendaraan | ±360 ribu |
 | Satu ruangan close-up | ±73 ribu |
-| Bundel tunggal | ±1,78 MB (skrip ±1,74 MB) |
+| Bundel tunggal | ±1,83 MB (skrip ±1,77 MB) |
 
 ---
 

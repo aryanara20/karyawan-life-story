@@ -309,3 +309,34 @@ export function makeDailyTasks(day, rng = Math.random) {
     return { ...def, slot: slot.i, done: false, quality: 0, paid: 0 };
   });
 }
+
+/* ==========================================================================
+ * Adegan memancing & makan (sceneShell.js + fishing.js + eating.js)
+ * ========================================================================== */
+
+/** Tempat memancing: nama & suasana latar. */
+export const FISH_SPOTS = {
+  sungai: { id: 'sungai', name: 'Dermaga Sungai', tone: 'sungai', blurb: 'Airnya deras, banyak ikan lele di bawah dermaga.' },
+  taman: { id: 'taman', name: 'Kolam Taman', tone: 'taman', blurb: 'Kolam tenang di tengah taman kota.' },
+};
+
+/** Satu lemparan kail memakan 20 menit game supaya tidak mancing terus. */
+export const FISH_CAST = { minutes: 20, energy: 2, mood: 2 };
+
+/** Jeda sebelum ikan menggigit & jendela waktu untuk mengangkat kail (ms). */
+export const FISH_BITE = { waitMin: 1500, waitMax: 4300, window: 1150 };
+
+/** Menu warung untuk adegan makan. `bites` = jumlah suapan di piring. */
+export const MEAL_MENU = [
+  {
+    id: 'nasi_ayam',
+    name: 'Nasi Ayam Sambal',
+    price: 18000,
+    energy: 26,
+    mood: 7,
+    minutes: 20,
+    bites: 8,
+    plate: ['🍚', '🍚', '🍗', '🍗', '🥬', '🌶️', '🍢', '🥚'],
+    blurb: 'Porsi warung: nasi hangat, ayam goreng, sambal terasi.',
+  },
+];

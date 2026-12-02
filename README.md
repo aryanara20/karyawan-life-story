@@ -93,6 +93,46 @@ Keluar di tengah jalan tidak masalah — tugas yang sudah selesai tetap dibayar,
 sisanya bisa dilanjutkan selama jam kerja (maksimal 17.30). Daftar tugas diacak
 per hari dan tersimpan di save, jadi memuat ulang tidak mengubahnya.
 
+
+### Memancing & makan: layar adegan
+
+Mancing dan makan sekarang memakai model yang sama dengan meja kerja: seluruh
+layar berganti jadi adegan, bukan dialog kecil.
+
+**Memancing** (dermaga sungai atau kolam taman) — latar air dilukis prosedural
+dan ikut jam: langitnya biru siang, jingga sore. Di kiri ada **Lembar Kail**
+berisi tali, pelampung, umpan, dan bilah ketegangan.
+
+1. **Lempar kail** — tunggu 1,5–4 detik. Pelampung mengapung, tali mengendur.
+2. **❗ muncul & pelampung menyelam** — tekan **ANGKAT** (atau Spasi) sebelum
+   bilah ketegangan habis (±1,1 detik). Kena → ikan terangkat dan langsung
+   terjual; nama, berat, dan harganya masuk catatan.
+3. **Telat** → ikan melepas umpan. **Terlalu cepat** → ikan terkejut.
+4. Satu lemparan = **20 menit game** + energi −2, jadi tidak bisa mancing
+   terus-menerus. Tombol "Mancing lagi" menambah 20 menit lagi.
+
+**Makan** di warung Selly — meja warung dengan lampu gantung, uap makanan, dan
+piring berisi 8 suapan di depanmu.
+
+1. **Geser jari/kursor di atas piring** (bisa juga klik atau Spasi) — tiap
+   suapan mengecil dan hilang dengan remah yang berhamburan.
+2. Piring licin → muncul tombol **Bayar Rp18.000**. Baru setelah itu makanan
+   dihitung: energi +26, mood +7, waktu **20 menit**.
+3. Uang kurang? Piring tetap boleh dihabiskan, tapi pulangnya harus **mengakui
+   ke Selly**: reputasi −2 dan utang tercatat di jurnal.
+
+![Latar adegan memancing: air senja, dermaga, alang-alang](docs/layar-mancing.jpg)
+
+*Latar adegan memancing — dilukis prosedural oleh `paintWaterScene()` dan ikut
+jam game. Lapisan UI (lembar kail, tombol ANGKAT, kartu hasil) adalah DOM di
+atas kanvas ini, jadi tidak ikut pada tangkapan kanvas.*
+
+![Latar adegan makan: warung Selly, papan nama, rak, meja kayu](docs/layar-makan.jpg)
+
+*Latar adegan makan — `paintWarungScene()`: dinding bambu, lampu gantung, papan
+nama, rak, jendela senja, dan meja kayu. Piring beserta suapannya adalah DOM di
+atasnya.*
+
 ### Karier
 
 Lima tingkat, gaji bulanan sesuai dokumen desain:
@@ -125,7 +165,10 @@ Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
 ### Side job & mini-gim
 
 * **Susun kata** — rekap gudang (upah per kata benar).
-* **Memancing** — timing bar di sungai/dermaga; hasilnya dijual.
+* **Memancing** — adegan sungai penuh dengan lembar kail: tunggu tanda ❗ lalu angkat
+  sebelum ikan lepas; tiap lemparan 20 menit game. Ikan langsung terjual.
+* **Makan** — adegan meja warung: geser di atas piring sampai habis, baru bayar;
+  satu kali makan 20 menit game.
 * **Masak** — ingat urutan bahan untuk warung Selly.
 * **Berkebun** di sawah, bantu sekolah untuk reputasi, periksa klinik untuk kesehatan.
 
@@ -261,8 +304,11 @@ src/game/npcs.js         warga: jadwal, mengembara, menoleh ke pemain
 src/game/minimap.js      peta kota (canvas): mini-map HUD & panel peta besar
 src/game/traffic.js      kendaraan yang lewat di Jalan Utama
 src/game/ui.js           HUD, dialog, panel, ponsel
-src/game/minigames.js    susun kata, memancing, masak
+src/game/minigames.js    susun kata, memancing (lama), masak
 src/game/desktop.js      layar komputer meja kerja: papan tugas + Wot/Ecel/Poin
+src/game/sceneShell.js   kerangka layar adegan + pelukis latar prosedural
+src/game/fishing.js      adegan memancing: lembar kail, tanda seru, 20 menit
+src/game/eating.js       adegan makan: piring, geser untuk menyuap, bayar
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

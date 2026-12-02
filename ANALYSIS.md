@@ -56,7 +56,8 @@ atap + dinding depan memudar saat pemain masuk, kamera zoom ke ruangan. Sisanya 
 
 **Prioritas fitur build ini (v2.0 "Diorama"):** loop harian penuh + karier + romansa 10 kandidat +
 minigame + ekonomi + simpan/muat (v2.1: meja kerja menjadi desktop kantor dengan 3 tugas harian —
-mengetik di Mirosof Wot, perkalian di Mirosof Ecel, susun slide di Mirosof Poin). Pernikahan/anak/tahun ke-10 sudah disiapkan di struktur data
+mengetik di Mirosof Wot, perkalian di Mirosof Ecel, susun slide di Mirosof Poin; v2.2:
+mancing & makan juga jadi layar adegan penuh dengan mini-gim sendiri). Pernikahan/anak/tahun ke-10 sudah disiapkan di struktur data
 (usia, tahun ke-10, slot anak) tetapi belum dibuka — sesuai roadmap PDF (keluarga dibangun setelah
 loop inti terasa enak).
 

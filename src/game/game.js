@@ -15,10 +15,13 @@ import { GameState } from './state.js';
 import { Weather } from '../world/weather.js';
 import { Traffic } from './traffic.js';
 import { MiniMap, drawCityMap, fitScale, bearing, nearestPlace } from './minimap.js';
-import { susunKata, mancing, masak } from './minigames.js';
+import { susunKata, masak } from './minigames.js';
 import { openWorkDesktop } from './desktop.js';
+import { openFishing } from './fishing.js';
+import { openEating } from './eating.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
+  MEAL_MENU, FISH_CAST,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -55,6 +58,8 @@ export class Game {
     this.labelEls = [];
     this.timers = [];
     this.modalOpen = false;
+    this.desktop = null;      // layar meja kerja (desktop.js)
+    this.sceneScreen = null;  // layar adegan: mancing/makan (sceneShell.js)
   }
 
   /* ====================================================================== */
@@ -195,6 +200,12 @@ export class Game {
       // desktop kantor memegang keyboardnya sendiri (mengetik dokumen, isi sel)
       if (this.desktop) {
         if (e.code === 'Escape') this.desktop.onEscape();
+        return;
+      }
+      // layar adegan (mancing/makan) juga memegang keyboardnya sendiri.
+      // NB: `this.sceneScreen`, bukan `this.scene` — yang itu THREE.Scene kota!
+      if (this.sceneScreen) {
+        if (e.code === 'Escape' && this.sceneScreen.onClose) this.sceneScreen.onClose();
         return;
       }
       // sedang mengetik di input (mis. sel Excel): jangan picu hotkey kota
@@ -615,14 +626,7 @@ export class Game {
         state.advance(10);
         return;
       }
-      case 'makan': {
-        if (!state.spend(15000)) return ui.toast('Uang tidak cukup.', 'bad');
-        state.changeStat('energy', 24, 'Makan');
-        state.changeStat('mood', 5);
-        state.advance(30);
-        ui.toast('Kenyang. Siap kerja lagi.', 'ok');
-        return;
-      }
+      case 'makan': return this.eat();
       case 'belanja': return this.openShop();
       case 'belanja_hadiah': return this.openShop(true);
       case 'santai': {
@@ -834,30 +838,69 @@ export class Game {
     this.ui.toast('Kamu memanen sayur dan menjualnya ke pasar.', 'ok');
   }
 
+  /** Adegan memancing: layar sungai/kolam penuh + lembar kail. */
   async fishing() {
     const state = this.state;
-    const res = await mancing(this.ui, { casts: 3 });
-    if (res.aborted) return;
-    state.advance(75);
-    state.changeStat('energy', -8);
-    if (!res.catches.length) {
-      return this.ui.say('Mancing', 'Tidak ada yang menggigit. Setidaknya kamu sempat duduk diam.', '🎣');
+    const hs = this.activeHotspot;
+    if (state.stats.energy < 8) {
+      return this.ui.say('Memancing', 'Tanganmu lemas. Makan atau tidur dulu sebelum mancing.', '🎣');
     }
-    const names = res.catches.map((f) => f.name).join(', ');
-    const idx = await this.ui.dialog({
-      name: 'Hasil Mancing',
-      sub: names,
-      icon: '🎣',
-      text: `Kamu mendapat ${res.catches.length} tangkapan senilai ${rupiah(res.reward)}.`,
-      choices: [{ label: 'Jual semuanya', primary: true }, { label: 'Simpan untuk dimasak' }],
-    });
-    if (idx === 0) {
-      state.earn(res.reward, 'Jual ikan');
-      this.ui.toast(`Ikan terjual. ${rupiah(res.reward)}`, 'ok');
+    const spotId = hs && hs.id === 'taman_pond' ? 'taman' : 'sungai';
+    this.player.stop();
+    const res = await openFishing(this, spotId);
+    this.lastScene = res;                      // untuk debugging & uji jsdom
+    if (!res.casts) return;
+    if (res.catches.length) {
+      state.changeStat('mood', 3);
+      this.ui.toast(`${res.catches.length} ikan, terjual ${rupiah(res.reward)}.`, 'ok');
     } else {
-      state.changeStat('mood', 4);
-      this.ui.toast('Ikan disimpan. Nanti bisa dimasak.', 'ok');
+      this.ui.toast('Belum dapat ikan. Coba lagi nanti.', 'bad');
     }
+    state.save();
+  }
+
+  /** Dipanggil fishing.js tiap lemparan: 20 menit game + tenaga. */
+  fishCast() {
+    const state = this.state;
+    state.advance(FISH_CAST.minutes);
+    state.changeStat('energy', -FISH_CAST.energy);
+    state.changeStat('mood', FISH_CAST.mood);
+    return state.hourFloat;
+  }
+
+  /** Ikan langsung dijual saat terangkat (dipanggil fishing.js). */
+  sellFish(fish) {
+    this.state.earn(fish.value, `Jual ${fish.name}`);
+  }
+
+  /** Adegan makan: piring di depan, geser untuk menyuap, bayar di akhir. */
+  async eat() {
+    const state = this.state;
+    const meal = MEAL_MENU[0];
+    this.player.stop();
+    const res = await openEating(this, meal);
+    this.lastScene = res;
+    if (!res.eaten) return;                    // batal sebelum makan
+    state.advance(meal.minutes);
+    if (res.paid) {
+      state.changeStat('energy', meal.energy, meal.name);
+      state.changeStat('mood', meal.mood);
+      this.ui.toast(`Kenyang. ${rupiah(meal.price)} sudah dibayar.`, 'ok');
+    } else {
+      state.changeStat('energy', meal.energy);
+      state.changeStat('mood', -3);
+      state.changeStat('reputation', -2);
+      state.pushNote(`${meal.name} di Warung Selly belum dibayar.`);
+      this.ui.toast('Makan dulu, bayar belakangan. Selly mencatatmu.', 'bad');
+    }
+    state.save();
+  }
+
+  /** Dipanggil eating.js saat tombol Bayar ditekan. */
+  payMeal(meal) {
+    if (!this.state.spend(meal.price)) return false;
+    this.state.pushNote(`Bayar ${meal.name} ${rupiah(meal.price)} di Warung Selly.`);
+    return true;
   }
 
   /* ------------------------------ toko ------------------------------ */
@@ -886,7 +929,7 @@ export class Game {
   }
 
   openInventory() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     const state = this.state;
     const items = Object.entries(state.inventory).filter(([, q]) => q > 0);
     const body = this.ui.panel('Tas & Barang',
@@ -916,7 +959,7 @@ export class Game {
   }
 
   openRelations() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     const state = this.state;
     const body = this.ui.panel('Hubungan', '<div class="rel-grid"></div>');
     const grid = body.querySelector('.rel-grid');
@@ -940,7 +983,7 @@ export class Game {
   }
 
   openCareer() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     const state = this.state;
     const info = state.careerInfo;
     const next = CAREER[state.career.level + 1];
@@ -965,7 +1008,7 @@ export class Game {
   }
 
   openHousing() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     const state = this.state;
     const body = this.ui.panel('Tempat Tinggal', `<div class="house-grid"></div>`);
     const grid = body.querySelector('.house-grid');
@@ -1026,7 +1069,7 @@ export class Game {
 
   /* ================================== HP ================================== */
   togglePhone() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     if (this.phoneOpen) {
       this.phoneOpen = false;
       this.ui.closeOverlay();
@@ -1086,7 +1129,7 @@ export class Game {
 
   /* ================================= peta ================================= */
   openMap() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     this.phoneOpen = false;
     const state = this.state;
     const mapAt = this.mapPos();
@@ -1148,7 +1191,7 @@ export class Game {
 
   /* ================================ pesan ================================ */
   openMessages() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     this.phoneOpen = false;
     const state = this.state;
     const rows = state.notes.slice(0, 16).map((n) => `
@@ -1170,7 +1213,7 @@ export class Game {
 
   /* ================================ dompet ================================ */
   openWallet() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     this.phoneOpen = false;
     const s = this.state;
     const info = s.careerInfo;
@@ -1188,7 +1231,7 @@ export class Game {
   }
 
   openHelp() {
-    if (this.desktop) return;
+    if (this.desktop || this.sceneScreen) return;
     this.ui.panel('Cara Bermain', `
       <div class="help">
         <p><b>Tujuan:</b> bertahan hidup, naik jabatan, dan menemukan seseorang untuk pulang.</p>

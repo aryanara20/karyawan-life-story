@@ -575,6 +575,244 @@ html, body {
   .doc-text { font-size: 14px; line-height: 1.75; }
 }
 
+
+/* ==========================================================================
+   Layar adegan: memancing & makan (sceneShell.js, fishing.js, eating.js)
+   ========================================================================== */
+.overlay.scene-mode { padding: 0; background: #081017; backdrop-filter: none; align-items: stretch; }
+.overlay.scene-mode .overlay-inner { width: 100%; max-width: none; height: 100%; display: block; }
+.scene {
+  position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+  color: #eef4f7; font-family: var(--ui); background: #0d1a22;
+}
+.scene-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scene-top {
+  position: relative; z-index: 3; display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px; background: linear-gradient(180deg, rgba(5, 11, 16, .78), rgba(5, 11, 16, .06));
+}
+.scene-name { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 13.5px; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+.scene-icon { font-size: 17px; }
+.scene-place {
+  font-weight: 400; font-size: 12px; opacity: .72; padding-left: 9px;
+  border-left: 1px solid rgba(255, 255, 255, .24);
+}
+.scene-top-right { margin-left: auto; display: flex; align-items: center; gap: 9px; }
+.scene-clock {
+  font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px;
+  background: rgba(6, 12, 18, .6); border: 1px solid rgba(255, 255, 255, .16);
+  padding: 3px 10px; border-radius: 8px;
+}
+.scene-x {
+  width: 30px; height: 26px; border-radius: 7px; cursor: pointer; font-size: 12px;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); color: #fff;
+}
+.scene-x:hover { background: rgba(255, 96, 80, .7); }
+.scene-body { position: relative; z-index: 2; flex: 1; min-height: 0; display: flex; }
+.scene-foot {
+  position: relative; z-index: 3; display: flex; align-items: center; gap: 12px;
+  padding: 7px 14px; font-size: 11.5px; color: #d5e0e8;
+  background: linear-gradient(0deg, rgba(5, 11, 16, .82), rgba(5, 11, 16, .05));
+}
+.scene-hint { opacity: .8; }
+.scene-feet { opacity: .62; }
+.scene-toast {
+  margin-left: auto; background: rgba(8, 16, 22, .92); border: 1px solid rgba(255, 255, 255, .16);
+  padding: 5px 13px; border-radius: 999px; opacity: 0; transform: translateY(4px);
+  transition: opacity .2s, transform .2s;
+}
+.scene-toast.on { opacity: 1; transform: translateY(0); }
+.scene-toast.ok { border-color: rgba(122, 208, 160, .5); color: #b7f0cf; }
+.scene-toast.bad { border-color: rgba(255, 140, 120, .5); color: #ffc7bd; }
+
+/* --------------------------- memancing --------------------------- */
+.fish-hud {
+  width: 212px; flex: none; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  background: linear-gradient(90deg, rgba(5, 12, 17, .72), rgba(5, 12, 17, .12));
+}
+.kail-card {
+  background: rgba(7, 15, 21, .78); border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 12px; padding: 9px 10px 11px;
+}
+.kail-head { font-size: 10.5px; text-transform: uppercase; letter-spacing: .13em; opacity: .6; margin-bottom: 7px; }
+.kail-frame {
+  position: relative; height: 152px; border-radius: 9px; overflow: hidden;
+  background: linear-gradient(180deg, #2e7591 0%, #1a5065 34%, #0c2f40 100%);
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+.kail-water {
+  position: absolute; left: -10%; right: -10%; top: 30px; height: 3px;
+  background: rgba(220, 244, 255, .55); box-shadow: 0 0 12px rgba(200, 235, 255, .5);
+}
+.kail-line {
+  position: absolute; left: 50%; top: 30px; bottom: 40px; width: 1.5px; margin-left: -0.75px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(255, 255, 255, .3));
+  transform-origin: top center;
+}
+.kail-hook {
+  position: absolute; left: 50%; bottom: 30px; width: 11px; height: 13px; margin-left: -1px;
+  border: 1.6px solid #dbe7ee; border-top: 0; border-radius: 0 0 7px 7px;
+}
+.kail-bait {
+  position: absolute; left: 50%; bottom: 34px; width: 8px; height: 8px; margin-left: 5px;
+  border-radius: 50%; background: #f0884b; box-shadow: 0 0 9px rgba(240, 136, 75, .9);
+}
+.kail-bob {
+  position: absolute; left: 50%; top: 22px; width: 9px; height: 15px; margin-left: -4.5px;
+  border-radius: 5px; background: #ff5d4d; opacity: 0; transition: opacity .2s;
+}
+.kail-status { margin-top: 8px; font-size: 11.5px; font-weight: 650; min-height: 16px; }
+.kail-status.wait { color: #9fd6e8; }
+.kail-status.bite { color: #ffd166; animation: kailPulse .42s infinite alternate; }
+@keyframes kailPulse { from { opacity: 1; } to { opacity: .45; } }
+.kail-tension { margin-top: 7px; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.kail-tension > i {
+  display: block; height: 100%; width: 0; border-radius: 99px;
+  background: linear-gradient(90deg, #ffd166, #ff6b5b); transition: width .1s linear;
+}
+.kail-frame.wait .kail-bob { opacity: 1; animation: bobFloat 1.6s ease-in-out infinite; }
+.kail-frame.bite .kail-bob { opacity: 1; animation: bobDip .16s infinite alternate; }
+.kail-frame.bite .kail-line { animation: lineShake .12s infinite; }
+.kail-frame.hooked .kail-line { background: linear-gradient(180deg, #fff, #ffd166); }
+@keyframes bobFloat { 50% { transform: translateY(3px); } }
+@keyframes bobDip { from { transform: translateY(0); } to { transform: translateY(6px); } }
+@keyframes lineShake { 0% { transform: rotate(-1.4deg); } 100% { transform: rotate(1.4deg); } }
+
+.fish-meta {
+  background: rgba(7, 15, 21, .7); border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
+}
+.fish-row { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .92; }
+.fish-row span { opacity: .7; }
+.fish-log { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; font-size: 11px; }
+.fish-log-row { background: rgba(6, 14, 20, .62); border-left: 3px solid rgba(255, 255, 255, .25); padding: 4px 7px; border-radius: 6px; }
+.fish-log-row.ok { border-left-color: #6bd39b; }
+.fish-log-row.bad { border-left-color: #ff7a68; }
+
+.fish-center { position: relative; flex: 1; min-width: 0; }
+.fish-float {
+  position: absolute; left: 58%; top: 46%; transform: translate(-50%, -50%) scale(.2);
+  font-size: 46px; opacity: 0; transition: transform .16s ease, opacity .16s; pointer-events: none;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .6));
+}
+.fish-float.on { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: popFloat .5s infinite alternate; }
+.fish-float.got { opacity: 1; transform: translate(-50%, -120%) scale(1.2); }
+@keyframes popFloat { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -62%) scale(1.12); } }
+.fish-ring {
+  position: absolute; left: 58%; top: 56%; width: 30px; height: 12px; margin-left: -15px;
+  border: 2px solid rgba(255, 255, 255, .8); border-radius: 50%; opacity: 0;
+}
+.fish-ring.on { animation: ripple .9s ease-out infinite; }
+@keyframes ripple {
+  0% { opacity: .85; transform: scale(.6); }
+  100% { opacity: 0; transform: scale(3.4); }
+}
+.fish-actions {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+}
+.fish-key {
+  font-size: 10.5px; opacity: .7; border: 1px solid rgba(255, 255, 255, .3);
+  padding: 2px 7px; border-radius: 5px;
+}
+.btn.urgent { background: linear-gradient(180deg, #ff8a5c, #e0492f); animation: urgentPulse .4s infinite alternate; }
+@keyframes urgentPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+.fish-card {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(330px, 84%); text-align: center; padding: 16px 18px 14px;
+  background: rgba(8, 18, 25, .94); border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 18px 44px rgba(0, 0, 0, .5);
+  animation: rise .18s ease;
+}
+.fish-card.hidden { display: none; }
+.fish-card.ok { border-color: rgba(107, 211, 155, .5); }
+.fish-card.bad { border-color: rgba(255, 122, 104, .45); }
+.fish-card-emoji { font-size: 34px; }
+.fish-card-title { font-family: var(--serif); font-size: 18px; margin-top: 4px; }
+.fish-card-sub { font-size: 12px; opacity: .75; margin-top: 3px; }
+.fish-card-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+
+/* ----------------------------- makan ----------------------------- */
+.meal-scene { position: relative; flex: 1; min-width: 0; display: grid; place-items: end center; padding: 0 0 4.5%; }
+.meal-tableline { position: absolute; inset: auto 0 0 0; height: 34%; background: linear-gradient(0deg, rgba(20, 10, 4, .5), transparent); }
+.meal-plate {
+  position: relative; width: min(44vh, 330px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fffdf6 0%, #f2e9d8 58%, #d9cbb4 100%);
+  box-shadow: 0 26px 54px rgba(0, 0, 0, .5), inset 0 -10px 22px rgba(120, 90, 60, .18);
+  touch-action: none; cursor: crosshair; z-index: 2;
+  transition: box-shadow .3s;
+}
+.meal-plate.clean { box-shadow: 0 26px 54px rgba(0, 0, 0, .5), inset 0 -4px 18px rgba(255, 255, 255, .5); }
+.meal-rim {
+  position: absolute; inset: 7%; border-radius: 50%;
+  border: 2px dashed rgba(150, 125, 95, .35);
+}
+.meal-bite {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%) rotate(var(--r));
+  font-size: clamp(22px, 4.4vh, 34px); line-height: 1; user-select: none; pointer-events: auto;
+  transition: transform .26s ease, opacity .26s ease; filter: drop-shadow(0 3px 5px rgba(90, 60, 30, .35));
+}
+.meal-bite.gone { transform: translate(-50%, -50%) scale(.15) rotate(55deg); opacity: 0; pointer-events: none; }
+.meal-crumb {
+  position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #b98a54;
+  pointer-events: none; animation: crumbFly .6s ease-out forwards;
+}
+@keyframes crumbFly {
+  from { transform: translate(0, 0) scale(1); opacity: .95; }
+  to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; }
+}
+.meal-clean {
+  position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px;
+  color: #7a6a52; opacity: 0; transition: opacity .3s; pointer-events: none; letter-spacing: .04em;
+}
+.meal-clean.on { opacity: .9; }
+.meal-spoon {
+  position: absolute; left: 0; top: 0; font-size: 26px; pointer-events: none; z-index: 3;
+  opacity: 0; transition: opacity .15s; transform-origin: center;
+}
+.meal-spoon.on { opacity: .95; }
+.meal-tip {
+  position: absolute; left: 50%; bottom: 0.5%; transform: translateX(-50%);
+  font-size: 11.5px; color: #f0e2cd; opacity: .85; text-shadow: 0 2px 8px rgba(0, 0, 0, .8);
+  white-space: nowrap;
+}
+.meal-side {
+  width: 248px; flex: none; padding: 14px; display: flex; flex-direction: column; gap: 9px;
+  background: linear-gradient(270deg, rgba(24, 12, 6, .82), rgba(24, 12, 6, .3));
+  border-left: 1px solid rgba(255, 255, 255, .1);
+}
+.meal-name { font-family: var(--serif); font-size: 18px; }
+.meal-blurb { font-size: 11.5px; opacity: .7; line-height: 1.5; }
+.meal-progress { display: flex; align-items: baseline; gap: 4px; }
+.meal-count { font-size: 26px; font-weight: 700; color: #ffce7a; }
+.meal-count-of { font-size: 11.5px; opacity: .7; }
+.meal-bar { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.meal-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffce7a, #ff8a5c); transition: width .25s ease; }
+.meal-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; font-size: 11.5px; }
+.meal-stats div { display: flex; justify-content: space-between; background: rgba(255, 255, 255, .06); border-radius: 6px; padding: 4px 7px; }
+.meal-stats span { opacity: .7; }
+.meal-note { font-size: 11.5px; color: #ffd9a8; min-height: 16px; line-height: 1.45; }
+.meal-pay { width: 100%; }
+.meal-pay:disabled { opacity: .45; }
+.meal-owe { width: 100%; font-size: 11.5px; }
+
+@media (max-width: 760px) {
+  .fish-hud { width: 132px; padding: 8px 6px; }
+  .kail-frame { height: 112px; }
+  .kail-head { font-size: 9.5px; }
+  .fish-meta { font-size: 10.5px; padding: 6px 7px; }
+  .fish-log { display: none; }
+  .fish-float { font-size: 38px; }
+  .fish-key { display: none; }
+  .scene-foot { font-size: 10.5px; padding: 6px 10px; }
+  .scene-hint { display: none; }
+  .meal-side { width: 44%; padding: 10px; }
+  .meal-blurb, .meal-stats { display: none; }
+  .meal-plate { width: min(52vw, 260px); }
+  .meal-tip { font-size: 10.5px; }
+  .fish-card { width: 88%; }
+}
+
 /* ===================== Overlay minigame ===================== */
 .overlay {
   position: absolute; inset: 0; background: rgba(20, 16, 12, .5);
