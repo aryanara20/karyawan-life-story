@@ -1,7 +1,8 @@
 # Audit: aktivitas mana yang layak jadi layar penuh
 
 Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, meja kerja,
-bantu masak, susun stok, berkebun, periksa, kencan, santai, ibadah, dan bantu guru dibuat
+bantu masak, susun stok, berkebun, periksa, kencan, santai, ibadah, bantu guru,
+pernikahan, dan rumah tangga dibuat
 **selayar penuh
 bergaya kartun** (bukan dialog kecil), aktivitas lain mana yang bisa
 diperlakukan sama — dan mana yang sebaiknya tetap seperti sekarang.
@@ -38,6 +39,8 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | `santai` (Santai) | `alun_pendopo`, `taman_bench`, `sawah_main` | `santai.js` | `paintRestScene()` — bangku taman/pendopo (sawah: `paintFarmScene()`) | 3 tarikan napas, mood +5…+12, 45 menit |
 | `ibadah` (Ibadah) | `masjid_main` | `ibadah.js` | `paintMosqueScene()` — dalam masjid | 3 tahap diam, mood +7, kesehatan +2, 30 menit |
 | `bantu_guru` (Bantu Guru) | `sekolah_main` | `sekolah.js` | `paintClassroomScene()` — ruang kelas | 3 soal, reputasi +2…+5, mood +4, 60 menit |
+| `rumah` (Pulang) | `kos_family`, app HP 🏡, panel Tinggal | `rumah.js` | `paintHomeScene()` — ruang tamu + pasangan + anak | Sapaan → cara menyambut → makan malam → main dengan anak; kerukunan ±, mood ±, 15–65 menit |
+| pernikahan (dialog pasangan) | — (dialog `Bicarakan pernikahan`) | `pernikahan.js` | `paintWeddingScene()` — pendopo penuh tamu | Dua langkah: besarnya pesta + janji; Rp3–12 jt, 120 menit, reputasi/mood/kerukunan |
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
@@ -89,8 +92,8 @@ berikutnya.
 **#2 Susun Stok, #3 Berkebun, dan #4 Periksa sudah dikerjakan**
 (`susun.js` + `paintStorageScene()`, `kebun.js` + `paintFarmScene()`,
 `periksa.js` + `paintClinicScene()`). Pola "adegan + abort" sekarang dipakai di
-sepuluh tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa,
-kencan, santai, ibadah, bantu guru —
+dua belas tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa,
+kencan, santai, ibadah, bantu guru, pernikahan, rumah tangga —
 semuanya `aborted: true` kalau pemain keluar lebih awal, sehingga tidak ada upah
 (yang di periksa: biaya) yang dibayar untuk sesi yang tidak diselesaikan.
 
@@ -129,6 +132,24 @@ tiga soal pilihan — dua ejaan dan satu hitung — yang dikerjakan bersama anak
 Reputasi bergerak **+2…+5** sesuai jumlah jawaban benar, jadi kegiatan ini terasa
 seperti mengajar, bukan tombol gratis; salah tidak menghukum, hanya hasilnya
 lebih kecil.
+
+**Gelombang romansa sudah dikerjakan** (`pernikahan.js` + `paintWeddingScene()`,
+`rumah.js` + `paintHomeScene()`). Dua celah lama tertutup: pernikahan yang dulu
+hanya satu dialog statis sekarang punya urutan keputusan (besarnya pesta →
+kalimat janji) dengan latar pendopo yang barisan tamunya bertambah sesuai
+pilihan; dan `marry()` yang dulu tidak memakai parameter sekarang menerima
+`{ tier, vowOk }` sehingga biaya, mood, reputasi, dan **kerukunan** dihitung dari
+data, bukan dari angka yang ditulis di dua tempat.
+
+Rumah tangga masuk lewat tiga pintu (aplikasi 🏡 Keluarga yang muncul setelah
+menikah, hotspot `kos_family` di kamar, dan tombol di panel *Tempat Tinggal*),
+lalu berjalan sebagai urutan pendek: sapaan pasangan (bergantung kerukunan) →
+cara menyambut → makan malam → main dengan anak. Stat baru `harmony` (0–100)
+mengalir di antara kunjungan (`state.onNewDay()`: −6/hari kalau lama tidak
+pulang, +2 mood tiap hari selama ≥ 70, ulang tahun tiap 30 hari +8/+10), dan
+`state.childAges()` membuat anak tumbuh sendiri (bayi → anak → remaja) sehingga
+ruang tamu berubah tanpa perlu adegan baru. Tidur di rumah dengan kerukunan
+hangat menambah +4 mood.
 
 Dengan ini seluruh kandidat **"Boleh"** (no. 1–8) sudah jadi layar penuh
 bergaya kartun: memancing, makan, meja kerja, bantu masak, susun stok, berkebun,

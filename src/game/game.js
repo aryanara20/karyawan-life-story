@@ -26,9 +26,12 @@ import { openKencan } from './kencan.js';
 import { openSantai } from './santai.js';
 import { openIbadah } from './ibadah.js';
 import { openSekolah } from './sekolah.js';
+import { openPernikahan } from './pernikahan.js';
+import { openRumah } from './rumah.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
   MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
+  WEDDING, HOME, DATE_LOOKS,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -45,7 +48,7 @@ const ACTION_LABEL = {
   bantu_guru: 'Bantu Guru', belanja_hadiah: 'Beli Hadiah', lihat_kontrakan: 'Lihat Kontrakan',
   lihat_lahan: 'Lihat Lahan', berkebun: 'Berkebun', sidejob: 'Bantu Warung',
   ngobrol_warga: 'Ngobrol', ngobrol_selly: 'Ngobrol dengan Selly', ngobrol_pasar: 'Ngobrol dengan Pedagang',
-  lihat: 'Lihat', keluar_dalam: 'Keluar',
+  lihat: 'Lihat', keluar_dalam: 'Keluar', rumah: 'Pulang ke Rumah',
 };
 
 export class Game {
@@ -553,17 +556,7 @@ export class Game {
       });
       if (r.ok) { this.state.save(); }
     } else if (chosen.startsWith('Bicarakan pernikahan')) {
-      const r = this.state.marry();
-      await this.ui.dialog({
-        name: 'Pernikahan',
-        sub: 'Pendopo alun-alun',
-        icon: '💐',
-        text: r.ok
-          ? 'Akadnya sederhana. Warga Saranjana datang membawa nasi kotak dan doa.'
-          : r.msg,
-        choices: [{ label: 'Lanjut' }],
-      });
-      if (r.ok) this.state.save();
+      await this.menikah(c);
     } else if (chosen.startsWith('Bicara soal keluarga')) {
       const ci = await this.ui.dialog({
         name: c.name,
@@ -738,6 +731,61 @@ export class Game {
     return null;
   }
 
+  /** Data pasangan (nama + rupa) untuk adegan rumah tangga. */
+  spouseInfo() {
+    const c = CANDIDATES.find((x) => x.id === this.state.flags.partner) || CANDIDATES[0];
+    return { name: c.name, lookId: c.look, look: DATE_LOOKS[c.look] || DATE_LOOKS.ama };
+  }
+
+  /**
+   * Adegan pernikahan (`pernikahan.js`): pilih besarnya pesta + ucapkan janji,
+   * lalu `state.marry()` yang menghitung biaya, mood, reputasi, dan kerukunan.
+   * Batal di tengah jalan = tanpa biaya dan tanpa waktu (pola adegan lain).
+   */
+  async menikah(c) {
+    const state = this.state;
+    const ui = this.ui;
+    if (!state.flags.engaged) return ui.say('Pernikahan', 'Kamu belum melamar siapa-siapa.', '💍');
+    if (state.flags.married) return ui.say('Pernikahan', 'Kamu sudah menikah. Rumah menunggu.', '🏡');
+    this.player.stop();
+    const res = await openPernikahan(this, c);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Acara dibatalkan. Penghulu pulang duluan.', 'bad');
+    const r = state.marry({ tier: res.tier, vowOk: res.vowOk });
+    if (!r.ok) return ui.toast(r.msg, 'bad');
+    state.advance(WEDDING.minutes);
+    state.save();
+    ui.toast(`${c.name} kini menunggu di rumah. Kerukunan ${Math.round(r.harmony)}.`, 'ok');
+    return ui.say('Pernikahan', WEDDING.done, '💐');
+  }
+
+  /**
+   * Adegan rumah tangga (`rumah.js`): pulang, sambutan pasangan, makan malam,
+   * main dengan anak. Efeknya dihitung `state.visitHome()`; tidur di rumah
+   * memberi bonus mood kalau kerukunan cukup hangat.
+   */
+  async pulang() {
+    const state = this.state;
+    const ui = this.ui;
+    if (!state.flags.married) {
+      return ui.say('Rumah', 'Belum ada yang menunggu di rumah. Kamar kos masih kosong.', '🏚️');
+    }
+    this.player.stop();
+    const res = await openRumah(this, this.spouseInfo());
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Kamu keluar lagi. Tidak ada yang berubah.', 'bad');
+    const r = state.visitHome({ tone: res.tone, eat: res.eat, play: res.play });
+    if (!r.ok) return ui.toast(r.msg, 'bad');
+    if (res.sleep) {
+      state.sleep();
+      ui.toast(`Tidur di rumah. Hari ${state.day}, kerukunan ${Math.round(state.flags.harmony)}.`, 'ok');
+    } else {
+      ui.toast(`Kerukunan ${Math.round(r.harmony)} · mood ${r.mood >= 0 ? '+' : ''}${r.mood}`, 'ok');
+    }
+    state.save();
+    return null;
+  }
+
   /** Kencan dari dialog dengan orangnya (jalur lama, sekarang memakai adegan). */
   async doDate(c) {
     if (this.state.stats.money < DATE_TALK.price) {
@@ -777,6 +825,7 @@ export class Game {
       case 'ibadah': return this.ibadah(hs);
       case 'checkup': return this.checkup(hs);
       case 'date': return this.dateAt(hs);
+      case 'rumah': return this.pulang();
       case 'bantu_guru': return this.bantuGuru(hs);
       case 'belajar': {
         state.advance(90);
@@ -1186,8 +1235,32 @@ export class Game {
   openHousing() {
     if (this.desktop || this.sceneScreen) return;
     const state = this.state;
-    const body = this.ui.panel('Tempat Tinggal', `<div class="house-grid"></div>`);
+    const body = this.ui.panel('Tempat Tinggal', `<div class="house-home" hidden></div><div class="house-grid"></div>`);
     const grid = body.querySelector('.house-grid');
+
+    // status rumah tangga (kalau sudah menikah)
+    if (state.flags.married) {
+      const sp = this.spouseInfo();
+      const kids = state.childAges();
+      const harmony = Math.round(state.flags.harmony ?? 0);
+      const box = body.querySelector('.house-home');
+      box.hidden = false;
+      box.innerHTML = `
+        <div class="house-home-top">
+          <div><div class="rel-name">${sp.name}</div>
+            <div class="dim">Menikah hari ke-${state.day - (state.flags.weddingDay || state.day)}
+              · ${(WEDDING.tiers.find((t) => t.id === state.flags.weddingTier) || WEDDING.tiers[0]).name}</div></div>
+          <div class="house-harmony"><span>Kerukunan</span>
+            <b>${harmony}</b>
+            <div class="house-bar"><i style="width:${Math.max(2, harmony)}%"></i></div></div>
+        </div>
+        <div class="dim">${kids.length
+          ? `Anak: ${kids.map((k) => `${k.label.toLowerCase()} (${k.months} bln)`).join(', ')}`
+          : 'Belum ada anak. Bicara soal keluarga dengan pasanganmu.'}</div>
+        <button class="btn small" data-home-go type="button">Pulang & makan malam</button>`;
+      const go = box.querySelector('[data-home-go]');
+      if (go) go.onclick = () => { this.ui.closeOverlay(); this.pulang(); };
+    }
     for (const h of HOUSING) {
       const card = document.createElement('div');
       card.className = 'house-card' + (state.flags.home === h.id ? ' current' : '');
@@ -1270,6 +1343,10 @@ export class Game {
       { id: 'career', icon: '📈', label: 'Karier', hint: 'Jabatan & performa (K)' },
       { id: 'wallet', icon: '💳', label: 'Dompet', hint: 'Uang, gaji, biaya hidup' },
       { id: 'housing', icon: '🏠', label: 'Tinggal', hint: 'Pindah kos/kontrakan/rumah' },
+      ...(state.flags.married ? [{
+        id: 'family', icon: '🏡', label: 'Keluarga',
+        hint: `Kerukunan ${Math.round(state.flags.harmony ?? 0)} · pulang ke rumah`,
+      }] : []),
       { id: 'help', icon: '❔', label: 'Bantuan', hint: 'Cara bermain (H)' },
       { id: 'menu', icon: '⚙️', label: 'Menu', hint: 'Simpan, kecepatan waktu, kualitas' },
     ];
@@ -1297,6 +1374,7 @@ export class Game {
       case 'career': return this.openCareer();
       case 'wallet': return this.openWallet();
       case 'housing': return this.openHousing();
+      case 'family': return this.pulang();
       case 'help': return this.openHelp();
       case 'menu': return this.toggleMenu();
       default: return undefined;

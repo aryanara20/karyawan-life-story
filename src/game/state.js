@@ -3,7 +3,7 @@
  * Tanpa DOM: semua perubahan lewat method, jadi mudah diuji & disimpan.
  */
 import {
-  CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks,
+  CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks, WEDDING, HOME,
 } from './data.js';
 import { makeRng } from '../core/util.js';
 
@@ -35,7 +35,12 @@ export class GameState {
       engaged: false,
       married: false,
       children: 0,
+      childBorn: [],          // hari lahir tiap anak (untuk tingkat umur)
       home: 'kos',
+      harmony: 0,             // kerukunan rumah tangga 0–100 (diisi saat menikah)
+      weddingDay: 0,
+      weddingTier: '',
+      lastHomeDay: 0,
       fired: false,
       tutorialDone: false,
       endingSeen: false,
@@ -94,6 +99,24 @@ export class GameState {
     }
     this.career.clockedIn = false;
     this.career.overtimeThisMonth = 0;
+    // rumah tangga: jarang pulang membuat kerukunan menurun, rumah hangat menaikkan mood
+    if (this.flags.married) {
+      const last = this.flags.lastHomeDay || day;
+      if (day - last > 1) this.flags.harmony = clamp((this.flags.harmony ?? 70) + HOME.drift);
+      if ((this.flags.harmony ?? 70) >= 70) this.stats.mood = clamp(this.stats.mood + HOME.warm);
+      const ann = HOME.anniversary;
+      if (this.flags.weddingDay && (day - this.flags.weddingDay) % ann.days === 0) {
+        this.flags.harmony = clamp((this.flags.harmony ?? 70) + ann.harmony);
+        this.stats.mood = clamp(this.stats.mood + ann.mood);
+        this.pushNote(`${ann.note}: hari ke-${day - this.flags.weddingDay}.`);
+      }
+      const kids = this.childAges().filter((k) => k.id !== 'bayi').length;
+      if (kids > 0 && (day - 1) % CONFIG.seasonDays === 0) {
+        const cost = kids * HOME.childCost;
+        this.stats.money -= cost;
+        this.pushNote(`Biaya sekolah ${kids} anak: Rp${cost.toLocaleString('id-ID')}`);
+      }
+    }
     // kandidat yang tidak pernah didekati bisa pergi setelah satu musim
     for (const c of CANDIDATES) {
       const r = this.relationships[c.id];
@@ -109,9 +132,12 @@ export class GameState {
     const hour = this.hourFloat;
     const toNextMorning = (CONFIG.dayStartHour + 24 - hour) % 24 || 24;
     this.advance(toNextMorning * 60);
+    // tidur di rumah sendiri lebih hangat: kerukunan ≥ 55 menambah mood
+    const warm = this.flags.married && (this.flags.harmony ?? 0) >= 55 ? HOME.sleepBonus : 0;
     this.stats.energy = clamp(76 + this.homeInfo.energy + Math.random() * 14);
-    this.stats.mood = clamp(this.stats.mood + 6 + this.homeInfo.mood * 0.5);
+    this.stats.mood = clamp(this.stats.mood + 6 + this.homeInfo.mood * 0.5 + warm);
     this.stats.health = clamp(this.stats.health + 5);
+    if (this.flags.married) this.flags.lastHomeDay = this.day;
     this.emit('sleep');
   }
 
@@ -264,15 +290,78 @@ export class GameState {
     return { ok: true, name: c.name };
   }
 
-  marry() {
+  /**
+   * Menikah: biaya & hadiah ditentukan pilihan pesta (`WEDDING.tiers`) dan
+   * apakah janji yang diucapkan cocok dengan nada favorit pasangannya.
+   */
+  marry(opts = {}) {
     if (!this.flags.engaged) return { ok: false, msg: 'Kamu belum bertunangan.' };
-    if (!this.spend(6000000)) return { ok: false, msg: 'Butuh Rp6.000.000 untuk pesta kecil.' };
+    const tier = WEDDING.tiers.find((t) => t.id === opts.tier) || WEDDING.tiers[1];
+    if (this.stats.money < tier.cost) {
+      return { ok: false, msg: `Butuh Rp${tier.cost.toLocaleString('id-ID')} untuk pesta itu.` };
+    }
+    this.spend(tier.cost);
+    const b = opts.vowOk ? WEDDING.vowBonus : { mood: 0, harmony: 0, reputation: 0 };
     this.flags.married = true;
     this.flags.engaged = false;
-    this.stats.mood = clamp(this.stats.mood + 30);
-    this.pushNote('Kamu menikah di pendopo alun-alun. Warga Saranjana datang semua.');
-    this.emit('married');
-    return { ok: true };
+    this.flags.weddingDay = this.day;
+    this.flags.weddingTier = tier.id;
+    this.flags.harmony = clamp((this.flags.harmony || 0) + tier.harmony + b.harmony);
+    this.flags.lastHomeDay = this.day;
+    this.stats.mood = clamp(this.stats.mood + tier.mood + b.mood);
+    this.stats.reputation = clamp(this.stats.reputation + tier.reputation + b.reputation);
+    this.pushNote(`Menikah di pendopo (${tier.name}, ${tier.guests} tamu).`);
+    this.emit('married', tier);
+    return { ok: true, tier: tier.id, cost: tier.cost, harmony: this.flags.harmony };
+  }
+
+  /** Tingkat umur tiap anak, dari `flags.childBorn` (1 bulan = 30 hari). */
+  childAges() {
+    const born = this.flags.childBorn || [];
+    const tiers = HOME.childTiers;
+    return born.map((d) => {
+      const months = Math.max(0, Math.floor((this.day - d) / 30));
+      const tier = tiers.find((t) => months <= t.max) || tiers[tiers.length - 1];
+      return { months, id: tier.id, label: tier.label };
+    });
+  }
+
+  /**
+   * Pulang ke rumah: satu sikap (dengar / cerita / lelah) lalu opsional makan
+   * malam. Kerukunan naik-turun di sini; waktu & uang ikut dipotong.
+   */
+  visitHome(opts = {}) {
+    if (!this.flags.married) return { ok: false, msg: 'Belum ada yang menunggu di rumah.' };
+    const reply = HOME.replies.find((r) => r.id === opts.tone) || HOME.replies[0];
+    const tier = HOME.tiers[this.flags.home] || HOME.tiers.kos;
+    const eatOn = !!opts.eat;
+    if (eatOn && this.stats.money < tier.eat) {
+      return { ok: false, msg: 'Uang tidak cukup untuk makan malam.' };
+    }
+    if (eatOn) this.spend(tier.eat);
+    const playOn = !!opts.play && this.flags.children > 0;
+    let harmony = reply.harmony;
+    let mood = reply.mood;
+    let minutes = HOME.replyMinutes;
+    if (eatOn) {
+      harmony += HOME.eat.harmony;
+      mood += HOME.eat.mood;
+      minutes += HOME.eatMinutes;
+    }
+    if (playOn) {
+      harmony += HOME.play.harmony;
+      mood += HOME.play.mood;
+      minutes += HOME.play.minutes;
+    }
+    this.flags.harmony = clamp((this.flags.harmony ?? 70) + harmony);
+    this.flags.lastHomeDay = this.day;
+    this.stats.mood = clamp(this.stats.mood + mood);
+    this.advance(minutes);
+    this.pushNote(`Pulang ke rumah: ${reply.id}${eatOn ? ', makan malam' : ''}${playOn ? ', main dengan anak' : ''} (kerukunan ${Math.round(this.flags.harmony)}).`);
+    return {
+      ok: true, harmony: this.flags.harmony, mood, minutes,
+      cost: eatOn ? tier.eat : 0, tone: reply.id, play: playOn,
+    };
   }
 
   haveChild() {
@@ -280,6 +369,8 @@ export class GameState {
     if (this.flags.children >= CONFIG.maxChildren) return { ok: false, msg: 'Cukup tiga anak, kata dokternya.' };
     if (!this.spend(3000000)) return { ok: false, msg: 'Biaya persalinan Rp3.000.000.' };
     this.flags.children += 1;
+    if (!Array.isArray(this.flags.childBorn)) this.flags.childBorn = [];
+    this.flags.childBorn.push(this.day);
     this.stats.mood = clamp(this.stats.mood + 22);
     this.stats.energy = clamp(this.stats.energy - 18);
     this.pushNote(`Anak ke-${this.flags.children} lahir. Saranjana makin ramai.`);

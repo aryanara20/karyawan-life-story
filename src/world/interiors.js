@@ -54,6 +54,7 @@ const ENTERABLE = {
       { id: 'kos_bed', x: -1.6, z: -0.9, radius: 1.6, label: 'Kasur Kos', icon: '🛏️', actions: ['tidur'] },
       { id: 'kos_study', x: 1.5, z: -1.0, radius: 1.5, label: 'Meja Kos', icon: '📖', actions: ['belajar'] },
       { id: 'kos_out', x: 0.1, z: 2.15, radius: 1.3, label: 'Pintu Kamar', icon: '🚪', actions: ['keluar'] },
+      { id: 'kos_family', x: -2.2, z: 1.5, radius: 1.4, label: 'Pulang ke Rumah', icon: '🏡', actions: ['rumah'] },
     ],
   },
   kantor: {

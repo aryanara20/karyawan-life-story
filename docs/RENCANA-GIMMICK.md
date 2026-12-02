@@ -5,8 +5,8 @@ benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termas
 gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
 butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
 
-Status sekarang: 39 modul, satu berkas `dist/` ±2,2 MB, seluruh sistem inti
-(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, 11 adegan layar penuh)
+Status sekarang: 41 modul, satu berkas `dist/` ±2,3 MB, seluruh sistem inti
+(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, 13 adegan layar penuh)
 jalan dan lolos `tools/check.mjs`.
 
 ---
@@ -95,6 +95,15 @@ setelah kencan hanya angka. Rencana lima lapis:
 | **3. Nikah** | **Adegan penuh baru** `paintWeddingScene()`: pendopo, kursi warga, kedua mempelai, pilihan besar-kecil pesta | Rp3 jt / Rp6 jt / Rp12 jt → reputasi + mood + jumlah tamu |
 | **4. Rumah tangga** | Pasangan **muncul di rumah** (interior rumah/kontrakan yang bisa dimasuki); "makan malam bersama" tiap hari (+mood, +kerukunan); "kencan di rumah" varian adegan kencan | Stat baru `kerukunan` 0–100; turun kalau jarang pulang, naik kalau makan malam |
 | **5. Anak & ulang tahun** | Anak tampil di rumah dengan 3 tingkat umur (bayi/anak/remaja per 12 bulan); biaya sekolah; ulang tahun pernikahan tiap 30 hari | `flags.children` + `flags.childAges[]`; hadiah ulang tahun → mood + kerukunan |
+
+**Status 2026-12-02: lapis 3, 4, dan 5 sudah dikerjakan** (gelombang B).
+Lapis **3** jadi `pernikahan.js` + `paintWeddingScene()` (pilih besarnya pesta →
+ucapkan janji → `state.marry({ tier, vowOk })`). Lapis **4** dan **5** jadi
+`rumah.js` + `paintHomeScene()` dengan stat baru `flags.harmony` (0–100):
+`sapaan → cara menyambut → makan malam → main dengan anak`, plus
+`state.childAges()` yang membuat anak tumbuh sendiri dan biaya sekolah tiap
+musim. Lapis **1 (jadian)** dan **2 (adegan lamaran)** masih seperti dulu —
+lamaran masih berupa dialog, dan belum ada status pacaran sebelum lamaran.
 
 Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
 (tenang, tanpa skor — pola `ibadah.js`), dan anak remaja bisa ikut kerja bakti

@@ -667,6 +667,69 @@ Sisanya tetap prosedural. Kalau ingin wallpaper lain: ganti gambar acuan, jalank
 Lihat `docs/AUDIT-LAYAR.md` untuk daftar aktivitas lain yang bisa dibuat
 selayar penuh dengan resep yang sama.
 
+### 6.6d Adegan pernikahan & rumah tangga (romansa, gelombang B)
+
+Dua adegan ini bukan "satu aksi satu tombol": keduanya berjalan sebagai
+**urutan langkah** dengan satu kartu penutup, dan aturan ekonominya tetap di
+`state.js` (dipanggil `game.js`), bukan di modul adegan.
+
+```
+pernikahan.js   openPernikahan(game, candidate)
+                → langkah 1: pilih tier pesta (WEDDING.tiers)
+                → langkah 2: ucapkan janji (WEDDING.vows)
+                → kartu penutup: biaya, tamu, mood, reputasi, kerukunan
+                → resolve({ tier, vowOk, aborted })
+
+rumah.js        openRumah(game, spouse)
+                → sapaan dari HOME.greet (kerukunan <35 / 35–69 / ≥70)
+                → pilih cara menyambut (HOME.replies)
+                → makan malam? (HOME.tiers[home].eat)
+                → main dengan anak? (kalau childAges().length > 0)
+                → kartu penutup + tombol "Tidur di sini"
+                → resolve({ tone, eat, play, sleep, aborted })
+```
+
+Pemanggilnya di `game.js`:
+
+```js
+async menikah(c) {                 // dipanggil dari dialog "Bicarakan pernikahan"
+  const res = await openPernikahan(this, c);
+  if (res.aborted) return this.ui.toast('Acara dibatalkan…', 'bad');
+  const r = this.state.marry({ tier: res.tier, vowOk: res.vowOk });
+  if (!r.ok) return this.ui.toast(r.msg, 'bad');
+  this.state.advance(WEDDING.minutes);
+  ...
+}
+
+async pulang() {                   // hotspot `kos_family`, app HP 🏡, panel Tinggal
+  const res = await openRumah(this, this.spouseInfo());
+  if (res.aborted) return ...;
+  this.state.visitHome({ tone: res.tone, eat: res.eat, play: res.play });
+  if (res.sleep) this.state.sleep();
+}
+```
+
+**Aturan yang tinggal di `state.js`:**
+
+| Metode | Isi |
+| --- | --- |
+| `marry({ tier, vowOk })` | biaya tier, `+mood/rep/harmony`, bonus janji (`WEDDING.vowBonus`), mencatat `weddingDay`/`weddingTier`, `lastHomeDay` |
+| `visitHome({ tone, eat, play })` | efek balasan + makan + main, `advance(minutes)`, `lastHomeDay` |
+| `childAges()` | `(day − childBorn[i]) / 30` → `{ months, id: bayi\|anak\|remaja }` |
+| `sleep()` | +`HOME.sleepBonus` mood kalau `harmony ≥ 55`; memperbarui `lastHomeDay` |
+| `onNewDay()` | kerukunan turun `HOME.drift` kalau tidak pulang > 1 hari; `+HOME.warm` mood/hari saat `harmony ≥ 70`; ulang tahun tiap `HOME.anniversary.days`; biaya sekolah `kids × HOME.childCost` per musim |
+
+**Latar:** `paintWeddingScene()` dan `paintHomeScene()` sama seperti adegan lain
+— `*Static` (cache per kunci, mis. `home-kontrakan-selly-bayianak-4`) + `*Live`.
+Untuk rumah, kunci cache-nya sengaja memuat **tingkat perabot, rupa pasangan,
+daftar anak, dan kerukunan yang dibulatkan per 20** supaya postur pasangan ikut
+berubah tanpa melukis ulang tiap frame.
+
+**Menambah langkah baru** (mis. "baca doa"): tambahkan fase di modul (`phase =
+'doa'`), satu blok HTML pilihan, dan sertakan nilainya di objek hasil; angka
+efeknya taruh di objek data (`WEDDING`/`HOME`) lalu terapkan di `state.js` —
+jangan menulis `+12 mood` langsung di modul adegan.
+
 ### 6.7 Menambah aplikasi ponsel
 
 Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi

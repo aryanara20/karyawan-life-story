@@ -873,3 +873,85 @@ export const SCHOOL = {
   done: 'Bel istirahat belum bunyi, tapi Bu Ratna sudah mengangguk.',
   quit: 'Pamit pulang',
 };
+
+/**
+ * Pernikahan (#B/1): pesta di pendopo + tiga cara mengucap janji.
+ * Biaya & hadiah ada di sini; `state.marry()` yang memotong uang.
+ * Nada janji terbaik mengikuti `DATE_TALK.by[id].best` tiap kandidat.
+ */
+export const WEDDING = {
+  icon: '💐',
+  place: 'Pendopo Alun-Alun',
+  tone: 'nikah',
+  minutes: 120,
+  steps: { pick: 'Pilih besarnya pesta', vow: 'Ucapkan janji' },
+  tiers: [
+    { id: 'kecil', name: 'Akad sederhana', cost: 3000000, guests: 8, reputation: 2, mood: 18, harmony: 12,
+      note: 'Keluarga saja, sesudah salat asar.' },
+    { id: 'sedang', name: 'Resepsi warga', cost: 6000000, guests: 24, reputation: 5, mood: 26, harmony: 18,
+      note: 'Warga Saranjana diundang semua.' },
+    { id: 'besar', name: 'Pesta di pendopo', cost: 12000000, guests: 60, reputation: 9, mood: 34, harmony: 24,
+      note: 'Sepuh kampung ikut menikahkan.' },
+  ],
+  vows: [
+    { tone: 'hangat', text: '“Terima kasih sudah mau berjalan pelan-pelan denganku.”' },
+    { tone: 'ringan', text: '“Siap-siap ya, sarapanmu akan selalu agak gosong.”' },
+    { tone: 'serius', text: '“Aku tidak menjanjikan banyak, tapi aku akan pulang tiap hari.”' },
+  ],
+  vowBonus: { mood: 6, harmony: 6, reputation: 1 },
+  done: 'Warga pulang membawa nasi kotak. Kalian duduk di pendopo sampai lampunya dipadamkan.',
+  quit: 'Batalkan pernikahan',
+};
+
+/**
+ * Rumah tangga (#B/2): pulang ke rumah, sambutan pasangan, makan malam.
+ * `harmony` (0–100) naik kalau kamu mendengarkan, turun kalau kamu diam saja.
+ */
+export const HOME = {
+  icon: '🏠',
+  tone: 'rumah',
+  replyMinutes: 15,
+  eatMinutes: 30,
+  tiers: {
+    kos: { name: 'Kamar Kos', title: 'Satu kasur, satu meja lipat.', eat: 15000 },
+    kontrakan: { name: 'Kontrakan', title: 'Ruang tamu kecil dengan sofa bekas.', eat: 20000 },
+    rumah: { name: 'Rumah Kecil', title: 'Rumah sendiri di Jalan Utama.', eat: 25000 },
+  },
+  replies: [
+    { id: 'dengar', tone: 'hangat', label: 'Dengarkan dulu, jangan buru-buru makan',
+      harmony: 12, mood: 5, text: 'Kamu duduk dan membiarkannya bercerita sampai selesai.' },
+    { id: 'cerita', tone: 'ringan', label: 'Ceritakan hari kerjamu',
+      harmony: 8, mood: 6, text: 'Kamu menirukan suara bos, dan ia tertawa sampai batuk.' },
+    { id: 'lelah', tone: 'serius', label: '“Aku capek, nanti saja, ya.”',
+      harmony: -6, mood: -2, text: 'Ia mengangguk kecil, lalu berbalik ke dapur.' },
+  ],
+  eat: { harmony: 8, mood: 7 },
+  play: { harmony: 6, mood: 8, minutes: 20 },
+  greet: {
+    low: 'Ia duduk di ujung ruangan, ponselnya menyala tapi tidak dilihat.',
+    mid: 'Ia mengangkat kepala dari meja makan. “Sudah pulang?”',
+    high: 'Ia sudah menyiapkan dua piring sebelum kamu membuka pintu.',
+  },
+  lowLine: '“Kita belum sempat bicara tiga hari ini.”',
+  eatLine: 'Kalian makan tanpa banyak bicara, tapi piringnya habis.',
+  sleepBonus: 4,
+  drift: -6,
+  warm: 2,
+  anniversary: { days: 30, mood: 10, harmony: 8, note: 'Ulang tahun pernikahan' },
+  childCost: 200000,
+  childTiers: [
+    { max: 11, id: 'bayi', label: 'Bayi' },
+    { max: 23, id: 'anak', label: 'Anak' },
+    { max: 999, id: 'remaja', label: 'Remaja' },
+  ],
+  kids: {
+    bayi: ['Yang kecil tidur di ayunan, tangannya menggenggam kain.',
+      'Bayi itu terbangun, lalu diam lagi karena suaramu.'],
+    anak: ['Si kecil menyeret kursi untuk ikut makan.',
+      'Ada gambar krayon di dinding: tiga orang dan satu kucing.'],
+    remaja: ['Yang besar sudah bisa menyiapkan air minum sendiri.',
+      'Ia bertanya kapan kamu libur.'],
+  },
+  done: 'Lampu kamar dipadamkan satu per satu.',
+  quit: 'Pergi lagi',
+};

@@ -322,6 +322,72 @@ bertuliskan harga, rak berisi stoples dan teko, jendela senja dengan gorden
 ikat, dan meja kayu dengan tikar, sambal, es teh, serta uap yang mengepul.
 Piring beserta suapannya adalah DOM di atasnya.*
 
+### Pernikahan
+
+Setelah lamaran diterima, pilihan **"Bicarakan pernikahan"** membuka adegan penuh
+di pendopo — bukan lagi satu baris dialog:
+
+1. **Besarnya pesta** — akad sederhana (Rp3.000.000, 8 tamu), resepsi warga
+   (Rp6.000.000, 24 tamu), atau pesta di pendopo (Rp12.000.000, 60 tamu). Yang
+   tidak terjangkau dompet dinonaktifkan. Barisan kursi tamu di latar ikut
+   bertambah (dua, tiga, atau empat baris) begitu kamu memilih.
+2. **Janji** — tiga kalimat. Satu di antaranya paling cocok dengan cara
+   pasanganmu berbicara (nada `best` di `DATE_TALK`): janji yang pas memberi
+   bonus **+6 mood, +6 kerukunan, +1 reputasi**. Nada lain tetap sah — hanya
+   tanpa bonus.
+3. Kartu penutup menghitung biaya, tamu, mood, reputasi, dan kerukunan, lalu
+   `state.marry({ tier, vowOk })` mencatat hari pernikahan, tingkat pesta, dan
+   kerukunan awal.
+
+Membatalkan acara di tengah jalan = **tanpa biaya dan tanpa waktu**, sama
+seperti adegan lain.
+
+![Latar pernikahan: pendopo beratap limasan, kain putih bergaris lampu, dua baris kursi tamu, kedua mempelai di depan altar](docs/layar-nikah.jpg)
+
+*Latar pernikahan — `paintWeddingScene()`: pendopo beratap limasan dengan tiang
+kayu, kain putih sebagai latar akad yang dipasangi untaian lampu hias dan
+garland bunga, janur di atas pintu, barisan kursi tamu di dua sisi lorong, karpet
+merah menuju pelaminan, meja hadiah di kiri bawah, serta kedua mempelai —
+beskap dan peci untuk pengantin lelaki, gaun putih, selendang emas, dan bunga di
+tangan untuk pengantin perempuan. Kelopak bunga jatuh dan lampu berkedip
+mengikuti detak game.*
+
+### Rumah tangga, anak, dan ulang tahun
+
+Rumah bisa didatangi dari tiga tempat: aplikasi **🏡 Keluarga** di ponsel
+(muncul setelah menikah), hotspot **"Pulang ke Rumah"** di kamar kos, atau
+tombol di panel *Tempat Tinggal*. Adegannya (`rumah.js`):
+
+1. **Sapaan pasangan** bergantung pada kerukunan — di bawah 35 ia duduk di ujung
+   ruangan dan bicara lebih dulu, 35–69 ia mengangkat kepala, di atas 70 dua
+   piring sudah disiapkan.
+2. **Cara menyambut** — dengarkan (+12 kerukunan), ceritakan harimu (+8), atau
+   minta waktu sendiri (−6). Pilihan terakhir tetap boleh; hanya dingin.
+3. **Makan malam bersama** — Rp15.000 (kos), Rp20.000 (kontrakan), atau
+   Rp25.000 (rumah) untuk +8 kerukunan, +7 mood, 30 menit.
+4. **Main dengan anak** (kalau sudah punya) — +6 kerukunan, +8 mood, 20 menit.
+5. Kartu penutup menampilkan kerukunan, mood, waktu, dan biaya; tombol **"Tidur
+   di sini"** muncul setelah pukul 17.00 — tidur dengan kerukunan ≥ 55 menambah
+   +4 mood.
+
+Kerukunan (0–100) hidup di antara kunjungan: turun **−6/hari** kalau kamu tidak
+pulang lebih dari sehari, menambah **+2 mood** tiap hari baru selama ≥ 70, dan
+**ulang tahun pernikahan** tiap 30 hari memberi +8 kerukunan, +10 mood. Anak
+tumbuh sendiri: **bayi** (≤ 11 bulan), **anak** (≤ 23 bulan), **remaja** — dan
+tampil di ruang tamu sebagai ayunan bayi, anak yang menyeret kursi, atau remaja
+yang sudah menyiapkan minum. Biaya sekolah Rp200.000 per anak usia sekolah per
+musim.
+
+![Latar rumah tangga: ruang tamu dengan sofa, foto pernikahan di dinding, pasangan duduk, bayi di ayunan, meja makan dua piring](docs/layar-rumah.jpg)
+
+*Latar rumah tangga — `paintHomeScene()`: ruang tamu dengan pita cat hijau,
+jendela bergorden yang cahayanya ikut jam, foto pernikahan dan gambar anak di
+dinding, jam dinding, sofa dengan bantal, permadani, tanaman, dan meja makan
+dengan dua piring serta gelas. Pasangan duduk menghadap kamera — posturnya
+mengikuti kerukunan — dan anak-anaknya tampil sesuai umur. Untuk kamar kos,
+perabotnya berganti jadi ranjang dengan kepala kasur, bantal, selimut, dan meja
+lipat kecil; uap makanan serta debu hangat bergerak di lapisan `*Live`.*
+
 ### Karier
 
 Lima tingkat, gaji bulanan sesuai dokumen desain:
@@ -551,8 +617,9 @@ ditinggali, cuaca tanpa efek mekanis), dan rencana romansa lima lapis
 ## Batasan yang diketahui
 
 * **Belum ada suara** — butuh berkas audio; sengaja tidak dibuat agar repo bebas aset.
-* **Pernikahan/anak/ending tahun ke-10** sudah ada mekaniknya, tetapi perayaannya
-  masih berupa teks, bukan adegan khusus.
+* **Ending tahun ke-10** masih berupa teks; pernikahan dan rumah tangga sudah
+  punya adegan sendiri, tetapi belum ada adegan untuk ulang tahun anak atau
+  perayaan tahun baru.
 * Interaksi memakai menu + jarak, belum ada objek yang bisa diangkat/dipindah.
 * Hujan berupa garis jatuh + kabut; belum ada genangan, cipratan, atau petir.
 * Kendaraan hanya lewat — belum bisa ditumpangi, dan belum ada lampu lalu lintas.

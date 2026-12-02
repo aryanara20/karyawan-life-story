@@ -1992,6 +1992,161 @@ html, body {
   .guru-board { padding: 12px 13px 12px; }
 }
 
+/* --------------------------- pernikahan: akad --------------------------- */
+.nikah-card {
+  width: 352px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.3deg); max-height: calc(100% - 24px); overflow: auto;
+}
+.nikah-head {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+  color: rgba(43, 26, 16, .58); font-weight: 800;
+}
+.nikah-head b { color: #2b1a10; letter-spacing: .04em; font-size: 13px; }
+.nikah-step {
+  font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase;
+  color: #9a6b2f; margin: 6px 0 8px;
+}
+.nikah-choices { display: flex; flex-direction: column; gap: 7px; }
+.nikah-choice {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+  padding: 7px 10px 8px; cursor: pointer; font-family: inherit; color: #2b1a10;
+  background: linear-gradient(180deg, #fffaf0, #f6ebd4);
+  border: 2px solid rgba(43, 26, 16, .5); border-radius: 11px;
+  box-shadow: 2px 3px 0 rgba(43, 26, 16, .2);
+  transition: transform .1s, box-shadow .1s, background .12s, border-color .12s;
+}
+.nikah-choice:hover:not(:disabled) { transform: translate(-1px, -2px); box-shadow: 3px 5px 0 rgba(43, 26, 16, .26); }
+.nikah-choice:active:not(:disabled) { transform: translate(1px, 2px); box-shadow: 0 1px 0 rgba(43, 26, 16, .22); }
+.nikah-choice:disabled, .nikah-choice.poor { cursor: default; opacity: .5; }
+.nikah-choice.picked { border-color: #2b1a10; background: linear-gradient(180deg, #fff4d8, #f6e2ae); }
+.nikah-choice-name { font-size: 12.5px; font-weight: 900; letter-spacing: .02em; }
+.nikah-choice-cost { font-size: 11px; font-weight: 800; color: #9a5a2f; }
+.nikah-choice-note { font-size: 11px; line-height: 1.35; color: #6b5340; font-style: italic; }
+.nikah-choice-fx { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: rgba(43, 26, 16, .6); }
+.nikah-choice-text { font-size: 12.5px; line-height: 1.45; font-weight: 600; font-family: var(--serif); }
+.nikah-line {
+  font-family: var(--serif); font-size: 15px; line-height: 1.42; color: #33200f;
+  min-height: 34px; margin-top: 9px;
+}
+.nikah-line.mine { color: #8a3b6a; }
+.nikah-done {
+  margin-top: 9px; padding: 9px 11px 11px; border-radius: 12px;
+  background: rgba(255, 255, 255, .6); border: 2px dashed rgba(43, 26, 16, .35);
+}
+.nikah-done.ok { background: #f0fbf2; border-color: rgba(47, 106, 69, .45); }
+.nikah-done-title { font-size: 12.5px; font-weight: 900; line-height: 1.4; color: #2b1a10; }
+.nikah-done-sub { font-size: 11.5px; line-height: 1.45; color: #6b5340; margin: 3px 0 7px; }
+.nikah-done-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px 8px; margin-bottom: 7px; }
+.nikah-done-grid div { display: flex; flex-direction: column; }
+.nikah-done-grid span { font-size: 9px; text-transform: uppercase; letter-spacing: .1em; color: rgba(43, 26, 16, .5); font-weight: 800; }
+.nikah-done-grid b { font-size: 12px; color: #33200f; }
+.nikah-done-note { font-size: 10.5px; line-height: 1.4; color: rgba(43, 26, 16, .62); font-style: italic; margin-bottom: 8px; }
+.nikah-done .btn, .nikah-done button { width: 100%; }
+
+.nikah-side {
+  margin: auto 12px auto auto; width: 208px; flex: none; align-self: center;
+  padding: 12px 13px 13px; border-radius: 14px; color: #f4ead6;
+  background: rgba(28, 20, 14, .74); border: 1px solid rgba(244, 234, 214, .2);
+  backdrop-filter: blur(3px);
+}
+.nikah-side-name { font-family: var(--serif); font-size: 18px; color: #fff6e2; }
+.nikah-side-role { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244, 234, 214, .6); margin-bottom: 9px; }
+.nikah-stats { display: flex; flex-direction: column; gap: 5px; margin-bottom: 9px; }
+.nikah-stats div { display: flex; justify-content: space-between; font-size: 11.5px; }
+.nikah-stats span { color: rgba(244, 234, 214, .62); }
+.nikah-stats b { color: #ffe6a8; }
+.nikah-side-note { font-size: 10.5px; line-height: 1.45; color: rgba(244, 234, 214, .62); margin-bottom: 10px; }
+.nikah-quit { width: 100%; }
+
+/* --------------------------- rumah tangga --------------------------- */
+.rumah-card {
+  width: 340px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(.3deg); max-height: calc(100% - 24px); overflow: auto;
+}
+.rumah-head { font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: rgba(43, 26, 16, .58); font-weight: 800; }
+.rumah-head b { color: #2b1a10; font-size: 12.5px; }
+.rumah-greet {
+  font-family: var(--serif); font-size: 14px; line-height: 1.45; color: #4a3320;
+  margin: 6px 0 8px; padding-left: 8px; border-left: 3px solid rgba(154, 107, 47, .5);
+  font-style: italic;
+}
+.rumah-step { font-size: 11.5px; font-weight: 900; color: #2b1a10; margin-bottom: 7px; }
+.rumah-choices { display: flex; flex-direction: column; gap: 7px; }
+.rumah-choice {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left;
+  padding: 7px 10px 8px; cursor: pointer; font-family: inherit; color: #2b1a10;
+  background: linear-gradient(180deg, #fffaf0, #f6ebd4);
+  border: 2px solid rgba(43, 26, 16, .5); border-radius: 11px;
+  box-shadow: 2px 3px 0 rgba(43, 26, 16, .2);
+  transition: transform .1s, box-shadow .1s, background .12s;
+}
+.rumah-choice:hover { transform: translate(-1px, -2px); box-shadow: 3px 5px 0 rgba(43, 26, 16, .26); }
+.rumah-choice:active { transform: translate(1px, 2px); box-shadow: 0 1px 0 rgba(43, 26, 16, .22); }
+.rumah-choice.picked { background: linear-gradient(180deg, #fff4d8, #f3dfae); border-color: #2b1a10; }
+.rumah-choice-label { font-size: 12.5px; font-weight: 800; line-height: 1.35; }
+.rumah-choice-fx { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: rgba(43, 26, 16, .58); }
+.rumah-line { font-size: 12px; line-height: 1.45; color: #6b5340; font-style: italic; margin-top: 9px; }
+.rumah-line.mine { color: #2f5a7a; }
+
+.rumah-side {
+  margin: auto 12px auto auto; width: 210px; flex: none; align-self: center;
+  padding: 12px 13px 13px; border-radius: 14px; color: #f4ead6;
+  background: rgba(28, 20, 14, .72); border: 1px solid rgba(244, 234, 214, .2);
+  backdrop-filter: blur(3px);
+}
+.rumah-side-name { font-family: var(--serif); font-size: 18px; color: #fff6e2; }
+.rumah-side-role { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244, 234, 214, .6); margin-bottom: 9px; }
+.rumah-harmony { margin-bottom: 9px; }
+.rumah-harmony-top { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; }
+.rumah-harmony-top span { color: rgba(244, 234, 214, .62); text-transform: uppercase; letter-spacing: .08em; font-size: 9.5px; font-weight: 800; }
+.rumah-harmony-top b { color: #ffe6a8; font-size: 13px; }
+.rumah-bar { height: 7px; border-radius: 99px; background: rgba(244, 234, 214, .16); overflow: hidden; }
+.rumah-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #d88b5a, #f0c37a); transition: width .3s; }
+.rumah-kids { display: flex; flex-direction: column; gap: 3px; font-size: 11px; margin-bottom: 9px; }
+.rumah-kid { display: flex; justify-content: space-between; }
+.rumah-kid span { color: rgba(244, 234, 214, .72); }
+.rumah-kid b { color: #ffe6a8; }
+.rumah-stats { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; margin-bottom: 10px; }
+.rumah-stats div { display: flex; justify-content: space-between; }
+.rumah-stats span { color: rgba(244, 234, 214, .62); }
+.rumah-stats b { color: #ffe6a8; }
+.rumah-sleep, .rumah-quit { width: 100%; margin-top: 6px; }
+
+.rumah-done {
+  margin-top: 9px; padding: 9px 11px 11px; border-radius: 12px; text-align: center;
+  background: rgba(255, 255, 255, .58); border: 2px dashed rgba(43, 26, 16, .32);
+  animation: rise .18s ease;
+}
+.rumah-done.ok { background: #f0fbf2; border-color: rgba(47, 106, 69, .45); }
+.rumah-done .fish-card-emoji { font-size: 26px; }
+.rumah-done .fish-card-title { font-size: 15px; color: #2b1a10; }
+.rumah-done .fish-card-sub { font-size: 11px; color: #4a3320; opacity: .85; }
+.rumah-done .fish-card-actions { margin-top: 9px; }
+.rumah-done .btn, .rumah-done button { min-width: 96px; }
+
+/* status rumah tangga di panel "Tempat Tinggal" */
+.house-home {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; padding: 11px 12px;
+  border-radius: 12px; background: rgba(255, 246, 224, .8); border: 1px solid rgba(90, 60, 30, .2);
+}
+.house-home-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.house-harmony { text-align: right; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(43, 26, 16, .55); font-weight: 800; }
+.house-harmony b { display: block; font-size: 17px; color: #2b1a10; letter-spacing: 0; }
+.house-bar { width: 92px; height: 6px; border-radius: 99px; background: rgba(43, 26, 16, .14); overflow: hidden; margin-top: 3px; }
+.house-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d88b5a, #f0c37a); }
+.house-home .btn { align-self: flex-start; }
+
+@media (max-width: 900px) {
+  .nikah-card, .rumah-card { width: 226px; padding: 9px 10px 10px; }
+  .nikah-side, .rumah-side { width: 168px; padding: 9px 10px 10px; }
+  .nikah-choice-name, .rumah-choice-label { font-size: 11.5px; }
+  .nikah-done-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
 </style>
 </head>
 <body>
