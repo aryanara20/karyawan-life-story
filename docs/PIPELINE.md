@@ -230,10 +230,13 @@ Dua aksi ini memakai kerangka layar penuh yang sama dengan desktop kantor
 (`sceneShell.js`): bilah judul, panggung, bilah kaki, dan latar `<canvas>`
 yang dilukis prosedural — tidak ada berkas gambar.
 
-* **Latar** dibuat fungsi murni: `paintWaterScene()` (langit + bukit + air
-  beriak + dermaga + alang-alang) dan `paintWarungScene()` (dinding bambu,
-  lampu gantung, meja kayu, uap makanan). Keduanya menerima `hour` dari
-  `state.hourFloat`, jadi senja berwarna jingga dan malam lebih gelap.
+* **Latar** dibuat fungsi murni bergaya kartun: `paintWaterScene()` (langit +
+  bukit + air beriak + dermaga + perahu + teratai), `paintWarungScene()` (dinding
+  bambu, lampu gantung, papan menu, rak, meja kayu, uap makanan), dan
+  `paintDeskScene()` (ruang kantor + monitor + papan ketik untuk meja kerja).
+  Semuanya menerima `hour` dari `state.hourFloat`, jadi senja berwarna jingga
+  dan malam lebih gelap; lapisan statis di-cache `makeLayer()` sehingga hanya
+  bagian hidup (kilau, uap, riak) yang dilukis ulang.
 * **Memancing** (`fishing.js`): lempar → tunggu (`FISH_BITE.waitMin…waitMax`)
   → tanda ❗ + pelampung menyelam → jendela 1,15 detik untuk menekan ANGKAT
   (tombol, Spasi, atau klik air). Kena = ikan diangkat, berat & harga diacak

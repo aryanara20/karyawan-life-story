@@ -93,6 +93,20 @@ Keluar di tengah jalan tidak masalah — tugas yang sudah selesai tetap dibayar,
 sisanya bisa dilanjutkan selama jam kerja (maksimal 17.30). Daftar tugas diacak
 per hari dan tersimpan di save, jadi memuat ulang tidak mengubahnya.
 
+Layar kerjanya punya latar sendiri: **ruang kantor versi kartun** — dinding
+panel, tanaman dalam pot, monitor berbingkai tebal dengan lampu hijau menyala,
+papan ketik, mug beruap, buku catatan, catatan tempel, dan tumpukan berkas.
+Desktop (ikon, jendela, taskbar) dipasang **tepat di dalam kaca monitor**, jadi
+kamu benar-benar merasa sedang menatap layar dari kursi kerja.
+
+![Bingkai meja kerja: monitor berbingkai tebal di atas meja kayu dengan papan ketik, mug, dan catatan tempel](docs/layar-kerja.jpg)
+
+*Latar meja kerja — `paintDeskScene()` di `sceneShell.js`. Yang tampak di sini
+hanya kanvas: isi layar (ikon, jendela Mirosof Wot/Ecel/Poin, papan tugas,
+taskbar, tombol "Keluar meja") adalah **DOM** di atasnya, jadi tidak ikut pada
+tangkapan kanvas ini. Posisi `.desk` di CSS dihitung dari `deskFrame()` yang
+sama, supaya jendela tidak pernah meleset dari kaca monitor.*
+
 
 ### Memancing & makan: layar adegan
 

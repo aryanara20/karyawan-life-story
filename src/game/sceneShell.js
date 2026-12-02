@@ -1139,3 +1139,334 @@ export function paintWaterScene(ctx, opts = {}) {
 export function paintWarungScene(ctx, opts = {}) {
   paintWithLayer(ctx, opts, 'warung', warungStatic, warungLive);
 }
+
+/* ------------------------------------------------------------------ */
+/*  Meja kerja: ruang kantor + monitor yang sedang kamu tatap          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Geometri bingkai layar (dipakai juga oleh CSS `.desk`).
+ * Harus sama dengan `--desk-x/y/w/h` di index.html.
+ */
+export function deskFrame(w) {
+  return w < 760
+    ? { x: 0.02, y: 0.028, w: 0.96, h: 0.735 }
+    : { x: 0.07, y: 0.06, w: 0.86, h: 0.655 };
+}
+
+function deskStatic(ctx, { w, h, hour }) {
+  const warm = hour > 16.5 || hour < 6.5;
+  const f = deskFrame(w);
+  const sx = f.x * w;
+  const sy = f.y * h;
+  const sw = f.w * w;
+  const sh = f.h * h;
+  const bez = Math.max(9, Math.min(18, w * 0.011));
+  const chin = bez * 2.2;
+  const deskY = sy + sh + chin + Math.max(40, h * 0.085);
+
+  // ---- dinding ----
+  const wall = ctx.createLinearGradient(0, 0, 0, deskY);
+  wall.addColorStop(0, warm ? '#e7d3ae' : '#e8ddc8');
+  wall.addColorStop(0.55, warm ? '#dcc39a' : '#ddd0b7');
+  wall.addColorStop(1, warm ? '#c8a97e' : '#cbb99a');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, w, deskY);
+  // garis panel dinding
+  ink(ctx, 2, 'rgba(120,88,52,0.18)');
+  for (let i = 1; i < 6; i++) {
+    const gx = (w / 6) * i;
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, deskY);
+    ctx.stroke();
+  }
+  // cahaya jendela dari kiri
+  const glow = ctx.createRadialGradient(w * 0.06, h * 0.22, 10, w * 0.06, h * 0.22, w * 0.42);
+  glow.addColorStop(0, warm ? 'rgba(255,214,150,0.55)' : 'rgba(255,246,214,0.5)');
+  glow.addColorStop(1, 'rgba(255,240,200,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, deskY);
+
+  // ---- tanaman di kiri (daun mengintip di atas monitor) ----
+  const potX = w * 0.045;
+  const potY = deskY - h * 0.015;
+  const leafC = warm ? '#3f7a4a' : '#3f8a55';
+  const leafC2 = warm ? '#4f8f57' : '#4c9a62';
+  const rimY = potY - h * 0.06;
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI * 0.92 + i * 0.36;
+    const len = h * (0.085 + (i % 2) * 0.022);
+    const lx = potX + Math.cos(a) * len * 0.62;
+    const ly = rimY + Math.sin(a) * len * 0.72;
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, len * 0.46, len * 0.24, a + Math.PI / 2, 0, Math.PI * 2);
+    }, i % 2 ? leafC : leafC2, 2.8, 'rgba(28,56,34,0.9)');
+    ink(ctx, 1.6, 'rgba(24,52,30,0.5)');
+    ctx.beginPath();
+    ctx.moveTo(potX, rimY);
+    ctx.lineTo(potX + Math.cos(a) * len * 0.85, rimY + Math.sin(a) * len * 0.95);
+    ctx.stroke();
+  }
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(potX - w * 0.03, rimY);
+    ctx.lineTo(potX + w * 0.03, rimY);
+    ctx.lineTo(potX + w * 0.021, potY + h * 0.02);
+    ctx.lineTo(potX - w * 0.021, potY + h * 0.02);
+    ctx.closePath();
+  }, warm ? '#c96a44' : '#d07a52', 3.2, 'rgba(90,40,24,0.92)');
+  outlined(ctx, () => rr(ctx, potX - w * 0.033, rimY - 7, w * 0.066, 10, 4), warm ? '#b35c3a' : '#bb6a46', 2.6, 'rgba(90,40,24,0.85)');
+
+  // ---- monitor: badan + bezel ----
+  const mx = sx - bez;
+  const my = sy - bez;
+  const mw = sw + bez * 2;
+  const mh = sh + bez * 2 + chin;
+  // bayangan monitor di dinding
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = '#4a3018';
+  rr(ctx, mx + 10, my + 16, mw, mh, 22);
+  ctx.fill();
+  ctx.restore();
+  // kabel
+  ink(ctx, 4, 'rgba(58,40,26,0.75)');
+  ctx.beginPath();
+  ctx.moveTo(mx + mw - 24, my + mh - 6);
+  ctx.bezierCurveTo(mx + mw + 30, my + mh + 30, mx + mw + 10, deskY - 6, mx + mw + 44, deskY + 2);
+  ctx.stroke();
+  // badan monitor
+  outlined(ctx, () => rr(ctx, mx, my, mw, mh, 18), '#3b3f46', 4.5, 'rgba(22,24,28,0.95)');
+  // kilau plastik
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = '#ffffff';
+  rr(ctx, mx + 6, my + 5, mw - 12, 7, 4);
+  ctx.fill();
+  ctx.restore();
+  // kaca layar (di dalam ini DOM desktop dipasang)
+  const glass = ctx.createLinearGradient(sx, sy, sx + sw, sy + sh);
+  glass.addColorStop(0, warm ? '#243447' : '#1d2b3a');
+  glass.addColorStop(0.55, '#16212c');
+  glass.addColorStop(1, '#0e1721');
+  ctx.fillStyle = glass;
+  rr(ctx, sx, sy, sw, sh, 8);
+  ctx.fill();
+  // pantulan kaca
+  ctx.save();
+  rr(ctx, sx, sy, sw, sh, 8);
+  ctx.clip();
+  // cahaya desktop di balik kaca (biar kaca terlihat menyala, bukan mati)
+  const onGlow = ctx.createRadialGradient(sx + sw * 0.22, sy + sh * 0.16, 8, sx + sw * 0.22, sy + sh * 0.16, sw * 0.7);
+  onGlow.addColorStop(0, 'rgba(96,168,214,0.34)');
+  onGlow.addColorStop(0.5, 'rgba(58,104,142,0.16)');
+  onGlow.addColorStop(1, 'rgba(20,40,60,0)');
+  ctx.fillStyle = onGlow;
+  ctx.fillRect(sx, sy, sw, sh);
+  const warmGlow = ctx.createRadialGradient(sx + sw * 0.1, sy + sh * 0.95, 8, sx + sw * 0.1, sy + sh * 0.95, sw * 0.5);
+  warmGlow.addColorStop(0, 'rgba(214,148,96,0.14)');
+  warmGlow.addColorStop(1, 'rgba(214,148,96,0)');
+  ctx.fillStyle = warmGlow;
+  ctx.fillRect(sx, sy, sw, sh);
+  ctx.globalAlpha = 0.1;
+  ctx.fillStyle = '#cfe6ff';
+  ctx.beginPath();
+  ctx.moveTo(sx - sw * 0.1, sy + sh * 0.62);
+  ctx.lineTo(sx + sw * 0.5, sy - sh * 0.2);
+  ctx.lineTo(sx + sw * 0.78, sy - sh * 0.2);
+  ctx.lineTo(sx + sw * 0.12, sy + sh * 1.0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // dagu monitor: merek + LED
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const chinY = sy + sh + chin * 0.52;
+  ctx.fillStyle = 'rgba(226,232,238,0.6)';
+  ctx.font = `bold ${Math.round(chin * 0.7)}px "Segoe UI", Arial, sans-serif`;
+  ctx.fillText('KLS', sx + sw * 0.5, chinY);
+  ctx.restore();
+  outlined(ctx, () => ctx.arc(sx + sw - 22, chinY, 3.4, 0, Math.PI * 2), '#7ad0a0', 1.6, 'rgba(20,60,40,0.8)');
+  // ---- kaki monitor ----
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.47, sy + sh + chin);
+    ctx.lineTo(w * 0.53, sy + sh + chin);
+    ctx.lineTo(w * 0.545, deskY - 8);
+    ctx.lineTo(w * 0.455, deskY - 8);
+    ctx.closePath();
+  }, '#4a4f57', 3.4, 'rgba(22,24,28,0.9)');
+  outlined(ctx, () => rr(ctx, w * 0.42, deskY - 12, w * 0.16, 14, 6), '#3f444b', 3.4, 'rgba(22,24,28,0.92)');
+
+  // ---- permukaan meja ----
+  const top = ctx.createLinearGradient(0, deskY, 0, h);
+  top.addColorStop(0, warm ? '#b07a44' : '#bb874f');
+  top.addColorStop(1, warm ? '#8d5c30' : '#9a6a3c');
+  ctx.fillStyle = top;
+  ctx.fillRect(0, deskY, w, h - deskY);
+  // tepi meja tebal
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(0, deskY);
+    ctx.lineTo(w, deskY);
+  }, null, 3, 'rgba(60,36,18,0.75)');
+  // serat kayu
+  ink(ctx, 1.8, 'rgba(70,42,22,0.22)');
+  for (let i = 0; i < 5; i++) {
+    const gy = deskY + ((h - deskY) / 5) * (i + 0.5);
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.bezierCurveTo(w * 0.3, gy + 4, w * 0.7, gy - 4, w, gy + 2);
+    ctx.stroke();
+  }
+
+  // ---- papan ketik ----
+  const kbW = Math.min(w * 0.34, 420);
+  const kbH = Math.max(34, h * 0.075);
+  const kbX = w * 0.5 - kbW / 2;
+  const kbY = deskY + Math.max(10, h * 0.022);
+  outlined(ctx, () => rr(ctx, kbX, kbY, kbW, kbH, 10), '#b8ac93', 3.4, 'rgba(50,36,22,0.9)');
+  ctx.save();
+  const cols = 14;
+  const rows = 3;
+  const gapX = kbW / cols;
+  const gapY = kbH / (rows + 0.35);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const kx = kbX + gapX * (c + 0.12);
+      const ky = kbY + gapY * (r + 0.28);
+      ctx.fillStyle = r === 0 ? '#fffaf0' : '#f4ecdc';
+      rr(ctx, kx, ky, gapX * 0.76, gapY * 0.62, 3);
+      ctx.fill();
+    }
+  }
+  // spasi
+  ctx.fillStyle = '#fffaf0';
+  rr(ctx, kbX + kbW * 0.32, kbY + gapY * 3.3, kbW * 0.36, gapY * 0.5, 3);
+  ctx.fill();
+  ctx.restore();
+
+  // ---- mouse ----
+  const msX = kbX + kbW + w * 0.045;
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(msX, kbY + kbH * 0.45, w * 0.022, kbH * 0.52, 0, 0, Math.PI * 2);
+  }, '#efe9dc', 3, 'rgba(60,44,28,0.85)');
+  ink(ctx, 1.8, 'rgba(90,70,50,0.55)');
+  ctx.beginPath();
+  ctx.moveTo(msX, kbY + kbH * 0.1);
+  ctx.lineTo(msX, kbY + kbH * 0.34);
+  ctx.stroke();
+
+  // ---- mug + uap ----
+  const mgX = kbX - w * 0.05;
+  const mgY = kbY + kbH * 0.12;
+  const mgR = Math.max(16, w * 0.019);
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(mgX + mgR + 6, mgY + mgR * 0.9, mgR * 0.6, mgR * 0.55, 0, -1.2, 1.2);
+    ctx.stroke();
+  }, null, 5, 'rgba(60,44,28,0.85)');
+  outlined(ctx, () => rr(ctx, mgX - mgR, mgY, mgR * 2, mgR * 1.9, 6), warm ? '#e46f52' : '#d9614a', 3.4, 'rgba(70,30,20,0.9)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(mgX, mgY, mgR, mgR * 0.34, 0, 0, Math.PI * 2);
+  }, '#5a3a24', 2.6, 'rgba(50,28,14,0.9)');
+
+  // ---- catatan tempel di meja ----
+  [['#ffd76a', -0.13], ['#ffb3a7', 0.05], ['#a9dcb2', 0.22]].forEach(([c, rot], i) => {
+    ctx.save();
+    ctx.translate(w * (0.175 + i * 0.014), deskY + (h - deskY) * 0.32 + i * 5);
+    ctx.rotate(rot);
+    outlined(ctx, () => rr(ctx, -19, -19, 38, 38, 3), c, 2.6, 'rgba(60,40,20,0.65)');
+    ink(ctx, 1.6, 'rgba(60,40,20,0.4)');
+    ctx.beginPath();
+    ctx.moveTo(-12, -6); ctx.lineTo(12, -6);
+    ctx.moveTo(-12, 2); ctx.lineTo(6, 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // ---- buku catatan + pensil (kiri) ----
+  const nbX = w * 0.08;
+  const nbY = deskY + (h - deskY) * 0.5;
+  ctx.save();
+  ctx.translate(nbX, nbY);
+  ctx.rotate(-0.07);
+  outlined(ctx, () => rr(ctx, -60, -22, 120, 46, 5), '#fdf6e6', 3, 'rgba(60,44,28,0.8)');
+  ink(ctx, 1.6, 'rgba(150,120,84,0.7)');
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-48, -10 + i * 12);
+    ctx.lineTo(40, -10 + i * 12);
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.rotate(0.28);
+  outlined(ctx, () => rr(ctx, -34, 16, 92, 8, 4), '#f2b33d', 2.4, 'rgba(90,60,20,0.8)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(58, 16);
+    ctx.lineTo(70, 20);
+    ctx.lineTo(58, 24);
+    ctx.closePath();
+  }, '#efe0c8', 1.8, 'rgba(90,60,20,0.75)');
+  ctx.restore();
+  ctx.restore();
+
+  // ---- tumpukan berkas (kanan) ----
+  const fX = w * 0.885;
+  const fY = deskY + (h - deskY) * 0.42;
+  for (let i = 0; i < 3; i++) {
+    outlined(ctx, () => rr(ctx, fX - 52 + i * 3, fY + i * 8, 104, 12, 3),
+      i === 2 ? '#f6e7c6' : '#fdf6e6', 2.6, 'rgba(60,44,28,0.75)');
+  }
+  outlined(ctx, () => rr(ctx, fX - 40, fY + 26, 84, 10, 3), '#cfe4f2', 2.4, 'rgba(50,74,90,0.8)');
+}
+
+function deskLive(ctx, { w, h, t }) {
+  // uap mug pelan-pelan naik
+  const f = deskFrame(w);
+  const sy = f.y * h;
+  const sh = f.h * h;
+  const bez = Math.max(9, Math.min(18, w * 0.011));
+  const chin = bez * 2.2;
+  const deskY = sy + sh + chin + Math.max(40, h * 0.085);
+  const kbW = Math.min(w * 0.34, 420);
+  const kbH = Math.max(34, h * 0.075);
+  const kbX = w * 0.5 - kbW / 2;
+  const kbY = deskY + Math.max(10, h * 0.022);
+  const mgX = kbX - w * 0.05;
+  const mgY = kbY + kbH * 0.12;
+  const mgR = Math.max(16, w * 0.019);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 2; i++) {
+    const ph = (t * 0.3 + i * 0.5) % 1;
+    const ox = mgX + (i - 0.5) * mgR * 0.7;
+    ctx.globalAlpha = 0.5 * (1 - ph);
+    ctx.beginPath();
+    ctx.moveTo(ox, mgY - 4);
+    ctx.bezierCurveTo(ox - 8, mgY - 16 - ph * 10, ox + 10, mgY - 24 - ph * 16, ox, mgY - 38 - ph * 22);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // kedip LED
+  ctx.save();
+  ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t * 1.6));
+  ctx.fillStyle = '#9df0bd';
+  ctx.beginPath();
+  ctx.arc(f.x * w + f.w * w - 22, sy + sh + chin * 0.52, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Latar meja kerja: dinding kantor, monitor, papan ketik, mug. */
+export function paintDeskScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'desk', deskStatic, deskLive);
+}

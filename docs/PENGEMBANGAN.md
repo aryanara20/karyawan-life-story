@@ -123,7 +123,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `sceneShell.js` (1166) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
-| `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
+| `desktop.js` (≈830) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle, dan `paintRoom()`/`startRoom()` yang melukis latar meja (`paintDeskScene`) di kanvas `.desk-room`. |
 
 ### Alat (`tools/`)
 
@@ -545,6 +545,32 @@ yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
   supaya tidak meluber di resolusi kecil.
 - Jangan menaruh detail penting di `x = 0.3w…0.55w` setinggi tengah: di sana
   ada kartu DOM (`.kail-card`, `.meal-side`).
+
+**Meja kerja juga punya latar.** `paintDeskScene()` menggambar ruang kantor
+kartun: dinding panel, tanaman, monitor berbingkai tebal, papan ketik, mug
+beruap, buku catatan, dan tumpukan berkas. Desktop DOM (`.desk`) dipasang
+**tepat di dalam kaca monitor** — jadi satu geometri dipakai dua sisi:
+
+```js
+// sceneShell.js
+export function deskFrame(w) {
+  return w < 760
+    ? { x: 0.02, y: 0.028, w: 0.96, h: 0.735 }   // layar sempit
+    : { x: 0.07, y: 0.06, w: 0.86, h: 0.655 };   // layar lebar
+}
+```
+
+```css
+/* index.html — angka yang sama, kalau tidak jendela akan meleset dari kaca */
+.desk { --desk-x: 7%; --desk-y: 6%; --desk-w: 86%; --desk-h: 65.5%; }
+@media (max-width: 760px) { .desk { --desk-x: 2%; --desk-y: 2.8%; --desk-w: 96%; --desk-h: 73.5%; } }
+```
+
+Desktop memanggil `paintRoom()` sekali saat dibuka, mengulanginya tiap ±50 ms
+untuk uap mug dan kedip LED (lapisan statis sudah di-cache `makeLayer`, jadi
+harganya cuma satu `drawImage`), dan melukis ulang saat jendela di-resize.
+Kalau `getContext('2d')` mengembalikan `null` (jsdom), semuanya dilewati dan
+desktop tetap berfungsi.
 
 **UI-nya ikut digayakan.** Di `index.html` ada blok "Pass kartun: UI layar
 adegan" yang menimpa `.scene-top`, `.scene-foot`, `.kail-card`, `.fish-card`,

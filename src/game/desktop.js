@@ -19,6 +19,7 @@
  * Semua grafis dibuat dari CSS/kanvas — tidak ada aset luar.
  */
 import { WORK_APPS, WORK_SLOTS, WORK_TEXTS, WORK_BREAK } from './data.js';
+import { paintDeskScene } from './sceneShell.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -96,6 +97,9 @@ export class WorkDesktop {
     this.raf = 0;
     this.stopFns = [];
     this.session = { tasks: 0, quality: 0, pay: 0 };
+    this.closed = false;
+    this.roomLoop = 0;
+    this.roomT = 0;
     this.state.ensureJobs();
     game.desktop = this;      // untuk debugging & uji jsdom
   }
@@ -108,22 +112,75 @@ export class WorkDesktop {
       this.root = this.ui.overlay(this.shellHTML());
       this.ui.overlayEl.classList.add('desk-mode');
       this.desk = this.root.querySelector('.desk');
+      this.room = this.root.querySelector('.desk-room');
+      this.roomT = 0;
+      this.paintRoom();
+      this.roomLoop = 0;
       this.body = this.root.querySelector('.desk-windows');
       this.barClock = this.root.querySelector('.desk-clock');
       this.barTasks = this.root.querySelector('.desk-bar-task');
       this.bindShell();
+      this.startRoom();
       this.tick();
       this.showBoard();
     });
   }
 
   close(reason = 'closed') {
+    this.closed = true;
     this.cleanup();
     this.game.desktop = null;
     if (this.ui.overlayEl) this.ui.overlayEl.classList.remove('desk-mode');
     this.ui.closeOverlay();
     const { tasks, quality, pay } = this.session;
     this.resolve({ closed: reason, tasks, quality: tasks ? quality / tasks : 0, pay });
+  }
+
+  /** Ukuran kanvas latar mengikuti ukuran panggung. */
+  sizeRoom() {
+    const cv = this.room;
+    if (!cv) return null;
+    const host = this.root || cv.parentElement;
+    const w = Math.round((host && host.clientWidth) || 0);
+    const h = Math.round((host && host.clientHeight) || 0);
+    if (!w || !h) return null;
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    return { w, h };
+  }
+
+  /** Lukis latar meja kerja (dinding, monitor, papan ketik, mug). */
+  paintRoom(t = 0) {
+    const size = this.sizeRoom();
+    if (!size) return;
+    const ctx = this.room.getContext && this.room.getContext('2d');
+    if (!ctx) return;
+    paintDeskScene(ctx, { w: size.w, h: size.h, t, hour: this.state.hourFloat });
+  }
+
+  /** Uap mug & kedip LED: 20 bingkai/detik, lapisan statis sudah di-cache. */
+  startRoom() {
+    if (this.closed || !this.room) return;
+    const step = (ts) => {
+      this.roomLoop = requestAnimationFrame(step);
+      if (ts - this.roomT < 50) return;
+      this.roomT = ts;
+      this.paintRoom(ts / 1000);
+    };
+    if (this.room && typeof requestAnimationFrame === 'function') {
+      this.roomLoop = requestAnimationFrame(step);
+    }
+    this.stopFns.push(() => {
+      if (this.roomLoop) cancelAnimationFrame(this.roomLoop);
+      this.roomLoop = 0;
+    });
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      const onResize = () => this.paintRoom(this.roomT / 1000);
+      window.addEventListener('resize', onResize);
+      this.stopFns.push(() => window.removeEventListener('resize', onResize));
+    }
   }
 
   cleanup() {
@@ -135,6 +192,9 @@ export class WorkDesktop {
       try { fn(); } catch (e) { /* abaikan */ }
     }
     this.stopFns = [];
+    // setWindow() memanggil cleanup() untuk menghentikan timer mini-gim; latar
+    // meja bukan mini-gim, jadi hidupkan lagi selama desktop masih terbuka.
+    if (!this.closed) this.startRoom();
   }
 
   /* ------------------------------- kerangka ------------------------------- */
@@ -149,6 +209,7 @@ export class WorkDesktop {
       </button>`).join('');
 
     return `
+      <canvas class="desk-room" aria-hidden="true"></canvas>
       <div class="desk">
         <div class="desk-wall"></div>
         <div class="desk-top">

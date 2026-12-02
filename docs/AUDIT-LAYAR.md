@@ -1,8 +1,8 @@
 # Audit: aktivitas mana yang layak jadi layar penuh
 
-Dokumen ini menjawab satu pertanyaan: setelah memancing dan makan dibuat
-**selayar penuh** (bukan dialog kecil), aktivitas lain mana yang bisa diperlakukan
-sama — dan mana yang sebaiknya tetap seperti sekarang.
+Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, dan meja kerja
+dibuat **selayar penuh bergaya kartun** (bukan dialog kecil), aktivitas lain mana
+yang bisa diperlakukan sama — dan mana yang sebaiknya tetap seperti sekarang.
 
 Sumber kebenaran daftar aksi: `src/world/layout.js` (hotspot kota) dan
 `src/world/interiors.js` (hotspot dalam ruangan), perilakunya di `doAction()` pada
@@ -23,16 +23,31 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 
 ## 2. Yang sudah selayar penuh
 
-| Aksi | Hotspot | Berkas | Catatan |
-| --- | --- | --- | --- |
-| `kerja` (Meja Kerja) | `kantor_desk` | `desktop.js` | Papan tugas + Wot/Ecel/Poin, 1 tugas = 2 jam |
-| `mancing` | `sungai_pier`, `taman_pond` | `fishing.js` | 20 menit/lemparan, jendela angkat 1,15 dtk |
-| `makan` | `warung_counter` | `eating.js` | 8 suapan, 20 menit, bayar di akhir |
+| Aksi | Hotspot | Berkas | Latar lukis | Catatan |
+| --- | --- | --- | --- | --- |
+| `kerja` (Meja Kerja) | `kantor_desk` | `desktop.js` | `paintDeskScene()` — ruang kantor + monitor | Papan tugas + Wot/Ecel/Poin, 1 tugas = 2 jam |
+| `mancing` | `sungai_pier`, `taman_pond` | `fishing.js` | `paintWaterScene()` — dermaga & air | 20 menit/lemparan, jendela angkat 1,15 dtk |
+| `makan` | `warung_counter` | `eating.js` | `paintWarungScene()` — warung Selly | 8 suapan, 20 menit, bayar di akhir |
 
-Ketiganya sudah memakai `openScene()` dari `sceneShell.js`, jadi resep di §6.6b
-`docs/PENGEMBANGAN.md` langsung bisa dipakai ulang.
+Ketiganya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
+stiker. Dua yang terakhir memakai `openScene()` dari `sceneShell.js`;
+`desktop.js` punya kerangka sendiri (`.overlay.desk-mode`) karena isinya jendela
+OS, tapi latarnya dari pelukis yang sama (`paintDeskScene()`), dan posisi
+desktop dihitung dari `deskFrame()` supaya pas di kaca monitor.
 
-## 3. Kandidat, diurutkan
+Resep untuk adegan **baru** tetap yang di §6.6b–6.6c `docs/PENGEMBANGAN.md`
+(kanvas latar + `openScene()`), bukan meniru `desktop.js`.
+
+## 3. Catatan tentang Meja Kerja
+
+Meja Kerja sudah selayar penuh sejak awal (papan tugas + Wot/Ecel/Poin), tetapi
+sampai pass seni terakhir latarnya masih gradien CSS biasa — satu-satunya adegan
+yang tidak punya lukisan. Sekarang `paintDeskScene()` menggambarnya: dinding
+panel, tanaman, monitor berbingkai tebal dengan LED menyala, papan ketik, mug
+beruap, buku catatan, catatan tempel, dan tumpukan berkas. Desktop DOM tetap
+utuh; hanya bingkainya yang berubah jadi "kamu sedang menatap layar".
+
+## 4. Kandidat, diurutkan
 
 Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan**
 (1–5, makin tinggi makin murah karena latar/komponennya bisa dipakai ulang).
@@ -54,7 +69,7 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 | 13 | `belajar` | `kos_study` | langsung (90 mnt, reputasi +2, performa +1,5) | 90 mnt | Boleh | 3 | 3 | Meja kos + buku; minigame baca cepat. Bagus untuk progres karier, tapi 90 menit game sudah cukup sebagai "biaya". |
 | 14 | `lihat_lahan`, `lihat_kontrakan` | `lahan`, `kontrakan_main` | dialog / panel | — | Tidak | 1 | 2 | Sekali lihat; bukan kegiatan. |
 
-## 4. Rekomendasi
+## 5. Rekomendasi
 
 **Kerjakan #1 Bantu Warung lebih dulu.** Alasannya:
 
@@ -82,7 +97,7 @@ terdaftar di `alun_pendopo` dan `taman_bench` tetapi belum punya handler di
 sekarang." Minimal: sambungkan ke dialog kandidat yang sudah ada
 (`talkToCandidate`), baru naikkan ke adegan penuh.
 
-## 5. Resep adegan baru (ringkas)
+## 6. Resep adegan baru (ringkas)
 
 1. `src/game/<nama>.js` → `open<Nama>(game, opts)` yang memanggil
    `openScene(ui, {icon, title, place, tone, clock, hint, feet})`.
