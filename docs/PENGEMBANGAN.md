@@ -111,15 +111,16 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 
 | Berkas | Isi |
 | --- | --- |
-| `game.js` (1464) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
-| `state.js` (356) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
-| `data.js` (239) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_SCENES`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`. **Semua penyeimbangan angka ada di sini.** |
+| `game.js` (1603) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
+| `state.js` (399) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
+| `data.js` (310) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_SCENES`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`. **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
 | `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
-| `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. |
+| `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`, tapi masih tersedia.) |
+| `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Word (`startWord`), Excel (`startExcel`), PowerPoint (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
 
 ### Alat (`tools/`)
 
@@ -390,9 +391,74 @@ export function cuciPiring(ui, { rounds = 3 } = {}) {
 ```
 
 Kontraknya harus sama dengan yang lain: **Promise** `{ done, score, reward, aborted }`.
-Pemanggil di `game.js` (`work()`, `sideJob()`, `fishing()`) yang mengurus
-`state.earn()`/`changeStat()`. `ui.overlay()` otomatis memblokir input kota
+Pemanggil di `game.js` (`sideJob()`, `fishing()`, `masak()`) yang mengurus
+`state.earn()`/`changeStat()`. Khusus tugas kantor, mini-gimnya tinggal di
+`desktop.js` dan hasilnya diserahkan ke `game.applyTask()` — lihat §6.6a. `ui.overlay()` otomatis memblokir input kota
 karena `isOverlayOpen()` masuk `modalOpen`.
+
+### 6.6a Meja kerja: papan tugas & desktop kantor
+
+Sejak tugas harian masuk, **Kerja** di meja kantor tidak lagi memanggil satu
+mini-gim. `Game.work()` memeriksa absen/jam/energi, lalu `await
+openWorkDesktop(this)`; seluruh layar berganti jadi desktop dan pemain
+menyelesaikan tugas satu per satu.
+
+```
+Game.work()                       desktop.js                    game.js
+  cek clockedIn / 08–17.30 / energi ─▶ WorkDesktop.open()
+    papan tugas (3 kartu) ──────────▶ startTask(i)
+      jam belum masuk?  ──▶ kartu terkunci ("Menunggu 13.00")
+      Word   ─▶ startWord()      (60 dtk, akurasi + karakter benar)
+      Excel  ─▶ startExcel()     (8 baris perkalian, 90 dtk)
+      Ppt    ─▶ startPowerpoint()(6 potongan slide, 90 dtk)
+        ─▶ finishTask(quality) ─────────────────────────────▶ applyTask(task, i, q)
+                                                                 upah, energi, performa,
+                                                                 reputasi, finishJob(),
+                                                                 advance(120 menit)
+```
+
+**Aturan yang dipegang:**
+
+| Hal | Di mana | Nilai |
+| --- | --- | --- |
+| Slot & jam tugas | `data.js` `WORK_SLOTS`, `WORK_BREAK` | 08–10, 10–12, istirahat 12–13, 13–15 |
+| Daftar tugas yang mungkin | `data.js` `WORK_TASK_POOL` | tiap baris `{ id, app, slot, title, brief }` |
+| Aplikasi & warna ikon | `data.js` `WORK_APPS` | `word`, `excel`, `powerpoint` |
+| Upah per tugas | `game.js` `applyTask()` | `gaji/22/3 × (0,55 + 0,5 × mutu)` |
+| Bonus harian | `game.js` `applyTask()` | 25 % gaji harian, hanya saat ketiga tugas selesai |
+| Waktu per tugas | `game.js` `applyTask()` | `state.advance(120)` = 2 jam |
+| Penyimpanan | `state.js` `jobs = { day, tasks }` | diacak `makeDailyTasks(day, makeRng(...))` |
+
+**Menambah jenis tugas** — cukup satu baris di `WORK_TASK_POOL`, aplikasinya
+sudah ada:
+
+```js
+{ id: 'rekap_absensi', app: 'excel', slot: 1, title: 'Rekap absensi', brief: 'Hitung kehadiran.' },
+```
+
+**Menambah aplikasi baru** (mis. Notepad untuk ringkas berita):
+
+1. `data.js` → `WORK_APPS.notepad = { id, name, short, icon, color, tint, file, hint }`.
+2. `desktop.js` → cabang di `startTask()`: `if (task.app === 'notepad') return this.startNotepad(task);`
+   lalu tulis `startNotepad()` mengikuti pola `startExcel()`: bangun HTML lewat
+   `this.setWindow(...)`, pasang handler, dan **selalu** akhiri dengan
+   `this.finishTask(quality, { lines: [...] })` — jangan menyentuh `state`
+   langsung.
+3. Tambahkan kelas CSS-nya di `index.html` bagian *Desktop kantor*.
+4. `WORK_TASK_POOL` → tambahkan tugas dengan `app: 'notepad'`.
+
+**Jangan** memanggil `state.earn()`/`changeStat()` dari `desktop.js`; semua
+ekonomi lewat `applyTask()` supaya angka tetap satu tempat.
+
+**Mengetik di ponsel:** kotak `input.type-catch` (transparan, menutupi halaman
+dokumen) dipakai supaya papan tombol muncul saat halaman disentuh. Huruf
+ditangkap lewat `keydown` **dan** event `input` — sebagian papan tombol ponsel
+hanya mengirim `input`, jadi jangan menghapus salah satunya. Kolomnya selalu
+dikosongkan lagi setelah dibaca.
+
+**Uji tanpa GPU** (jsdom, lihat §8): `game.desktop` menunjuk instance aktif,
+jadi skrip uji bisa membaca `desktop.typeTarget`, `desktop.excelQs`,
+`desktop.ppOrder`, lalu mengirim event `keydown`/`click` seperti pemain.
 
 ### 6.7 Menambah aplikasi ponsel
 
@@ -451,6 +517,10 @@ langsung di `stage.js`.
 | Kamera "melompat" 200 m saat masuk ruangan | Pindah kamera wajib lewat `ui.fadeThrough()`; kalau tidak, `camRig.smooth` terlihat meluncur dari kota ke studio. |
 | Pemain tidak bisa bergerak / posisi jadi `NaN` di dalam ruangan | `room.world.bounds` harus `{minX,maxX,minZ,maxZ}`; bentuk `{x0,x1,z0,z1}` membuat `resolveCircle()` menghasilkan `NaN`. |
 | Pemain tersangkut di titik muncul ruangan | `spawn` berada di dalam salah satu kotak `solid` (mis. mesin absen). Geser spawn atau perkecil kotaknya. |
+| Kartu tugas tidak bisa diklik | `slotOpen()` butuh `hourFloat` di dalam slot; tugas ke-3 juga menunggu 13.00. Majukan jam (`state.time`) dulu saat menguji. |
+| Jam di taskbar tidak bergerak setelah tugas | `applyTask()` memajukan waktu; kalau `finishTask()` tidak dipanggil (mis. `resolve` ganda), `advance()` tidak jalan. Satu tugas = satu `finishTask()`. |
+| Puzzle PowerPoint tampil kotak angka, bukan gambar | `slideImage()` butuh Canvas 2D. Di jsdom `getContext()` = `null` → jatuh ke mode angka (normal untuk uji, bukan bug). |
+| Uang bertambah dua kali | `applyTask()` membayar **dan** `state.earn()` di tempat lain. Semua upah tugas hanya lewat `applyTask()`. |
 | Warga/objek kota masih terlihat di latar ruangan | `enterCloseUp()` memanggil `setCityVisible(false)`; kalau menambah kelompok objek baru ke scene, tambahkan juga di situ. |
 
 ---
@@ -506,7 +576,7 @@ Angka acuan (diukur di mesin pengembangan):
 | Segitiga statis kota | ±508 ribu |
 | Scene game @ 09.30 dengan 23 warga + 6 kendaraan | ±360 ribu |
 | Satu ruangan close-up | ±73 ribu |
-| Bundel tunggal | ±1,7 MB (skrip ±1,70 MB) |
+| Bundel tunggal | ±1,78 MB (skrip ±1,74 MB) |
 
 ---
 

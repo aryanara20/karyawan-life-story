@@ -15,7 +15,8 @@ import { GameState } from './state.js';
 import { Weather } from '../world/weather.js';
 import { Traffic } from './traffic.js';
 import { MiniMap, drawCityMap, fitScale, bearing, nearestPlace } from './minimap.js';
-import { susunKata, mancing, masak, workTyping } from './minigames.js';
+import { susunKata, mancing, masak } from './minigames.js';
+import { openWorkDesktop } from './desktop.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
 } from './data.js';
@@ -191,6 +192,15 @@ export class Game {
     };
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      // desktop kantor memegang keyboardnya sendiri (mengetik dokumen, isi sel)
+      if (this.desktop) {
+        if (e.code === 'Escape') this.desktop.onEscape();
+        return;
+      }
+      // sedang mengetik di input (mis. sel Excel): jangan picu hotkey kota
+      const tag = (e.target && e.target.tagName) || '';
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (typing && e.code !== 'Escape') return;
       if (keys[e.code]) {
         this.input[keys[e.code]] = true;
         if (this.inside === null) this.player.stop();
@@ -386,7 +396,13 @@ export class Game {
     }
     if (hs) {
       const action = (hs.actions && hs.actions[0]) || 'lihat';
-      this.ui.prompt(hs.icon || '✦', `${ACTION_LABEL[action] || action.toUpperCase()} — ${hs.label}`, 'E');
+      let label = ACTION_LABEL[action] || action.toUpperCase();
+      // di meja kerja, tunjukkan sisa tugas hari ini
+      if (action === 'kerja') {
+        const left = 3 - this.state.jobsDone;
+        label = left > 0 ? `Kerja · ${left} tugas sisa` : 'Kerja · tugas beres';
+      }
+      this.ui.prompt(hs.icon || '✦', `${label} — ${hs.label}`, 'E');
       return;
     }
     if (this.player.target) return this.ui.hidePrompt();
@@ -666,6 +682,12 @@ export class Game {
   }
 
   /* ------------------------------ kerja ------------------------------ */
+
+  /**
+   * Duduk di meja kerja → layar berganti jadi desktop kantor (desktop.js).
+   * Di sana ada papan tugas: 3 tugas/hari (2 pagi, 1 siang) yang masing-masing
+   * membuka mini-gim di Word/Excel/PowerPoint. Satu tugas = 2 jam game.
+   */
   async work() {
     const state = this.state;
     if (!state.career.clockedIn) {
@@ -677,15 +699,65 @@ export class Game {
     if (state.stats.energy < 12) {
       return this.ui.say('Meja Kerja', 'Energimu terlalu rendah. Makan atau istirahat dulu.', '😵');
     }
-    const res = await workTyping(this.ui, { seconds: 26, target: 12 });
-    state.advance(60);
-    if (res.aborted) return;
-    const hard = res.fraction > 0.6;
-    const r = state.workShift(hard);
-    this.ui.toast(`${hard ? 'Rekap beres!' : 'Rekap selesai, banyak salah.'} ${rupiah(r.pay)}`, hard ? 'ok' : '');
-    const next = state.canPromote();
-    if (next) await this.offerPromotion(next);
+    state.ensureJobs();
+    this.player.stop();
+    const res = await openWorkDesktop(this);
+    if (!res || !res.tasks) {
+      this.ui.toast('Kamu berdiri dari meja tanpa menyelesaikan tugas.', 'bad');
+      return;
+    }
+    this.ui.toast(`Kerja selesai: ${res.tasks} tugas · Rp${Math.round(res.pay).toLocaleString('id-ID')}`, 'ok');
     state.save();
+    if (this.pendingPromotion) {
+      const next = this.pendingPromotion;
+      this.pendingPromotion = null;
+      await this.offerPromotion(next);
+    }
+  }
+
+  /**
+   * Terapkan hasil satu tugas kantor: upah, energi, performa, lalu majukan
+   * waktu 2 jam. Dipanggil dari desktop.js supaya aturan ekonomi tetap di sini.
+   */
+  applyTask(task, index, quality = 0.6, detail = {}) {
+    const state = this.state;
+    const q = Math.max(0, Math.min(1, quality));
+    const perShift = state.careerInfo.salary / 22;
+    const pay = Math.round((perShift / 3) * (0.55 + 0.5 * q));
+
+    state.earn(pay, `Tugas: ${task.title}`);
+    state.changeStat('energy', -7);
+    state.changeStat('mood', q > 0.7 ? -1 : -2);
+    state.career.performance = Math.min(100, state.career.performance + 0.8 + 3.2 * q);
+    state.stats.reputation = Math.min(100, state.stats.reputation + 0.3 + 0.9 * q);
+    state.finishJob(index, q, pay);
+
+    const allDone = state.jobsAllDone;
+    let bonus = 0;
+    let promotion = null;
+    if (allDone) {
+      state.career.shiftsWorked += 1;
+      bonus = Math.round(perShift * 0.25);
+      state.earn(bonus, 'Rekap harian');
+      state.pushNote(`Semua tugas kantor hari ${state.day} selesai.`);
+      promotion = state.canPromote();
+      if (promotion) this.pendingPromotion = promotion;
+    }
+
+    // satu tugas = 2 jam kerja (permintaan desain)
+    state.advance(2 * 60);
+    state.save();
+
+    return {
+      pay: pay + bonus,
+      bonus,
+      allDone,
+      promotion,
+      detail,
+      note: allDone
+        ? (promotion ? 'Zukerbek siap menilai kerjamu.' : 'Bonus rekap harian masuk.')
+        : '',
+    };
   }
 
   async offerPromotion(next) {
@@ -814,6 +886,7 @@ export class Game {
   }
 
   openInventory() {
+    if (this.desktop) return;
     const state = this.state;
     const items = Object.entries(state.inventory).filter(([, q]) => q > 0);
     const body = this.ui.panel('Tas & Barang',
@@ -843,6 +916,7 @@ export class Game {
   }
 
   openRelations() {
+    if (this.desktop) return;
     const state = this.state;
     const body = this.ui.panel('Hubungan', '<div class="rel-grid"></div>');
     const grid = body.querySelector('.rel-grid');
@@ -866,6 +940,7 @@ export class Game {
   }
 
   openCareer() {
+    if (this.desktop) return;
     const state = this.state;
     const info = state.careerInfo;
     const next = CAREER[state.career.level + 1];
@@ -890,6 +965,7 @@ export class Game {
   }
 
   openHousing() {
+    if (this.desktop) return;
     const state = this.state;
     const body = this.ui.panel('Tempat Tinggal', `<div class="house-grid"></div>`);
     const grid = body.querySelector('.house-grid');
@@ -950,6 +1026,7 @@ export class Game {
 
   /* ================================== HP ================================== */
   togglePhone() {
+    if (this.desktop) return;
     if (this.phoneOpen) {
       this.phoneOpen = false;
       this.ui.closeOverlay();
@@ -1009,6 +1086,7 @@ export class Game {
 
   /* ================================= peta ================================= */
   openMap() {
+    if (this.desktop) return;
     this.phoneOpen = false;
     const state = this.state;
     const mapAt = this.mapPos();
@@ -1070,6 +1148,7 @@ export class Game {
 
   /* ================================ pesan ================================ */
   openMessages() {
+    if (this.desktop) return;
     this.phoneOpen = false;
     const state = this.state;
     const rows = state.notes.slice(0, 16).map((n) => `
@@ -1091,6 +1170,7 @@ export class Game {
 
   /* ================================ dompet ================================ */
   openWallet() {
+    if (this.desktop) return;
     this.phoneOpen = false;
     const s = this.state;
     const info = s.careerInfo;
@@ -1108,6 +1188,7 @@ export class Game {
   }
 
   openHelp() {
+    if (this.desktop) return;
     this.ui.panel('Cara Bermain', `
       <div class="help">
         <p><b>Tujuan:</b> bertahan hidup, naik jabatan, dan menemukan seseorang untuk pulang.</p>

@@ -55,7 +55,8 @@ atap + dinding depan memudar saat pemain masuk, kamera zoom ke ruangan. Sisanya 
 (warung, pasar, taman memang terbuka secara alami).
 
 **Prioritas fitur build ini (v2.0 "Diorama"):** loop harian penuh + karier + romansa 10 kandidat +
-4 minigame + ekonomi + simpan/muat. Pernikahan/anak/tahun ke-10 sudah disiapkan di struktur data
+minigame + ekonomi + simpan/muat (v2.1: meja kerja menjadi desktop kantor dengan 3 tugas harian —
+mengetik di Word, perkalian di Excel, susun slide di PowerPoint). Pernikahan/anak/tahun ke-10 sudah disiapkan di struktur data
 (usia, tahun ke-10, slot anak) tetapi belum dibuka — sesuai roadmap PDF (keluarga dibangun setelah
 loop inti terasa enak).
 

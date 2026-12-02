@@ -237,3 +237,74 @@ export const SCHEDULE_HINTS = [
   { from: 17, to: 21, text: 'Waktu bebas: makan, kencan, side job.' },
   { from: 21, to: 24, text: 'Pulang, istirahat. Tidur sebelum jam 23.30.' },
 ];
+
+/* ==========================================================================
+ * Pekerjaan kantor: 3 tugas per hari (2 pagi, 1 siang) dengan aplikasi
+ * "Microsoft" tiruan. Semua datanya di sini supaya mudah ditambah.
+ *
+ * Alur: pemain duduk di meja kerja → desktop terbuka → papan tugas →
+ * setiap tugas membuka satu aplikasi (Word/Excel/PowerPoint) berisi mini-gim.
+ * Satu tugas memakan 2 jam game.
+ * ========================================================================== */
+
+export const WORK_APPS = {
+  word: {
+    id: 'word', name: 'Microsoft Word', short: 'Word', icon: '📄',
+    color: '#2b579a', tint: '#e8eef8', file: 'Laporan.docx',
+    hint: 'Ketik dokumen dengan cepat dan teliti.',
+  },
+  excel: {
+    id: 'excel', name: 'Microsoft Excel', short: 'Excel', icon: '📊',
+    color: '#217346', tint: '#e6f4ec', file: 'Rekap.xlsx',
+    hint: 'Hitung cepat di lembar kerja.',
+  },
+  powerpoint: {
+    id: 'powerpoint', name: 'Microsoft PowerPoint', short: 'PowerPoint', icon: '📽️',
+    color: '#b7472a', tint: '#f8eae5', file: 'Presentasi.pptx',
+    hint: 'Susun slide yang teracak jadi urutan benar.',
+  },
+};
+
+/** Tiga slot kerja per hari. `start` jam game saat tugas boleh dimulai. */
+export const WORK_SLOTS = [
+  { i: 0, start: 8, end: 10, label: 'Pagi', time: '08.00–10.00' },
+  { i: 1, start: 10, end: 12, label: 'Pagi', time: '10.00–12.00' },
+  { i: 2, start: 13, end: 15, label: 'Siang', time: '13.00–15.00' },
+];
+
+/** Jam istirahat: tugas ke-3 baru boleh setelah 13.00. */
+export const WORK_BREAK = { from: 12, to: 13 };
+
+/** Kumpulan tugas. Tambah baris baru di sini → langsung ikut diacak per hari. */
+export const WORK_TASK_POOL = [
+  { id: 'laporan_mingguan', app: 'word', slot: 0, title: 'Laporan mingguan cabang', brief: 'Ketik laporan penjualan minggu ini.' },
+  { id: 'notulen_rapat', app: 'word', slot: 0, title: 'Notulen rapat koordinasi', brief: 'Salin notulen rapat pagi untuk arsip.' },
+  { id: 'surat_klien', app: 'word', slot: 0, title: 'Surat penawaran klien', brief: 'Ketik surat penawaran untuk klien baru.' },
+  { id: 'rekap_stok', app: 'excel', slot: 1, title: 'Rekap stok gudang', brief: 'Hitung jumlah kardus dan harga satuan.' },
+  { id: 'hitung_lembur', app: 'excel', slot: 1, title: 'Perhitungan lembur', brief: 'Hitung upah lembur karyawan bulan ini.' },
+  { id: 'rekap_kas', app: 'excel', slot: 1, title: 'Rekap kas harian', brief: 'Jumlahkan pemasukan dan pengeluaran.' },
+  { id: 'slide_rapat', app: 'powerpoint', slot: 2, title: 'Slide rapat senin', brief: 'Susun urutan slide supaya rapi.' },
+  { id: 'slide_produk', app: 'powerpoint', slot: 2, title: 'Slide peluncuran produk', brief: 'Rapikan urutan slide presentasi.' },
+];
+
+/** Kalimat untuk mini-gim mengetik (Word). */
+export const WORK_TEXTS = [
+  'Penjualan cabang Saranjana minggu ini naik dua belas persen dibanding minggu lalu.',
+  'Stok gudang bagian timur perlu ditambah karena permintaan pasar terus meningkat.',
+  'Rapat koordinasi hari Senin membahas anggaran promosi dan jadwal pengiriman barang.',
+  'Laporan bulanan harus dikirim ke kantor pusat sebelum tanggal lima setiap bulan.',
+  'Karyawan baru mengikuti pelatihan keselamatan kerja selama tiga hari di aula kantor.',
+  'Pengiriman ke toko mitra di Kecamatan Klaten ditunda satu hari karena cuaca buruk.',
+  'Target penjualan kuartal ini sebesar empat ratus juta rupiah dan sudah tercapai separuh.',
+  'Kas kecil bulan ini dipakai untuk membeli alat tulis, air minum, dan biaya perjalanan.',
+];
+
+/** Pilih 3 tugas untuk satu hari; sama setiap kali hari itu dimuat ulang. */
+export function makeDailyTasks(day, rng = Math.random) {
+  const pickFrom = (list) => list[Math.floor(rng() * list.length) % list.length];
+  return WORK_SLOTS.map((slot) => {
+    const pool = WORK_TASK_POOL.filter((t) => t.slot === slot.i);
+    const def = pickFrom(pool.length ? pool : WORK_TASK_POOL);
+    return { ...def, slot: slot.i, done: false, quality: 0, paid: 0 };
+  });
+}

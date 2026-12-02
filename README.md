@@ -50,13 +50,47 @@ HUD juga bisa disentuh (layar sentuh): tombol di kanan bawah.
 
 1. **Pagi (06.00–08.00)** — bangun di kos, sarapan di warung, jalan ke kantor.
 2. **Absen sebelum 08.30** di mesin absen. Terlambat = reputasi turun, tidak dibayar.
-3. **Kerja (08.00–17.00)** — minigim rekap: klik angka berurutan secepat mungkin.
-   Hasil rekap menentukan performa dan bonus harian.
+3. **Kerja (08.00–17.00)** — duduk di **Meja Kerja**: layar berubah jadi desktop
+   kantor berisi papan tugas. Tiga tugas sehari (2 pagi, 1 siang setelah
+   istirahat), masing-masing 2 jam, isinya mini-gim di Word/Excel/PowerPoint.
 4. **Sore & malam** — makan, memancing di sungai, bantu warung, kencan, atau belajar.
 5. **Tidur** di kasur kos → hari baru, energi pulih, biaya hidup dipotong tiap 30 hari.
 
 **Statistik:** Uang · Energi · Mood · Kesehatan · Reputasi.
 Energi habis membuatmu tidak bisa kerja; mood rendah membuat hati orang susah naik.
+
+
+### Meja kerja: 3 tugas sehari
+
+Dekati **Meja Kerja MC** di kantor, tekan **E** — seluruh layar berganti jadi
+desktop komputer: wallpaper, ikon aplikasi, jendela, dan taskbar dengan jam game.
+Yang pertama terbuka adalah **papan tugas**:
+
+| Slot | Jam | Isi |
+| --- | --- | --- |
+| Tugas 1 | 08.00–10.00 | Laporan / notulen / surat → **Microsoft Word** |
+| Tugas 2 | 10.00–12.00 | Rekap stok / lembur / kas → **Microsoft Excel** |
+| — | 12.00–13.00 | ☕ istirahat siang (energi +9, mood +5) |
+| Tugas 3 | 13.00–15.00 | Slide presentasi → **Microsoft PowerPoint** |
+
+Setiap tugas membuka aplikasinya sendiri lengkap dengan mini-gim:
+
+* **Word — mengetik cepat.** Kalimat laporan tampil di halaman; huruf benar jadi
+  biru, salah jadi merah. Ada akurasi, kata/menit, dan batas 60 detik.
+* **Excel — perkalian di lembar kerja.** Delapan baris `=12*7` harus diisi di
+  sel C; jawaban benar hijau, salah merah. Batas 90 detik.
+* **PowerPoint — susun slide.** Enam potongan gambar slide teracak; klik dua
+  potongan untuk menukar sampai slide utuh. Batas 90 detik.
+
+Mutu tiap tugas (bintang ★) menentukan upah: **gaji harian ÷ 3 × (0,55 + 0,5 ×
+mutu)**. Tiga tugas selesai = bonus rekap **25 % gaji harian** dan performa
+kantor ikut naik; kalau syaratnya terpenuhi, dialog **naik jabatan** muncul
+begitu kamu berdiri dari meja. Satu tugas selalu memakan **2 jam game**, jadi
+jam di taskbar benar-benar berjalan.
+
+Keluar di tengah jalan tidak masalah — tugas yang sudah selesai tetap dibayar,
+sisanya bisa dilanjutkan selama jam kerja (maksimal 17.30). Daftar tugas diacak
+per hari dan tersimpan di save, jadi memuat ulang tidak mengubahnya.
 
 ### Karier
 
@@ -219,14 +253,15 @@ src/world/               tekstur kanvas, material, geometri, terrain,
 src/world/interiors.js   ruangan dalam: 10 close-up + kamar kos & kantor (dimasuki)
 src/characters/rig.js    rig 19 tulang + pembentukan tubuh (loft + skin weight)
 src/characters/animator.js  pose prosedural + IK kaki + kedip mata
-src/game/data.js         seluruh data desain (karier, kandidat, item, resep)
+src/game/data.js         seluruh data desain (karier, kandidat, item, resep, tugas kantor)
 src/game/state.js        aturan permainan, waktu, ekonomi, simpan/muat
 src/game/player.js       gerak, tabrakan, interaksi
 src/game/npcs.js         warga: jadwal, mengembara, menoleh ke pemain
 src/game/minimap.js      peta kota (canvas): mini-map HUD & panel peta besar
 src/game/traffic.js      kendaraan yang lewat di Jalan Utama
 src/game/ui.js           HUD, dialog, panel, ponsel
-src/game/minigames.js    susun kata, memancing, masak, rekap kerja
+src/game/minigames.js    susun kata, memancing, masak
+src/game/desktop.js      layar komputer meja kerja: papan tugas + Word/Excel/PowerPoint
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

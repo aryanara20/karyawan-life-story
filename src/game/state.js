@@ -2,7 +2,10 @@
  * state.js — satu sumber kebenaran untuk kondisi permainan.
  * Tanpa DOM: semua perubahan lewat method, jadi mudah diuji & disimpan.
  */
-import { CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING } from './data.js';
+import {
+  CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks,
+} from './data.js';
+import { makeRng } from '../core/util.js';
 
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 const SAVE_KEY = 'karyawan-life-story.save.v2';
@@ -43,6 +46,8 @@ export class GameState {
       this.relationships[c.id] = { hearts: 0, dates: 0, lastTalk: 0, met: false, left: false };
     }
     this.inventory = {};
+    // tugas kantor harian: 3 tugas (2 pagi, 1 siang), diacak per hari
+    this.jobs = { day: 0, tasks: [] };
     this.notes = [];       // jurnal kecil di HUD
     this.listeners = new Set();
     this.lastEndedDay = Math.floor(this.time / 1440);
@@ -302,6 +307,41 @@ export class GameState {
   }
 
   /* ------------------------------- simpan ------------------------------- */
+  /* ------------------------------ tugas kantor ------------------------------ */
+
+  /** Pastikan daftar tugas untuk hari ini sudah ada (deterministik per hari). */
+  ensureJobs(day = this.day) {
+    if (!this.jobs || this.jobs.day !== day || !this.jobs.tasks.length) {
+      this.jobs = { day, tasks: makeDailyTasks(day, makeRng(9001 + day * 37)) };
+    }
+    return this.jobs.tasks;
+  }
+
+  /** Tugas ke-i (0..2), sudah dipastikan ada. */
+  job(i) {
+    return this.ensureJobs()[i] || null;
+  }
+
+  get jobsDone() {
+    return this.ensureJobs().filter((t) => t.done).length;
+  }
+
+  get jobsAllDone() {
+    return this.jobsDone >= WORK_SLOTS.length;
+  }
+
+  /** Tandai tugas selesai dan catat kualitasnya (0..1). */
+  finishJob(i, quality = 0.6, pay = 0) {
+    const tasks = this.ensureJobs();
+    const t = tasks[i];
+    if (!t || t.done) return null;
+    t.done = true;
+    t.quality = Math.max(0, Math.min(1, quality));
+    t.paid = pay;
+    this.emit('job', { task: t, index: i });
+    return t;
+  }
+
   serialize() {
     return JSON.stringify({
       v: 2,
@@ -311,6 +351,7 @@ export class GameState {
       flags: this.flags,
       relationships: this.relationships,
       inventory: this.inventory,
+      jobs: this.jobs,
       notes: this.notes.slice(0, 20),
     });
   }
@@ -338,6 +379,8 @@ export class GameState {
         if (d.relationships[k]) Object.assign(this.relationships[k], d.relationships[k]);
       }
       this.inventory = d.inventory || {};
+      if (d.jobs && d.jobs.day === Math.floor(this.time / 1440) + 1) this.jobs = d.jobs;
+      else this.jobs = { day: 0, tasks: [] };
       this.notes = d.notes || [];
       this.emit('load');
       return true;

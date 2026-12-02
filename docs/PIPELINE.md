@@ -187,6 +187,43 @@ pintu, dan jendela tidak pernah dihilangkan), dan yang berpindah adalah kamera.
   merender satu ruangan dengan kamera close-up yang sama seperti di game
   (lihat `docs/tampilan-dalam.jpg`).
 
+## 6e. Meja kerja: papan tugas harian
+
+Dulu tombol **Kerja** langsung menjalankan satu mini-gim rekap angka. Sekarang
+meja kerja membuka **layar komputer**: desktop penuh berisi taskbar, ikon
+aplikasi, dan jendela — lalu di dalamnya ada papan tugas harian.
+
+* Tiga tugas per hari: dua di sesi pagi (08.00–10.00 dan 10.00–12.00) dan satu
+  di sesi siang (13.00–15.00) setelah istirahat 12.00–13.00. Datanya
+  `WORK_SLOTS` + `WORK_BREAK` di `data.js`.
+* Setiap tugas terikat satu aplikasi dan satu mini-gim
+  (`WORK_APPS`, `WORK_TASK_POOL`):
+  * **Microsoft Word** — mengetik cepat. Halaman dokumen menyorot huruf benar
+    (biru) dan salah (merah), ada akurasi, kata/menit, dan batas 60 detik.
+  * **Microsoft Excel** — 8 baris lembar kerja berisi perkalian; jawaban diisi
+    di sel C, benar/salah diwarnai, batas 90 detik.
+  * **Microsoft PowerPoint** — enam potongan slide hasil render kanvas
+    (`slideImage()`) diacak, ditukar dengan klik dua kali, batas 90 detik.
+* Satu tugas memakan **2 jam game** (`state.advance(120)`), dipotong setelah
+  tugas dinyatakan selesai supaya jam di taskbar ikut bergerak.
+* Aturan ekonomi tetap di `game.js`, bukan di UI: `applyTask(task, i, quality)`
+  membayar `gaji/22/3 × (0,55 + 0,5 × mutu)`, energi −7, performa +0,8…+4,
+  reputasi +0,3…+1,2. Kalau ketiga tugas selesai, `shiftsWorked` bertambah,
+  bonus rekap 25 % gaji harian masuk, dan `canPromote()` diperiksa —
+  dialog naik jabatan muncul setelah pemain berdiri dari meja.
+* `GameState` menyimpan `jobs = { day, tasks }` dan mengacaknya per hari lewat
+  `makeDailyTasks(day, makeRng(...))`, jadi memuat ulang save tidak mengubah
+  daftar tugas hari itu. Hobi lain (`workShift()`) tetap ada untuk kode lama,
+  tetapi `work()` tidak lagi memakainya.
+* Desktop dibuat murni dari DOM + CSS (`src/game/desktop.js`), tanpa aset luar,
+  dan memakai `ui.overlay()` sehingga input kota otomatis terkunci
+  (`isOverlayOpen()` → `modalOpen`). Saat desktop terbuka, `Game.desktop`
+  diisi, dan semua panel/HP/peta menolak dibuka; `Esc` menutup jendela
+  aplikasi dulu, baru menawarkan berdiri dari meja.
+* Tanpa GPU tetap bisa diuji: `dist/` dijalankan di jsdom, klik papan tugas,
+  ketik teks target lewat event `keydown`, isi sel Excel, tukar potongan
+  PowerPoint — semua hasilnya diperiksa langsung dari `state`.
+
 ## 7. Bundling
 
 `tools/build-single.mjs` adalah bundler mini tanpa dependensi:
