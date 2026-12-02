@@ -5893,33 +5893,55 @@ function dawnStatic(ctx, { w, h, hour }) {
   // menara masjid + kubah
   outlined(ctx, () => {
     ctx.beginPath();
-    ctx.rect(w * 0.505, horizon - h * 0.2, w * 0.016, h * 0.24);
+    ctx.rect(w * 0.556, horizon - h * 0.2, w * 0.016, h * 0.24);
   }, dawn ? '#5a4f68' : '#7d93a0', 2, 'rgba(40,34,50,0.5)');
   outlined(ctx, () => {
     ctx.beginPath();
-    ctx.arc(w * 0.513, horizon - h * 0.2, w * 0.02, Math.PI, 0);
+    ctx.arc(w * 0.564, horizon - h * 0.2, w * 0.0125, Math.PI, 0);
     ctx.closePath();
   }, dawn ? '#6a5d7a' : '#8ba3ae', 2, 'rgba(40,34,50,0.55)');
-  // pohon kelapa di kejauhan
-  for (const [tx, ts] of [[0.11, 1], [0.88, 0.8]]) {
-    ctx.save();
-    ink(ctx, Math.max(2, w * 0.004 * ts), dawn ? '#3b3450' : '#4d6470');
+  // pucuk menara (bukan kubah lebar — kalau terlalu lebar terbaca seperti jamur)
+  outlined(ctx, () => {
     ctx.beginPath();
-    ctx.moveTo(w * tx, horizon + h * 0.04);
-    ctx.quadraticCurveTo(w * (tx + 0.012), horizon - h * 0.08, w * (tx + 0.004), horizon - h * 0.14);
-    ctx.stroke();
-    for (let k = 0; k < 5; k++) {
-      const a = -Math.PI * 0.9 + k * 0.36;
+    ctx.moveTo(w * 0.5615, horizon - h * 0.2125);
+    ctx.lineTo(w * 0.564, horizon - h * 0.232);
+    ctx.lineTo(w * 0.5665, horizon - h * 0.2125);
+    ctx.closePath();
+  }, dawn ? '#6a5d7a' : '#8ba3ae', 1.6, 'rgba(40,34,50,0.5)');
+  // pohon kelapa di kejauhan — batang terisi + daun elips, bukan garis tipis
+  // (garis tipis di skala ini terbaca seperti kabel, bukan pohon)
+  for (const [tx, ts] of [[0.352, 1], [0.726, 0.86]]) {
+    const baseY = horizon + h * 0.05;
+    const topY = horizon - h * 0.108 * ts;
+    const cx = w * tx;
+    const col = dawn ? '#3b3450' : '#4d6470';
+    ctx.save();
+    ctx.fillStyle = col;
+    // batang melengkung, menyempit ke atas
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.0055 * ts, baseY);
+    ctx.quadraticCurveTo(cx + w * 0.012 * ts, horizon - h * 0.03, cx + w * 0.002 * ts, topY);
+    ctx.lineTo(cx + w * 0.0085 * ts, topY);
+    ctx.quadraticCurveTo(cx + w * 0.02 * ts, horizon - h * 0.03, cx + w * 0.006 * ts, baseY);
+    ctx.closePath();
+    ctx.fill();
+    // tajuk: enam daun pipih
+    const headX = cx + w * 0.005 * ts;
+    for (let k = 0; k < 6; k++) {
+      const a = -Math.PI * 0.94 + (k / 5) * Math.PI * 0.88;
+      const L = w * 0.052 * ts * (k % 2 ? 0.82 : 1);
+      ctx.save();
+      ctx.translate(headX, topY);
+      ctx.rotate(a);
       ctx.beginPath();
-      ctx.moveTo(w * (tx + 0.004), horizon - h * 0.14);
-      ctx.quadraticCurveTo(
-        w * (tx + 0.004) + Math.cos(a) * w * 0.04,
-        horizon - h * 0.14 + Math.sin(a) * h * 0.05,
-        w * (tx + 0.004) + Math.cos(a) * w * 0.062,
-        horizon - h * 0.13 + Math.sin(a) * h * 0.075,
-      );
-      ctx.stroke();
+      ctx.ellipse(L * 0.48, 0, L * 0.5, L * 0.115, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
+    // kelapa kecil
+    ctx.beginPath();
+    ctx.arc(headX + w * 0.004 * ts, topY + h * 0.008, w * 0.006 * ts, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
   // kabut pagi di kaki kota
