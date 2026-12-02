@@ -111,7 +111,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 
 | Berkas | Isi |
 | --- | --- |
-| `game.js` (1646) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
+| `game.js` (1652) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
 | `state.js` (399) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
 | `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_SCENES`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`. **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
@@ -120,7 +120,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`, tapi masih tersedia.) |
-| `sceneShell.js` (394) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar prosedural `paintWaterScene()` dan `paintWarungScene()`. |
+| `sceneShell.js` (622) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar prosedural `paintWaterScene()` dan `paintWarungScene()`. |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
 | `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
@@ -607,6 +607,18 @@ npm run preview          # PNG scene game (butuh @napi-rs/canvas)
 | `--preset=mc --pose=walk --phase=0.18 --strip=0,.25,.5,.75` | karakter, pose, fase, strip langkah |
 | `--seat --hide=a,b --only=a,b` | duduk di kursi, sembunyikan/tampilkan bagian karakter (uji rig) |
 | `--sunAz --sunEl --shadow` | arah matahari & radius bayangan |
+
+Layar adegan (`fishing.js`, `eating.js`) tidak bisa dirender `preview.mjs`
+karena seluruhnya DOM. Yang bisa diperiksa tanpa browser adalah **latar**-nya:
+`paintWaterScene()` dan `paintWarungScene()` adalah fungsi murni, jadi bisa
+dipanggil dengan canvas apa pun (dipakai untuk `docs/layar-*.jpg`):
+
+```js
+import { createCanvas } from '@napi-rs/canvas';
+import { paintWarungScene } from './src/game/sceneShell.js';
+const cv = createCanvas(1200, 700);
+paintWarungScene(cv.getContext('2d'), { w: 1200, h: 700, t: 3.2, hour: 19 });
+```
 
 Harness jsdom (tanpa GPU, memuat bundel jadi):
 

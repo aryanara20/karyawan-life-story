@@ -404,9 +404,9 @@ export function paintWarungScene(ctx, { w, h, t = 0, hour = 12 }) {
   }
   // balok kayu melintang
   ctx.fillStyle = warm ? '#33210f' : '#5b3a22';
-  ctx.fillRect(0, h * 0.30, w, 14);
+  ctx.fillRect(0, h * 0.215, w, 13);
   ctx.fillStyle = 'rgba(255,235,200,0.08)';
-  ctx.fillRect(0, h * 0.30, w, 3);
+  ctx.fillRect(0, h * 0.215, w, 3);
 
   // papan nama
   const signW = Math.min(w * 0.3, 300);
@@ -429,8 +429,8 @@ export function paintWarungScene(ctx, { w, h, t = 0, hour = 12 }) {
   // rak di kiri + pernik
   const sx = w * 0.05;
   const sw = w * 0.26;
-  const sy = h * 0.36;
-  const sh = h * 0.32;
+  const sy = h * 0.27;
+  const sh = h * 0.23;
   ctx.fillStyle = warm ? 'rgba(30,19,11,0.85)' : 'rgba(60,38,22,0.85)';
   ctx.fillRect(sx, sy, sw, sh);
   ctx.fillStyle = 'rgba(255,230,190,0.09)';
@@ -441,11 +441,11 @@ export function paintWarungScene(ctx, { w, h, t = 0, hour = 12 }) {
   }
   // toples & mangkuk
   const jars = [
-    { x: 0.09, y: 0.44, r: 13, c: '#c9d6d9' },
-    { x: 0.16, y: 0.44, r: 11, c: '#b7c9cf' },
-    { x: 0.24, y: 0.45, r: 15, c: '#d6c49a' },
-    { x: 0.11, y: 0.55, r: 12, c: '#9fb7bd' },
-    { x: 0.19, y: 0.56, r: 14, c: '#cbb79a' },
+    { x: 0.09, y: 0.335, r: 12, c: '#c9d6d9' },
+    { x: 0.16, y: 0.335, r: 10, c: '#b7c9cf' },
+    { x: 0.24, y: 0.345, r: 13, c: '#d6c49a' },
+    { x: 0.11, y: 0.425, r: 11, c: '#9fb7bd' },
+    { x: 0.19, y: 0.435, r: 12, c: '#cbb79a' },
   ];
   for (const j of jars) {
     ctx.beginPath();
@@ -462,16 +462,16 @@ export function paintWarungScene(ctx, { w, h, t = 0, hour = 12 }) {
   // tumpukan piring
   for (let i = 0; i < 4; i++) {
     ctx.beginPath();
-    ctx.ellipse(w * 0.24, h * (0.62 - i * 0.012), 17, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.245, h * (0.485 - i * 0.011), 15, 4.5, 0, 0, Math.PI * 2);
     ctx.fillStyle = i % 2 ? '#e8e2d4' : '#f4efe3';
     ctx.fill();
   }
 
   // jendela kecil di kanan (cahaya senja)
   const wx = w * 0.72;
-  const wy = h * 0.2;
-  const ww = w * 0.18;
-  const wh = h * 0.26;
+  const wy = h * 0.14;
+  const ww = w * 0.17;
+  const wh = h * 0.23;
   ctx.fillStyle = warm ? '#f0b877' : '#cfd9dc';
   ctx.fillRect(wx, wy, ww, wh);
   const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
@@ -519,7 +519,7 @@ export function paintWarungScene(ctx, { w, h, t = 0, hour = 12 }) {
   ctx.fill();
 
   // meja kayu
-  const tableY = h * 0.7;
+  const tableY = h * 0.53;
   const table = ctx.createLinearGradient(0, tableY, 0, h);
   table.addColorStop(0, warm ? '#6f4a2b' : '#9a6a42');
   table.addColorStop(1, warm ? '#3f2410' : '#5f3c21');
@@ -603,11 +603,11 @@ export function paintWarungScene(ctx, { w, h, t = 0, hour = 12 }) {
   ctx.save();
   for (let i = 0; i < 3; i++) {
     const sx = w * (0.46 + i * 0.045) + Math.sin(t * 0.7 + i * 1.3) * 10;
-    const sy = h * 0.66 - ((t * 16 + i * 34) % 86);
-    ctx.globalAlpha = 0.075 - i * 0.015;
+    const sy = h * 0.5 - ((t * 16 + i * 30) % 70);
+    ctx.globalAlpha = 0.085 - i * 0.018;
     ctx.fillStyle = '#fff3dd';
     ctx.beginPath();
-    ctx.ellipse(sx, sy, 22 + i * 5, 11, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy, 9 + i * 2, 20 + i * 4, 0.12 + i * 0.05, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
