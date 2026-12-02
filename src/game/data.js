@@ -1254,7 +1254,7 @@ export const ALBUM = {
 };
 
 /**
- * **Lencana** — 24 target pendek yang menandai kemajuan.
+ * **Lencana** — 30 target pendek yang menandai kemajuan.
  *
  * `test(st)` menerima `GameState`; lencana yang lolos disimpan di
  * `state.flags.lencana` dan tidak pernah hilang lagi walau kondisi mundur.
@@ -1313,6 +1313,24 @@ export const LENCANA = {
     { id: 'kabar', icon: '📨', name: 'Warga yang Hadir', desc: 'Tangani 10 kabar harian.',
       hint: 'Buka 📨 Kabar tiap hari, jangan diabaikan.',
       test: (st) => ((st.counts && st.counts.event) || 0) >= 10 },
+    { id: 'lunas', icon: '🧾', name: 'Bebas Togar', desc: 'Lunasi pinjaman bank sampai habis.',
+      hint: 'Pinjam di 🏦 Bank, lalu cicil sampai lunas.',
+      test: (st) => !!(st.flags.loan && st.flags.loan.paid >= st.flags.loan.total) },
+    { id: 'kprLunas', icon: '🏡', name: 'Rumah Benar-Benar Milikku', desc: 'KPR lunas.',
+      hint: 'Ajukan KPR di Bank, cicil 360 hari.',
+      test: (st) => !!st.flags.houseOwned },
+    { id: 'motor', icon: '🛵', name: 'Kendaraan Pertama', desc: 'Punya motor sendiri.',
+      hint: 'Beli motor Rp7,5 juta di Bank.',
+      test: (st) => !!st.flags.motor },
+    { id: 'pasar', icon: '🎪', name: 'Anak Pasar Malam', desc: 'Main di 3 stan pasar malam.',
+      hint: 'Pasar malam tiap tanggal 25, mulai 17.00.',
+      test: (st) => ((st.counts && st.counts.market) || 0) >= 3 },
+    { id: 'juara', icon: '🥇', name: 'Juara Kampung', desc: 'Peringkat 1 di satu lomba 17-an.',
+      hint: 'Lomba 17-an tiap tanggal 17, pagi.',
+      test: (st) => (st.flags.lombaLog || []).some((l) => l.rank === 1) },
+    { id: 'bangkit', icon: '🧃', name: 'Bangkit Lagi', desc: 'Kena PHK, lalu diterima kerja lagi.',
+      hint: 'Kalau di-PHK, lamar lagi dari panel Karier.',
+      test: (st) => ((st.counts && st.counts.layoff) || 0) >= 1 && !st.flags.fired },
   ],
 };
 
@@ -1551,5 +1569,148 @@ export const EVENTS = {
           fx: { reputation: -3, mood: -2 } },
       ],
     },
+  ],
+};
+
+/* ==========================================================================
+ * Gelombang E — "kota yang menagih": pinjaman, KPR, motor, kolektor, PHK,
+ * pasar malam, lomba 17-an, dan aksesibilitas.
+ *
+ * Semua angka penyeimbangan ada di sini; `state.js` hanya menjalankan.
+ * ========================================================================== */
+
+/**
+ * Pinjaman bank. `amount` diterima tunai, `total` harus dibayar
+ * `amount * (1 + rate)` dalam `days` cicilan harian (auto-debit di onNewDay).
+ * Telat sehari → Bang Togar datang.
+ */
+export const BANK = {
+  loans: [
+    {
+      id: 'kecil', name: 'Pinjaman Kecil', amount: 2000000, rate: 0.12, days: 20,
+      note: 'Cair hari ini, lunas 20 hari. Bunga paling ringan, nominal paling kecil.',
+    },
+    {
+      id: 'sedang', name: 'Pinjaman Sedang', amount: 5000000, rate: 0.15, days: 45,
+      note: 'Untuk motor atau biaya darurat. Butuh slip gaji satu bulan.',
+    },
+    {
+      id: 'besar', name: 'Pinjaman Besar', amount: 10000000, rate: 0.18, days: 90,
+      note: 'Jaminan: slip gaji tiga bulan. Cicilan harian paling berat.',
+    },
+  ],
+  lateFee: 0.03,       // denda per hari telat (dari cicilan harian)
+  tempoDays: 2,        // "minta tempo" menunda 2 hari
+  tempoRep: -3,
+};
+
+/** KPR: rumah kecil dibeli dengan DP 20%, sisa dicicil 360 hari. */
+export const KPR = {
+  price: 48000000,
+  dpPct: 0.2,
+  rate: 0.08,
+  days: 360,
+  note: 'Rumah Kecil di Jalan Utama. DP 20% (Rp{DP}), sisa dicicil 360 hari.',
+};
+
+/** Motor: percepat perjalanan, tapi bensin & servis tetap biaya. */
+export const MOTOR = {
+  id: 'motor', name: 'Motor Bebek Bekas', icon: '🛵', price: 7500000,
+  speed: 1.55,            // pengali kecepatan jalan di kota
+  fuelPerWeek: 20000,
+  fuelDays: 7,            // satu tangki cukup 7 hari
+  stallPenalty: 0.82,     // tanpa bensin: jalan lebih lambat dari jalan kaki? (0,82 = tertatih)
+};
+
+/**
+ * Bang Togar — kolektor pinjaman. Satu dialog, tiga jalan keluar.
+ * `timing` = jam dia biasanya menelepon (untuk catatan jurnal).
+ */
+export const KOLEKTOR = {
+  name: 'Bang Togar',
+  icon: '🕶️',
+  role: 'Kolektor pinjaman',
+  callsAt: [7.2, 12.4, 19.6],
+  greeting: 'Eh, adik yang pinjam itu. Bunga jalan terus, lho.',
+  choices: [
+    {
+      id: 'bayar', label: 'Bayar sekarang', note: 'Cicilan hari ini + denda',
+      line: 'Uangnya dihitung dua kali di depan mukamu, lalu masuk kantong jaketnya.',
+    },
+    {
+      id: 'tempo', label: 'Minta tempo dua hari', note: 'Reputasi turun, tegangan naik',
+      line: '“Dua hari. Habis itu saya bawa teman.” Ia menepuk bahumu, keras.',
+    },
+    {
+      id: 'diam', label: 'Diamkan saja', note: 'Dia mengambil barang dari kos',
+      line: 'Ia mengangkat TV kosong itu, lalu tersenyum. “Anggap cicilan.”',
+    },
+  ],
+};
+
+/** PHK: dipanggil kalau terlalu sering tidak masuk atau performa jatuh. */
+export const LAYOFF = {
+  missLimit: 4,          // absen kumulatif → surat pemutusan
+  perfFloor: 12,         // performa di bawah ini saat gajian → PHK
+  severanceShifts: 3,    // pesangon = 3 hari upah
+  choices: [
+    {
+      id: 'pesangon', label: 'Terima pesangon, keluar dengan tenang',
+      note: 'Uang 3 hari upah, mood turun',
+      line: 'Kamu menandatangani tiga lembar. Kardusmu kecil, isinya lebih kecil lagi.',
+    },
+    {
+      id: 'surat', label: 'Minta surat referensi', note: 'Reputasi naik, uang lebih sedikit',
+      line: 'Pak Zukerbek menandatangani surat itu tanpa melihatmu. “Kerja bagus,” katanya datar.',
+    },
+    {
+      id: 'diam', label: 'Diam saja sampai selesai', note: 'Hanya waktu yang hilang',
+      line: 'Kamu mendengar istilah “efisiensi” empat kali. Di luar, hujan baru mulai.',
+    },
+  ],
+  rehireDays: 3,         // harus menunggu 3 hari sebelum melamar lagi
+  rehireRep: 30,         // syarat reputasi untuk diterima kembali
+  rehireSalaryPct: 0.9,  // gaji awal setelah masuk lagi (90% dari normal)
+};
+
+/** Pasar malam: satu malam tiap 30 hari di alun-alun. */
+export const PASAR = {
+  dayOfMonth: 25,        // hari ke-25 tiap bulan (1..30)
+  hourStart: 17,
+  hourEnd: 23,
+  ticket: 15000,
+  stalls: [
+    { id: 'cincin', name: 'Lempar Cincin', icon: '⭕', cost: 8000, note: 'Tiga lemparan. Tekan saat penanda di tengah.' },
+    { id: 'tambang', name: 'Tarik Tambang', icon: '🪢', cost: 8000, note: 'Ketuk cepat sebelum lawan menarik.' },
+    { id: 'kartu', name: 'Tebak Kartu', icon: '🃏', cost: 6000, note: 'Tiga kartu, satu hati. Ingat posisinya.' },
+  ],
+  prizes: { win: 60000, mood: 7, rep: 2, jackpot: 150000 },
+  food: { name: 'Jajanan Pasar', price: 12000, mood: 6, energy: 8 },
+};
+
+/** Lomba 17-an: pagi hari ke-17 tiap bulan. */
+export const LOMBA = {
+  dayOfMonth: 17,
+  hourStart: 7,
+  hourEnd: 11,
+  fee: 0,
+  games: [
+    { id: 'karung', name: 'Balap Karung', icon: '🥔', note: 'Ketuk secepatnya, jangan tersandung.' },
+    { id: 'pinang', name: 'Panjat Pinang', icon: '🍌', note: 'Empat tarikan, tekan di puncak ayunan.' },
+    { id: 'kerupuk', name: 'Makan Kerupuk', icon: '🍘', note: 'Tahan tombol, lepas saat pas.' },
+  ],
+  prizes: { first: 120000, second: 60000, third: 25000, rep: 6, mood: 9 },
+};
+
+/**
+ * Aksesibilitas. Disimpan di `flags.a11y` dan diterapkan sebagai kelas di
+ * `<html>` (lihat `akses.js`), jadi CSS yang menentukan, bukan kanvas.
+ */
+export const A11Y = {
+  defaults: { text: 1, contrast: false, motion: false, bigtouch: false },
+  scales: [
+    { v: 1, label: 'Normal' },
+    { v: 1.15, label: 'Besar' },
+    { v: 1.3, label: 'Sangat besar' },
   ],
 };

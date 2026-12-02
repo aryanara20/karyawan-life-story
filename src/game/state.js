@@ -5,6 +5,7 @@
 import {
   CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks, WEDDING, HOME,
   JADIAN, LAMARAN, BIRTHDAY, DIARY, LENCANA, EPILOG, EVENTS,
+  BANK, KPR, MOTOR, KOLEKTOR, LAYOFF, PASAR, LOMBA, A11Y,
 } from './data.js';
 import { makeRng } from '../core/util.js';
 
@@ -66,6 +67,28 @@ export class GameState {
       event: null,            // kejadian hari ini { id, day, done, choice }
       eventDay: 0,            // hari kejadian terakhir (untuk jeda)
       eventLog: [],           // riwayat kejadian terbaru
+      // ---- gelombang E: utang, KPR, motor, PHK, acara kota ----
+      loan: null,             // pinjaman bank { id, name, principal, total, paid, perDay, days, late, fee, tempoUntil }
+      kpr: null,              // { price, dp, principal, total, paid, perDay, days, late, fee, tempoUntil }
+      houseOwned: false,      // KPR lunas
+      motor: false,           // sudah punya motor
+      fuelDays: 0,            // sisa hari bensin
+      motorStalled: false,    // bensin habis → jalan tertatih
+      kolektorDay: 0,         // hari terakhir Bang Togar datang
+      kolektorPaid: 0,        // total uang yang diserahkan ke Bang Togar
+      fired: false,
+      firedDay: 0,
+      firedFrom: '',          // jabatan terakhir sebelum PHK
+      firedSalary: 0,         // gaji bulanan terakhir (dasar pesangon)
+      firedReason: '',        // 'absen' | 'performa'
+      severancePending: false,
+      jobHuntDay: -99,        // hari terakhir melamar kerja
+      rehirePct: 1,           // faktor gaji setelah diterima kembali
+      marketDay: 0,           // hari terakhir ikut pasar malam
+      marketLog: [],
+      lombaDay: 0,            // hari terakhir ikut lomba 17-an
+      lombaLog: [],
+      a11y: null,             // preferensi aksesibilitas (diisi saat dibaca)
     };
     this.relationships = {};
     for (const c of CANDIDATES) {
@@ -84,6 +107,8 @@ export class GameState {
       cheer: 0,       // ulang tahun anak yang dirayakan
       shot: 0,        // foto manual (hanya dipakai untuk id unik)
       event: 0,       // kejadian harian yang sudah ditangani
+      market: 0,      // stan pasar malam yang dicoba
+      lomba: 0,       // lomba 17-an yang diikuti
     };
     // tugas kantor harian: 3 tugas (2 pagi, 1 siang), diacak per hari
     this.jobs = { day: 0, tasks: [] };
@@ -171,6 +196,24 @@ export class GameState {
       if (this.flags.smokeStreak === 5) {
         this.pushNote('Batukmu tidak berhenti semalaman. Mungkin sudah waktunya berhenti merokok.');
       }
+    }
+    // ---- gelombang E: cicilan, bensin, PHK, acara kota ----
+    this.chargeDebt('loan');
+    this.chargeDebt('kpr');
+    this.tickMotor();
+    this.checkLayoff();
+    if (this.debtLate() > 0) {
+      this.flags.kolektorDay = 0;       // Bang Togar boleh datang lagi hari ini
+      this.pushNote(`${KOLEKTOR.name} sudah menelepon ${KOLEKTOR.callsAt.length} kali pagi ini. Cicilanmu lewat.`);
+      this.emit('kolektor', { late: this.debtLate() });
+    }
+    if (this.marketDay()) {
+      this.pushNote(`Pasar malam di alun-alun malam ini (${PASAR.hourStart}.00–${PASAR.hourEnd}.00).`);
+      this.emit('market', { day });
+    }
+    if (this.lombaDay()) {
+      this.pushNote(`Lomba 17-an di alun-alun pagi ini (${LOMBA.hourStart}.00–${LOMBA.hourEnd}.00).`);
+      this.emit('lomba', { day });
     }
     // satu kabar per hari (maks), dengan jeda minimal satu hari
     this.rollEvent();
@@ -497,6 +540,445 @@ export class GameState {
     return { ok: true, choice: c, fx, event: meta };
   }
 
+  /* ==================================================================== */
+  /*  Gelombang E: pinjaman, KPR, motor, PHK, kolektor, acara kota        */
+  /* ==================================================================== */
+
+  /* ------------------------------ pinjaman ------------------------------ */
+
+  loanInfo(id) { return BANK.loans.find((l) => l.id === id) || null; }
+
+  /** Boleh pinjam lagi? (satu pinjaman berjalan pada satu waktu) */
+  canBorrow(id) {
+    const l = this.loanInfo(id);
+    if (!l) return { ok: false, msg: 'Pinjaman itu tidak ada.' };
+    if (this.flags.loan && this.flags.loan.paid < this.flags.loan.total) {
+      return { ok: false, msg: 'Masih ada pinjaman berjalan. Lunasi dulu sebelum pinjam lagi.' };
+    }
+    if (id === 'besar' && this.flags.fired) {
+      return { ok: false, msg: 'Butuh slip gaji tiga bulan. Kamu sedang menganggur.' };
+    }
+    return { ok: true, offer: l };
+  }
+
+  takeLoan(id) {
+    const c = this.canBorrow(id);
+    if (!c.ok) return c;
+    const l = c.offer;
+    const total = Math.round(l.amount * (1 + l.rate));
+    this.flags.loan = {
+      id: l.id, name: l.name, principal: l.amount, total,
+      paid: 0, perDay: Math.ceil(total / l.days), days: l.days,
+      late: 0, fee: 0, tempoUntil: 0, takenDay: this.day,
+    };
+    this.earn(l.amount, `Pinjaman ${l.name}`);
+    this.pushNote(`Cicilan Rp${this.flags.loan.perDay.toLocaleString('id-ID')}/hari selama ${l.days} hari.`);
+    this.checkAchievements();
+    this.emit('debt', { kind: 'loan' });
+    return { ok: true, loan: this.flags.loan, msg: `${l.name} cair: Rp${l.amount.toLocaleString('id-ID')}.` };
+  }
+
+  /** Potong cicilan harian. `false` kalau tidak ada utang / sedang tempo. */
+  chargeDebt(kind) {
+    const d = kind === 'kpr' ? this.flags.kpr : this.flags.loan;
+    if (!d || d.paid >= d.total) return false;
+    if (this.day < (d.tempoUntil || 0)) return false;
+    const due = Math.min(d.total - d.paid, d.perDay) + (d.fee || 0);
+    if (this.stats.money >= due) {
+      this.stats.money -= due;
+      d.paid += due;
+      d.fee = 0;
+      d.late = 0;
+      if (d.paid >= d.total) {
+        d.paid = d.total;
+        if (kind === 'kpr') {
+          this.flags.houseOwned = true;
+          this.pushNote('KPR lunas. Rumah itu sekarang benar-benar milikmu.');
+          this.stats.mood = clamp(this.stats.mood + 20);
+        } else {
+          this.pushNote(`Pinjaman ${d.name} lunas. Tidak ada lagi yang menagih.`);
+          this.stats.mood = clamp(this.stats.mood + 10);
+        }
+        this.checkAchievements();
+        this.emit('debt', { kind, paidOff: true });
+      }
+      return 'paid';
+    }
+    d.late += 1;
+    d.fee = Math.round(d.perDay * BANK.lateFee);
+    return 'late';
+  }
+
+  /** Berapa hari tunggakan terparah (0 = aman). */
+  debtLate() {
+    const a = this.flags.loan && this.flags.loan.paid < this.flags.loan.total ? this.flags.loan.late : 0;
+    const b = this.flags.kpr && this.flags.kpr.paid < this.flags.kpr.total ? this.flags.kpr.late : 0;
+    return Math.max(a || 0, b || 0);
+  }
+
+  /** Utang dengan tunggakan paling banyak (dipakai Bang Togar). */
+  worstDebt() {
+    const list = [];
+    if (this.flags.loan && this.flags.loan.paid < this.flags.loan.total) list.push({ kind: 'loan', d: this.flags.loan });
+    if (this.flags.kpr && this.flags.kpr.paid < this.flags.kpr.total) list.push({ kind: 'kpr', d: this.flags.kpr });
+    if (!list.length) return null;
+    list.sort((x, y) => (y.d.late || 0) - (x.d.late || 0));
+    return list[0];
+  }
+
+  /** Bang Togar datang pagi ini? */
+  kolektorToday() {
+    return this.debtLate() > 0 && this.flags.kolektorDay !== this.day;
+  }
+
+  /** Sisa cicilan + denda yang diminta sekarang untuk satu utang. */
+  debtDue(kind = 'loan') {
+    const d = kind === 'kpr' ? this.flags.kpr : this.flags.loan;
+    if (!d || d.paid >= d.total) return 0;
+    return Math.min(d.total - d.paid, d.perDay) + (d.fee || 0);
+  }
+
+  /** Bayar tunai dari panel Dompet (boleh lebih dari satu cicilan). */
+  payDebt(kind = 'loan', amount = null) {
+    const d = kind === 'kpr' ? this.flags.kpr : this.flags.loan;
+    if (!d || d.paid >= d.total) return { ok: false, msg: 'Tidak ada sisa utang di sini.' };
+    const due = this.debtDue(kind);
+    const pay = Math.min(amount == null ? due : amount, d.total - d.paid + (d.fee || 0), this.stats.money);
+    if (pay <= 0) return { ok: false, msg: 'Uangmu tidak cukup untuk mencicil hari ini.' };
+    this.stats.money -= pay;
+    d.paid = Math.min(d.total, d.paid + pay);
+    if (d.paid >= d.total) {
+      if (kind === 'kpr') { this.flags.houseOwned = true; this.pushNote('KPR lunas. Rumah itu milikmu.'); }
+      else this.pushNote(`Pinjaman ${d.name} lunas.`);
+    } else if (pay >= due) {
+      d.fee = 0;
+      d.late = 0;
+    }
+    this.emit('debt', { kind });
+    return { ok: true, paid: pay, msg: `Dibayar Rp${Math.round(pay).toLocaleString('id-ID')}.` };
+  }
+
+  /** Barang yang disita Bang Togar kalau kamu cuma diam. */
+  confiscate() {
+    const order = ['payung', 'buku', 'rokok', 'tanaman', 'kopi', 'makan', 'obat', 'bunga', 'cokelat', 'kain'];
+    for (const k of order) {
+      if ((this.inventory[k] || 0) > 0) {
+        this.inventory[k] -= 1;
+        if (this.inventory[k] === 0) delete this.inventory[k];
+        return { kind: 'item', id: k };
+      }
+    }
+    const cash = Math.min(this.stats.money, 50000);
+    if (cash > 0) { this.stats.money -= cash; return { kind: 'cash', amount: cash }; }
+    return null;
+  }
+
+  /**
+   * Tanggapan atas kunjungan Bang Togar.
+   * @param {'bayar'|'tempo'|'diam'} action
+   */
+  settleKolektor(action) {
+    const target = this.worstDebt();
+    if (!target) return { ok: false, msg: 'Tidak ada tunggakan. Dia salah alamat.' };
+    const { kind, d } = target;
+    this.flags.kolektorDay = this.day;
+    if (action === 'bayar') {
+      const due = this.debtDue(kind);
+      if (this.stats.money < due) {
+        return { ok: false, msg: `Uangmu belum cukup. Dia minta Rp${Math.round(due).toLocaleString('id-ID')}.` };
+      }
+      this.stats.money -= due;
+      d.paid = Math.min(d.total, d.paid + due);
+      d.fee = 0;
+      d.late = 0;
+      this.flags.kolektorPaid += due;
+      this.pushNote(`Bayar tunggakan ke ${KOLEKTOR.name}: Rp${Math.round(due).toLocaleString('id-ID')}.`);
+      this.emit('debt', { kind, paid: due });
+      return { ok: true, paid: due, msg: 'Dia menghitung uangnya dua kali, lalu pergi tanpa senyum.' };
+    }
+    if (action === 'tempo') {
+      d.tempoUntil = this.day + BANK.tempoDays;
+      d.late = 0;
+      this.stats.reputation = clamp(this.stats.reputation + BANK.tempoRep);
+      this.stats.mood = clamp(this.stats.mood - 4);
+      this.pushNote(`${KOLEKTOR.name} memberi tempo ${BANK.tempoDays} hari. Reputasi ${BANK.tempoRep}.`);
+      this.emit('debt', { kind, tempo: true });
+      return { ok: true, msg: `Dua hari tempo. Reputasi ${BANK.tempoRep}, mood −4.` };
+    }
+    const taken = this.confiscate();
+    d.late += 1;
+    this.stats.reputation = clamp(this.stats.reputation - 6);
+    this.stats.mood = clamp(this.stats.mood - 6);
+    this.stats.health = clamp(this.stats.health - 4);
+    this.pushNote(`${KOLEKTOR.name} mengambil barang dari kos. Reputasi −6.`);
+    this.emit('debt', { kind, taken: true });
+    return {
+      ok: true, taken,
+      msg: taken
+        ? `${taken.kind === 'item' ? ITEMS[taken.id].name : 'Uang receh'} dibawa pergi.`
+        : 'Tidak ada yang bisa diambil. Dia hanya mencatat namamu.',
+    };
+  }
+
+  /* -------------------------------- KPR -------------------------------- */
+
+  kprOffer() {
+    const dp = Math.round(KPR.price * KPR.dpPct);
+    const principal = KPR.price - dp;
+    const total = Math.round(principal * (1 + KPR.rate));
+    return { price: KPR.price, dp, principal, total, perDay: Math.ceil(total / KPR.days), days: KPR.days };
+  }
+
+  canTakeKpr() {
+    if (this.flags.houseOwned) return { ok: false, msg: 'Rumah itu sudah lunas — tidak perlu KPR lagi.' };
+    if (this.flags.kpr && this.flags.kpr.paid < this.flags.kpr.total) return { ok: false, msg: 'KPR-mu masih berjalan.' };
+    const off = this.kprOffer();
+    if (this.stats.money < off.dp) return { ok: false, msg: `DP Rp${off.dp.toLocaleString('id-ID')} belum terkumpul.` };
+    if (this.flags.fired) return { ok: false, msg: 'Bank menolak KPR selama kamu belum punya pekerjaan tetap.' };
+    return { ok: true, offer: off };
+  }
+
+  takeKpr() {
+    const c = this.canTakeKpr();
+    if (!c.ok) return c;
+    const off = c.offer;
+    this.stats.money -= off.dp;
+    this.flags.kpr = {
+      price: off.price, dp: off.dp, principal: off.principal, total: off.total,
+      paid: 0, perDay: off.perDay, days: off.days, late: 0, fee: 0,
+      tempoUntil: 0, takenDay: this.day,
+    };
+    this.flags.home = 'rumah';
+    this.pushNote(`KPR disetujui. DP Rp${off.dp.toLocaleString('id-ID')}, cicilan Rp${off.perDay.toLocaleString('id-ID')}/hari.`);
+    this.stats.mood = clamp(this.stats.mood + 8);
+    this.emit('debt', { kind: 'kpr' });
+    return { ok: true, kpr: this.flags.kpr, msg: 'Kunci rumah diberikan. Sekarang tinggal 360 cicilan.' };
+  }
+
+  /* ------------------------------- motor ------------------------------- */
+
+  buyMotor() {
+    if (this.flags.motor) return { ok: false, msg: 'Kamu sudah punya motor.' };
+    if (this.stats.money < MOTOR.price) {
+      return { ok: false, msg: `Butuh Rp${MOTOR.price.toLocaleString('id-ID')}.` };
+    }
+    this.stats.money -= MOTOR.price;
+    this.flags.motor = true;
+    this.flags.fuelDays = MOTOR.fuelDays;
+    this.flags.motorStalled = false;
+    this.pushNote(`Beli ${MOTOR.name}: Rp${MOTOR.price.toLocaleString('id-ID')}. Bensin cukup ${MOTOR.fuelDays} hari.`);
+    this.stats.mood = clamp(this.stats.mood + 8);
+    this.checkAchievements();
+    this.emit('motor', { bought: true });
+    return { ok: true, msg: `${MOTOR.name} jadi milikmu. Jalan jadi lebih cepat.` };
+  }
+
+  refuel() {
+    if (!this.flags.motor) return { ok: false, msg: 'Kamu belum punya motor.' };
+    if (!this.spend(MOTOR.fuelPerWeek)) return { ok: false, msg: `Bensin butuh Rp${MOTOR.fuelPerWeek.toLocaleString('id-ID')}.` };
+    this.flags.fuelDays = MOTOR.fuelDays;
+    this.flags.motorStalled = false;
+    this.pushNote(`Isi bensin: Rp${MOTOR.fuelPerWeek.toLocaleString('id-ID')}.`);
+    this.emit('motor', { refuel: true });
+    return { ok: true, msg: 'Tangki penuh. Siap jalan.' };
+  }
+
+  /** Pengali kecepatan dari motor (1 kalau tidak punya). */
+  motorFactor() {
+    if (!this.flags.motor) return 1;
+    if (this.flags.fuelDays <= 0) return MOTOR.stallPenalty;
+    return MOTOR.speed;
+  }
+
+  tickMotor() {
+    if (!this.flags.motor) return;
+    this.flags.fuelDays = Math.max(0, (this.flags.fuelDays || 0) - 1);
+    if (this.flags.fuelDays > 0) { this.flags.motorStalled = false; return; }
+    if (this.stats.money >= MOTOR.fuelPerWeek) {
+      this.stats.money -= MOTOR.fuelPerWeek;
+      this.flags.fuelDays = MOTOR.fuelDays;
+      this.flags.motorStalled = false;
+      this.pushNote(`Isi bensin otomatis: Rp${MOTOR.fuelPerWeek.toLocaleString('id-ID')}.`);
+    } else {
+      this.flags.motorStalled = true;
+      this.pushNote('Bensin habis. Motormu hanya bisa didorong sampai ada uang.');
+    }
+  }
+
+  /* -------------------------------- PHK -------------------------------- */
+
+  layoffRisk() {
+    if (this.flags.fired) return null;
+    const miss = this.career.missed || 0;
+    const perf = this.career.performance || 0;
+    if (miss >= LAYOFF.missLimit) return 'absen';
+    if ((this.career.shiftsWorked || 0) >= 6 && perf <= LAYOFF.perfFloor) return 'performa';
+    return null;
+  }
+
+  /** Dipanggil `onNewDay()`: menulis `flags.fired` yang dulu tidak pernah dibaca. */
+  checkLayoff() {
+    const risk = this.layoffRisk();
+    if (!risk) return false;
+    this.flags.fired = true;
+    this.flags.firedDay = this.day;
+    this.flags.firedFrom = this.careerInfo.title;
+    this.flags.firedSalary = this.careerInfo.salary;
+    this.flags.firedReason = risk;
+    this.flags.severancePending = true;
+    this.career.level = 0;
+    this.career.performance = 0;
+    this.career.missed = 0;
+    this.career.clockedIn = false;
+    this.pushNote(risk === 'absen'
+      ? 'Kamu dipanggil HRD: terlalu sering tidak masuk. Kontrak diputus.'
+      : 'Kamu dipanggil HRD: performa di bawah standar. Kontrak diputus.');
+    this.stats.mood = clamp(this.stats.mood - 14);
+    this.stats.reputation = clamp(this.stats.reputation - 4);
+    this.emit('phk', { reason: risk });
+    return true;
+  }
+
+  /** Pilihan di layar PHK. */
+  applyLayoff(choiceId) {
+    if (!this.flags.severancePending) return { ok: false, msg: 'Tidak ada surat PHK yang menunggu.' };
+    const perShift = Math.round((this.flags.firedSalary || 0) / 22);
+    const valid = LAYOFF.choices.map((c) => c.id);
+    const id = valid.includes(choiceId) ? choiceId : 'diam';
+    this.flags.severancePending = false;
+    this.flags.jobHuntDay = this.day;
+    this.counts.layoff = (this.counts.layoff || 0) + 1;
+    let money = 0;
+    if (id === 'pesangon') {
+      money = perShift * LAYOFF.severanceShifts;
+      this.stats.mood = clamp(this.stats.mood - 4);
+      this.stats.reputation = clamp(this.stats.reputation - 1);
+    } else if (id === 'surat') {
+      money = perShift;
+      this.stats.reputation = clamp(this.stats.reputation + 6);
+    } else {
+      this.stats.mood = clamp(this.stats.mood - 8);
+    }
+    if (money) this.earn(money, 'Pesangon');
+    this.pushNote('Kamu menganggur. Kolektor tidak peduli — cicilan tetap jalan.');
+    this.checkAchievements();
+    this.emit('layoff', { choice: id, money });
+    return { ok: true, choice: id, money, msg: 'Kardus dibawa pulang.' };
+  }
+
+  canRehire() {
+    if (!this.flags.fired) return { ok: false, msg: 'Kamu masih bekerja di sini.' };
+    const wait = LAYOFF.rehireDays - (this.day - (this.flags.jobHuntDay || 0));
+    if (wait > 0) return { ok: false, msg: `Tunggu ${wait} hari lagi sebelum melamar.` };
+    if (this.stats.reputation < LAYOFF.rehireRep) {
+      return { ok: false, msg: `Reputasimu belum cukup (butuh ${LAYOFF.rehireRep}).` };
+    }
+    return { ok: true };
+  }
+
+  rehire() {
+    const c = this.canRehire();
+    if (!c.ok) return c;
+    this.flags.fired = false;
+    this.flags.firedReason = '';
+    this.career.level = 0;
+    this.career.performance = 32;
+    this.career.missed = 0;
+    this.flags.rehirePct = LAYOFF.rehireSalaryPct;
+    this.pushNote('Diterima kerja lagi sebagai karyawan harian. Masa percobaan: gaji 90%.');
+    this.stats.mood = clamp(this.stats.mood + 10);
+    this.emit('rehire');
+    return { ok: true, msg: 'Kamu kembali kerja — dengan gaji masa percobaan.' };
+  }
+
+  /* --------------------------- acara kota --------------------------- */
+
+  marketDay() { return ((this.day - 1) % CONFIG.seasonDays) + 1 === PASAR.dayOfMonth; }
+  lombaDay() { return ((this.day - 1) % CONFIG.seasonDays) + 1 === LOMBA.dayOfMonth; }
+  marketOpen() { return this.marketDay() && this.hourFloat >= PASAR.hourStart && this.hourFloat < PASAR.hourEnd; }
+  lombaOpen() { return this.lombaDay() && this.hourFloat >= LOMBA.hourStart && this.hourFloat < LOMBA.hourEnd; }
+  marketDone() { return this.flags.marketDay === this.day; }
+  lombaDone() { return this.flags.lombaDay === this.day; }
+
+  /** Karcis masuk pasar malam. */
+  buyTicket() {
+    if (!this.marketOpen()) return { ok: false, msg: 'Pasar malam belum buka.' };
+    if (this.marketDone()) return { ok: false, msg: 'Kamu sudah keliling pasar malam hari ini.' };
+    if (!this.spend(PASAR.ticket)) return { ok: false, msg: `Karcis Rp${PASAR.ticket.toLocaleString('id-ID')}.` };
+    this.pushNote(`Karcis pasar malam: Rp${PASAR.ticket.toLocaleString('id-ID')}.`);
+    return { ok: true };
+  }
+
+  /**
+   * Hasil satu stan pasar malam. `score` 0..1 dari adegan.
+   * @param {string} stallId
+   * @param {number} score
+   */
+  playMarket(stallId, score = 0) {
+    const stall = PASAR.stalls.find((x) => x.id === stallId);
+    if (!stall) return { ok: false, msg: 'Stan itu tidak ada.' };
+    const s = Math.max(0, Math.min(1, score));
+    const jackpot = s >= 0.95;
+    const win = s >= 0.6;
+    const prize = jackpot ? PASAR.prizes.jackpot : win ? PASAR.prizes.win : Math.round(PASAR.prizes.win * 0.15);
+    this.stats.money += prize;
+    this.stats.mood = clamp(this.stats.mood + (win ? PASAR.prizes.mood : 2));
+    if (win) this.stats.reputation = clamp(this.stats.reputation + PASAR.prizes.rep);
+    this.counts.market = (this.counts.market || 0) + 1;
+    this.flags.marketLog.unshift({ day: this.day, stall: stall.id, score: s, prize, win, jackpot });
+    this.flags.marketLog = this.flags.marketLog.slice(0, 10);
+    this.pushNote(`${stall.name}: ${jackpot ? 'jackpot' : win ? 'menang' : 'belum beruntung'} · Rp${prize.toLocaleString('id-ID')}.`);
+    this.checkAchievements();
+    this.emit('market', { stall: stall.id, prize, win });
+    return { ok: true, win, jackpot, prize, stall };
+  }
+
+  leaveMarket() { this.flags.marketDay = this.day; }
+
+  /**
+   * Hasil satu lomba 17-an. `score` 0..1 → peringkat 1–4.
+   */
+  playLomba(gameId, score = 0) {
+    const game = LOMBA.games.find((x) => x.id === gameId);
+    if (!game) return { ok: false, msg: 'Lomba itu tidak ada.' };
+    const s = Math.max(0, Math.min(1, score));
+    const rank = s >= 0.85 ? 1 : s >= 0.62 ? 2 : s >= 0.38 ? 3 : 4;
+    const prize = [LOMBA.prizes.first, LOMBA.prizes.second, LOMBA.prizes.third, 0][rank - 1];
+    if (prize) this.stats.money += prize;
+    const rep = rank === 1 ? LOMBA.prizes.rep : rank === 2 ? 3 : rank === 3 ? 1 : 0;
+    this.stats.reputation = clamp(this.stats.reputation + rep);
+    this.stats.mood = clamp(this.stats.mood + (rank <= 3 ? LOMBA.prizes.mood : 3));
+    this.stats.energy = clamp(this.stats.energy - 12);
+    this.counts.lomba = (this.counts.lomba || 0) + 1;
+    this.flags.lombaLog.unshift({ day: this.day, game: game.id, score: s, rank, prize });
+    this.flags.lombaLog = this.flags.lombaLog.slice(0, 10);
+    this.pushNote(`${game.name}: peringkat ${rank}${prize ? ` · Rp${prize.toLocaleString('id-ID')}` : ''}.`);
+    this.checkAchievements();
+    this.emit('lomba', { game: game.id, rank, prize });
+    return { ok: true, rank, prize, game };
+  }
+
+  finishLomba() { this.flags.lombaDay = this.day; }
+
+  /* --------------------------- aksesibilitas --------------------------- */
+
+  get a11y() {
+    if (!this.flags.a11y) this.flags.a11y = { ...A11Y.defaults };
+    for (const k of Object.keys(A11Y.defaults)) {
+      if (this.flags.a11y[k] === undefined) this.flags.a11y[k] = A11Y.defaults[k];
+    }
+    return this.flags.a11y;
+  }
+
+  setA11y(key, value) {
+    const a = this.a11y;
+    if (!(key in A11Y.defaults)) return a;
+    a[key] = value;
+    this.save();
+    this.emit('a11y', a);
+    return a;
+  }
+
   /* ------------------------------- lencana ------------------------------- */
 
   /** Semua lencana + status didapat + progres mentah untuk panel. */
@@ -680,7 +1162,7 @@ export class GameState {
 
   workShift(hardWork = true) {
     this.career.shiftsWorked += 1;
-    const perShift = this.careerInfo.salary / 22;
+    const perShift = (this.careerInfo.salary * (this.flags.rehirePct || 1)) / 22;
     const bonus = hardWork ? perShift * 0.12 : perShift * 0.04;
     this.earn(perShift + bonus, 'Gaji harian');
     this.stats.energy = clamp(this.stats.energy - 22);
@@ -716,6 +1198,7 @@ export class GameState {
     this.career.level += 1;
     this.career.performance = Math.max(0, this.career.performance - 22);
     this.career.promotedAt = this.day;
+    this.flags.rehirePct = 1;          // masa percobaan selesai saat naik jabatan
     this.stats.mood = clamp(this.stats.mood + 16);
     this.pushNote(`Naik jabatan: ${next.title}!`);
     this.checkAchievements();

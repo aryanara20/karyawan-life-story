@@ -214,6 +214,12 @@ export const CHARACTER_PRESETS = {
   warga1: { name: 'Warga', female: true, height: 1.57, skin: 0xe6b184, hair: 0x3a2419, hairStyle: 'long', shirt: 0xc85f4f, pants: 0x6d7f8f, sleeve: 'short', skirt: true },
   warga2: { name: 'Warga', height: 1.71, skin: 0xcf9a6b, hair: 0x241a16, hairStyle: 'peci', shirt: 0x6f9c63, pants: 0x3f4754, sleeve: 'long' },
   warga3: { name: 'Warga', female: true, height: 1.62, skin: 0xefc7a1, hair: 0x2b2018, hairStyle: 'hijab', hijab: 0x8fb89a, shirt: 0xe4b45a, pants: 0x6d7f8f, sleeve: 'long', skirt: true },
+  // gelombang E: kolektor pinjaman. Jaket kulit, kacamata, badan lebar.
+  togar: {
+    name: 'Bang Togar', height: 1.79, skin: 0xc08a5c, hair: 0x14100e, hairStyle: 'short',
+    shirt: 0x2a2220, vest: 0x171310, pants: 0x39424f, sleeve: 'long',
+    glasses: true, watch: true, build: 1.16, belt: true,
+  },
   petani: { name: 'Pak Tani', height: 1.66, skin: 0xb87a4c, hair: 0x2b2320, hairStyle: 'cap', cap: 0xd8c08a, shirt: 0x8a8a5a, pants: 0x4a4038, sleeve: 'rolled', build: 1.02, moustache: true, beard: true },
 };
 

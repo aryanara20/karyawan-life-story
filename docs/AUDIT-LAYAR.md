@@ -47,9 +47,14 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | epilog 10 tahun | otomatis setelah tidur di hari ke-3.600, atau menu | `epilog.js` | `paintEndingScene()` — atap kos saat senja, siluet kota | Empat bab dibuka satu per satu (kerja, rumah, keluarga, kota) → penutup + 6 angka → *lanjut main* / *mulai cerita baru* |
 | kabar harian (12 kejadian) | hotspot 📨 di kamar (saat ada kabar), app HP 📨 Kabar | `kejadian.js` | pelukis yang sudah ada sesuai `EVENTS.painter` (ruang tamu, warung, sungai, taman, masjid, klinik, sawah, dapur) | Kartu `.ev-card`: judul + tempat + teks + 2–3 pilihan (klik / **1–3** / Spasi-Enter) → kartu hasil `Lanjut`; `state.applyEvent()` menulis efek & riwayat |
 
+| kolektor (Bang Togar) | hotspot 🕶️ di depan kos saat ada tunggakan | `debt.js` | `paintKolektorScene()` — pagar kos malam, Togar merokok, motor | Tiga pilihan: bayar / tempo 2 hari / diamkan (penyitaan); nominal pokok, cicilan, denda tampil di kartu |
+| PHK | otomatis setelah tidur saat `checkLayoff()` kena, atau dari panel Karier | `phk.js` | `paintPhkScene()` — ruang HRD sore, meja, map berkas | Pesangon 3 hari upah / surat referensi (+rep) / diam; sesudahnya `flags.fired`, lamar lagi lewat loket |
+| pasar malam | hotspot 🎪 di alun-alun hari ke-25 (17.00–23.00) | `pasarmalam.js` | `paintMarketScene()` — bianglala, tenda lampu, gerobak | Karcis Rp15 rb + tiga stan mini-gim (cincin/tambang/kartu), hadiah Rp60 rb, jackpot Rp150 rb |
+| lomba 17-an | hotspot 🇮🇩 di lapangan hari ke-17 (07.00–11.00) | `lomba17.js` | `paintLombaScene()` — gapura, bunting, tiang pinang, karung | Tiga lomba (karung/pinang/kerupuk); juara 1/2/3 dari skor, hadiah uang + reputasi + mood |
+
 Empat panel (bukan layar penuh) melengkapi catatan: **📔 Harian** (`harian.js`,
 halaman per hari + ilustrasi `paintDiaryScene()`), **📷 Album** (`album.js`, foto
-wajib + jepretan), **🏅 Lencana** (`lencana.js`, 24 pencapaian), dan tombol **📷**
+wajib + jepretan), **🏅 Lencana** (`lencana.js`, 30 pencapaian), dan tombol **📷**
 di kepala setiap layar adegan di atas (memotret latar yang sedang tampil).
 
 Kabar harian sengaja **meminjam pelukis ruangan** (`homeStatic`,
@@ -180,6 +185,15 @@ bergaya kartun: memancing, makan, meja kerja, bantu masak, susun stok, berkebun,
 periksa, kencan, santai, ibadah, dan bantu guru. Yang tersisa di §4 (no. 9–14:
 belanja, ngobrol, ngopi, tidur, belajar, lihat lahan) tetap diputuskan **tidak**
 perlu layar penuh — panel dan dialog yang ada sudah pas untuk pekerjaan itu.
+
+**Gelombang E ("kota yang menagih") menambah empat layar tanpa menyentuh
+kandidat no. 9–14.** Yang dijual bukan kegiatan baru, melainkan **tekanan**:
+pinjaman bank dengan bunga & denda (kolektor yang datang sendiri), PHK yang
+benar-benar memutus gaji, dan dua acara kota berkala yang hanya bisa dimainkan
+pada hari-H. Keempatnya memakai `openScene()` + pelukis baru, jadi tombol 📷 dan
+pola `aborted` tetap berlaku. Panel aksesibilitas (`akses.js`) bukan layar
+adegan — ia panel menu — tapi ia mengubah HUD/ponsel lewat kelas di `<html>`,
+sehingga uji tampilan perlu memeriksa `documentElement.className`, bukan kanvas.
 
 **Yang sebaiknya jangan disentuh:** `belanja`, `ngobrol_*`, `lihat_*`, `ngopi`.
 Mereka sudah bekerja baik sebagai panel/dialog; mengubahnya jadi layar penuh

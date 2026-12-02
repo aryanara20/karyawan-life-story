@@ -113,7 +113,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | --- | --- |
 | `game.js` (1652) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia, gelombang D: `applyWeather/kejadian/openKabar/useItem`. |
 | `state.js` (993) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`, `counts` (penghitung lencana); `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`, gelombang C: `bump/diaryPage/writeDiary/closeDiaryPage/addPhoto/addShot/hasPhoto/lencanaList/checkAchievements/storyEndDay/endingDue/finishStory/epilogue`, gelombang D: `hasUmbrella/readBook/smoke/placePlant/rollEvent/eventToday/applyEvent`. |
-| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `SCHOOL`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`, `JADIAN`, `LAMARAN`, `BIRTHDAY`, `DIARY`, `ALBUM`, `LENCANA` (24 lencana + `test(st)`), `EPILOG`, `WEATHER_FX` (efek cuaca per jam), `EVENTS` (12 kejadian harian + `chance/gapDays/maxLog`). **Semua penyeimbangan angka ada di sini.** |
+| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `SCHOOL`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`, `JADIAN`, `LAMARAN`, `BIRTHDAY`, `DIARY`, `ALBUM`, `LENCANA` (30 lencana + `test(st)`), `EPILOG`, `WEATHER_FX` (efek cuaca per jam), `EVENTS` (12 kejadian harian + `chance/gapDays/maxLog`), gelombang E: `BANK` (3 pinjaman + `lateFee/tempoDays`), `KPR`, `MOTOR`, `KOLEKTOR`, `LAYOFF`, `PASAR`, `LOMBA`, `A11Y`. **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
 | `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
@@ -133,9 +133,14 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
 | `harian.js` (149) | `openHarian(game)` + `diarySummary()`: panel **buku harian** — daftar 60 halaman terakhir di kiri, halaman terpilih di kanan dengan ilustrasi `paintDiaryScene()` (cuaca hari itu), baris jurnal, dan satu kalimat tangan (`state.writeDiary`). |
 | `album.js` (268) | `paintShot()`, `takeMoment(game, id)`, `autoMoments(game)`, `openAlbum(game)`: **album foto** — sembilan momen wajib dilukis ulang dari pelukis adegan (`MOMENT_RECIPES`), plus 8 jepretan manual dari tombol 📷. Semua jalur gagal lembut tanpa Canvas 2D. |
-| `lencana.js` (50) | `openLencana(game)` + `lencanaSummary()`: panel 24 **lencana** (dapat = berwarna, belum = petunjuk abu-abu) dengan bilah progres. |
+| `lencana.js` (50) | `openLencana(game)` + `lencanaSummary()`: panel 30 **lencana** (dapat = berwarna, belum = petunjuk abu-abu) dengan bilah progres. |
 | `epilog.js` (190) | `openEpilog(game)` → `{choice:'lanjut'|'baru', aborted}`: **ending 10 tahun** — `openScene` bertema senja + `paintEndingScene()`, empat bab dibuka satu per satu, lalu *lanjut main* / *mulai cerita baru* (konfirmasi dua kali). Probe `s.epilogProbe()`. |
 | `kejadian.js` (≈300) | `openKejadian(game, ev)` → `{choice, aborted}`: **layar kejadian harian** — `openScene` dengan `painter: ev.painter` (meminjam pelukis yang sudah ada), kartu `.ev-card` berisi judul/tempat/teks dan 2–3 pilihan (klik, tombol **1–3**, Spasi/Enter), lalu kartu hasil `.ev-result` + `[data-finish]`. Probe `s.eventProbe()`. Efek & riwayat tetap di `state.applyEvent()`. |
+| `debt.js` (≈300) | `openKolektor(game)` → `{choice, paid, aborted}` + `debtBox(st)` + `openBank(game)`: **layar Bang Togar** (`openScene` + `paintKolektorScene`, kartu `.ev-card` berisi pokok/cicilan/denda dan tiga pilihan bayar/tempo/diam) dan panel **Bank & Cicilan** (tiga pinjaman, KPR, motor, status cicilan). Aturan uang tetap di `state.settleKolektor()`. Probe `s.debtProbe()`. |
+| `phk.js` (≈250) | `openPhk(game)` → `{choice, severance, aborted}`: layar **Kontrak Diputus** (`paintPhkScene`) dengan tiga pilihan; efek uang/reputasi di `state.applyLayoff()`. Probe `s.phkProbe()`. |
+| `pasarmalam.js` (≈420) | `openPasarMalam(game)` → `{spent, stalls, aborted}`: **pasar malam** bulanan (`paintMarketScene`) — karcis, tiga stan, dan tiga mini-gim (`cincin`, `tambang`, `kartu`). Hadiah dihitung `state.playMarket(id, score)`. Probe `s.pasarProbe()` (+ `startStall`, `finish`). |
+| `lomba17.js` (≈430) | `openLomba(game)` → `{games, best, aborted}`: **lomba 17-an** (`paintLombaScene`) — karung, pinang, kerupuk; skor → juara 1/2/3 lewat `state.playLomba(id, score)`. Probe `s.lombaProbe()` (+ `startGame`, `finish`, `miniProbe`). |
+| `akses.js` (≈120) | `applyA11y(st)`, `systemMotionPref()`, `openAkses(game)`, `wireAria(ui)`: panel **♿ Aksesibilitas** (kontras, kurangi gerak, tombol besar, skala UI 1,0–1,3) + `role`/`aria-live` pada HUD, panel, dialog, overlay. |
 | `desktop.js` (≈830) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle, dan `paintRoom()`/`startRoom()` yang melukis latar meja (`paintDeskScene`) di kanvas `.desk-room`. |
 
 ### Alat (`tools/`)
@@ -982,6 +987,48 @@ menggambar pot di kiri ruangan. Nilai itu **wajib** ikut kunci cache lapisan
 (`home-${tier}-${lookKey}-${kidKey}-${hb}-${plants}`); kalau lupa, pot baru tidak
 muncul sampai cache dibuang.
 
+### 6.6i Utang, PHK, acara kota, & aksesibilitas (gelombang E)
+
+Empat modul layar baru memakai kerangka yang sama seperti `kejadian.js`:
+`openScene()` + satu pelukis di `sceneShell.js` + kartu `.ev-card`, dan
+`miniProbe` supaya bisa diuji tanpa menunggu animasi.
+
+**Utang (`debt.js`).** Dua sumber kebenaran: `state.loan` / `state.kpr`
+(`{pokok, total, perDay, days, paid, late, dueDay}`) dan `state.chargeDebt()`
+yang dipanggil `onNewDay()`. Yang perlu diingat:
+
+- cicilan yang tidak terbayar **tidak** dihapus; ia menambah `late` dan
+  `debtLate()` mengembalikan hari terlambat (dipakai denda 3%/hari dan
+  `kolektorToday()`);
+- `settleKolektor(id)` menerima `bayar`/`tempo`/`diam`. `diam` menyita satu
+  barang (yang termahal) lalu menyisakan uang ≤ Rp 50.000;
+- `worstDebt()` dipakai Dompet, `debtBox()` hanya menggambar, dan
+  `debtDue(kind)` untuk pertanyaan "masih ada tagihan hari ini?";
+- Bang Togar adalah NPC biasa (`npcs.add('togar', …)`) yang jamnya diganti
+  `game.syncKolektorNpc()` tiap 30 frame: `[6.5, 21]` saat ada tunggakan,
+  `[25, 25]` (jam mustahil) saat lunas. **Jangan** menyembunyikan rig langsung
+  — `NPCManager.update()` menghitung ulang `visible` dari jam.
+
+**PHK (`phk.js`).** `state.checkLayoff()` mengembalikan id alasan atau `null`;
+`applyLayoff()` menulis `flags.fired`, memotong gaji, menurunkan level, dan
+memberi pesangon sesuai pilihan. Syarat kembali: `canRehire()` (3 hari + rep
+≥ 30) lalu `rehire()` → `flags.rehirePct = 0.9`. `applyTask()` **wajib**
+mengalikan upah dengan `flags.rehirePct` supaya masa percobaan terasa.
+
+**Acara kota (`pasarmalam.js`, `lomba17.js`).** Keduanya membaca hari & jam
+dari `PASAR`/`LOMBA` (`marketOpen()`, `lombaOpen()`), dan hotspot-nya disisipkan
+`cityHotspots()` hanya saat `…Open() && !…Done()`. Skor mini-gim selalu
+diteruskan ke `state.playMarket(id, s)` / `state.playLomba(id, s)` — modul
+layar tidak boleh menyentuh `stats` sendiri. `counts.market`/`counts.lomba`
+menyimpan berapa kali acara diikuti (lencana).
+
+**Aksesibilitas (`akses.js`).** Setelan disimpan di `state.a11y`
+(`text`, `contrast`, `motion`, `bigtouch`), lalu `applyA11y()` memasang kelas
+di `<html>` dan `--ui-scale` untuk `zoom`. CSS-nya ada di `index.html`
+(blok "aksesibilitas"); `wireAria(ui)` dipanggil sekali saat boot. Uji tanpa
+peramban cukup dengan `game.state.setA11y('contrast', true)` lalu periksa
+`document.documentElement.className`.
+
 ### 6.7 Menambah aplikasi ponsel
 
 Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi
@@ -1063,6 +1110,12 @@ langsung di `stage.js`.
 | Kejadian yang sama muncul tiap hari | `when: () => true` membuat kejadian itu selalu memenuhi syarat. Beri syarat minimal (`st.day > 2`) dan biarkan `rollEvent()` memilih yang belum pernah muncul. |
 | Pot tanaman tidak muncul di ruangan | `plants` harus ikut kunci cache lapisan `home-…-${plants}`; tanpa itu `paintWithLayer()` mengembalikan lapisan lama. |
 | Tombol barang di Tas tidak melakukan apa-apa | Panel memakai `game.useItem(id)`; kalau hanya `state.consume(id)` yang dipanggil, barang ber-`use` (buku/rokok/tanaman) tidak punya efek. |
+| Layar adegan E tidak pernah selesai / harness menggantung | `openKolektor()`, `openPhk()`, `pasarMalam()`, `lomba17()` mengembalikan Promise yang baru selesai setelah pemain memilih. Di harness **jangan** `await game.phkScene()`; simpan promise-nya, klik pilihan, baru `await`. |
+| Probe mini-gim selalu 0 | `miniProbe()` mengembalikan objek snapshot. Pakai getter (`get taps() { return taps; }`) atau panggil ulang `miniProbe()` setelah mengetuk. |
+| Bang Togar tetap hilang walau ada tunggakan | Jam NPC diatur `syncKolektorNpc()` (tiap 30 frame). Di uji, panggil `game.syncKolektorNpc()` langsung; jangan set `npc.visible` manual. |
+| Denda utang terasa tidak masuk akal | `debtLate()` menghitung **hari** telat, bukan menit; denda = `round(perDay * BANK.lateFee)` per hari telat, ditagih sekali saat `chargeDebt()`. |
+| Kartu dialog menutupi wajah tokoh di pelukis E | Kartu `.ev-card` menempati ±40% kiri layar. Tokoh utama digambar di `w * 0.53` (Togar) dan objek penting dijauhkan dari 0–0,45 `w`. |
+| `zoom` CSS membuat HUD melebar keluar layar | `--ui-scale` hanya dipakai `#hud`, `#panel`, `#dialog`, `.overlay-inner`, `.phone`; jangan di `body` (kanvas 3D ikut mengecil dan hit-test meleset). |
 | `state.counts` hilang setelah memuat simpanan lama | `counts` disimpan terpisah dari `stats` dan di-`Object.assign` saat `load()`; pembacanya wajib memakai `st.counts?.fish ?? 0`, bukan `st.counts.fish`. |
 
 ---

@@ -2434,6 +2434,100 @@ body.stick-on .map-card { bottom: 162px; }
 .btn.danger { background: #ffded6; border-color: #8b2f1c; color: #8b2f1c; }
 .btn.picked { opacity: .8; }
 
+/* ---------------------- gelombang "kota yang menagih" ---------------------- */
+/* pinjaman, PHK, pasar malam, lomba 17-an, aksesibilitas                 */
+
+/* ringkasan angka di kartu kejadian (debt, PHK, stan) */
+.debt-box {
+  display: flex; flex-direction: column; gap: 3px; margin: 8px 0 10px;
+  padding: 8px 10px; border-radius: 10px;
+  background: rgba(43, 26, 16, .05); border: 1.5px dashed rgba(43, 26, 16, .22);
+}
+.debt-box > div { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: rgba(43, 26, 16, .72); }
+.debt-box b { font-size: 11.5px; color: #2b1a10; }
+
+/* daftar stan / lomba */
+.stall-grid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 9px; }
+.stall-card {
+  display: flex; align-items: center; gap: 9px; padding: 7px 9px;
+  border-radius: 11px; background: #fffaf0; border: 2px solid rgba(43, 26, 16, .3);
+  box-shadow: 2px 3px 0 rgba(43, 26, 16, .14);
+}
+.stall-card.done { opacity: .55; box-shadow: none; }
+.stall-icon { font-size: 20px; flex: none; width: 26px; text-align: center; }
+.stall-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.stall-body b { font-size: 12px; }
+.stall-body .dim { font-size: 10px; line-height: 1.35; }
+.stall-cost { font-size: 10px; font-weight: 800; color: var(--terra); }
+
+/* permainan mini di dalam kartu */
+.mini-wrap { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
+.mini-track {
+  position: relative; height: 26px; border-radius: 9px; overflow: hidden;
+  background: rgba(43, 26, 16, .1); border: 2px solid rgba(43, 26, 16, .35);
+}
+.mini-track.tall { height: 120px; }
+.mini-zone {
+  position: absolute; left: 38%; right: 38%; top: 0; bottom: 0;
+  background: rgba(217, 161, 59, .4); border-left: 2px dashed rgba(120, 80, 30, .5); border-right: 2px dashed rgba(120, 80, 30, .5);
+}
+.mini-zone.narrow { left: 34%; right: 34%; }
+.mini-marker {
+  position: absolute; top: -3px; bottom: -3px; left: 50%; width: 5px; margin-left: -2.5px;
+  background: var(--terra); border-radius: 3px; box-shadow: 0 0 0 2px rgba(255, 250, 240, .8);
+}
+.mini-track.tall .mini-marker { left: 0; right: 0; width: auto; margin: 0; height: 5px; top: 50%; bottom: auto; }
+.mini-bar { height: 14px; border-radius: 8px; overflow: hidden; background: rgba(43, 26, 16, .12); border: 2px solid rgba(43, 26, 16, .3); }
+.mini-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d9a13b, #c0483c); transition: width .08s linear; }
+.mini-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: rgba(43, 26, 16, .65); font-weight: 700; }
+.mini-cards { display: flex; gap: 8px; justify-content: center; }
+.mini-card {
+  width: 62px; height: 86px; border-radius: 10px; cursor: pointer; font-size: 26px;
+  background: #fffaf0; border: 2.5px solid rgba(43, 26, 16, .35);
+  box-shadow: 2px 3px 0 rgba(43, 26, 16, .2); color: #2b1a10;
+  display: grid; place-items: center; transition: transform .12s;
+}
+.mini-card.show { background: #fff3d6; }
+.mini-card.heart { border-color: #b23b3b; color: #b23b3b; }
+.mini-card:hover:not(:disabled) { transform: translateY(-2px); }
+.mini-card:disabled { cursor: default; }
+
+/* aksesibilitas */
+:root { --ui-scale: 1; }
+#hud, #panel, #dialog, #overlay .overlay-inner, .phone { zoom: var(--ui-scale); }
+html.a11y-contrast { --ink: #12100e; --terra: #8a2f18; }
+html.a11y-contrast .panel,
+html.a11y-contrast .dialog,
+html.a11y-contrast .phone,
+html.a11y-contrast .ev-card,
+html.a11y-contrast .hud-card {
+  background: #fffdf6 !important; border-color: #12100e !important;
+  box-shadow: 0 0 0 2px #12100e !important; color: #12100e;
+}
+html.a11y-contrast .dim,
+html.a11y-contrast .ev-choice-note,
+html.a11y-contrast .stall-body .dim { color: #2b2622 !important; }
+html.a11y-contrast .btn { border: 2px solid #12100e; font-weight: 800; }
+html.a11y-contrast .ev-choice { border-color: #12100e; }
+html.a11y-contrast .scene-bg { filter: saturate(.9) contrast(1.08); }
+html.a11y-nomotion *,
+html.a11y-nomotion *::before,
+html.a11y-nomotion *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+html.a11y-nomotion .scene-bg { animation: none !important; }
+html.a11y-bigtouch .btn,
+html.a11y-bigtouch .ev-choice,
+html.a11y-bigtouch .stall-card button,
+html.a11y-bigtouch #hud-actions button,
+html.a11y-bigtouch .phone .app { min-height: 44px; min-width: 44px; }
+.btn:focus-visible,
+.ev-choice:focus-visible,
+.mini-card:focus-visible,
+.tab-btn:focus-visible,
+#hud-actions button:focus-visible,
+.phone .app:focus-visible {
+  outline: 3px solid #1d6fb8; outline-offset: 2px;
+}
+
 /* ---------------------- gelombang "dunia hidup" ---------------------- */
 /* kejadian harian, kabar, barang yang bisa dipakai                     */
 

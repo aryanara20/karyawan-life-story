@@ -5,10 +5,11 @@ benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termas
 gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
 butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
 
-Status sekarang: 52 modul, satu berkas `dist/` ±2,5 MB, seluruh sistem inti
-(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 18 adegan
-layar penuh, buku harian, album foto, 22 lencana, epilog 10 tahun) jalan dan
-lolos `tools/check.mjs`.
+Status sekarang: 57 modul, satu berkas `dist/` ±2,7 MB, seluruh sistem inti
+(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 22 adegan
+layar penuh, buku harian, album foto, 30 lencana, epilog 10 tahun, utang/KPR +
+kolektor, PHK, pasar malam, lomba 17-an, aksesibilitas) jalan dan lolos
+`tools/check.mjs`.
 
 ---
 
@@ -31,7 +32,7 @@ lolos `tools/check.mjs`.
 | ~~P1-3~~ | ~~**Cuaca tidak menyentuh mekanik**~~ | **SELESAI** — `WEATHER_FX` (`data.js`) + `game.applyWeather()` | Hujan: jalan 0,84× (0,96× dengan payung), mood −3 & energi −2 per jam di luar ruangan. HUD menampilkan 🌂 saat payung bekerja. |
 | ~~P1-4~~ | ~~**Dunia tanpa kejadian**~~ | **SELESAI** — `EVENTS` (`data.js`) + `state.rollEvent()` + `kejadian.js` | 12 kabar harian dengan 2–3 pilihan berakibat; muncul ±separuh hari, dicatat di panel 📨 Kabar dan lencana *Warga yang Hadir*. |
 | ~~P1-5~~ | ~~**Barang tanpa fungsi**~~ | **SELESAI** — `ITEMS[].use` + `game.useItem()` | Buku bisa dibaca (+1,5 performa/hari), rokok punya kebiasaan, tanaman ditanam (pot muncul di ruangan, +1 mood/hari), payung bekerja otomatis. |
-| P1-6 | **Ekonomi lurus** | Tidak ada utang/cicilan, tidak ada transport (selalu jalan kaki), tidak ada pasar yang berubah harga | Tidak ada tekanan jangka panjang setelah gaji stabil. |
+| ~~P1-6~~ | ~~**Ekonomi lurus**~~ | **SELESAI** — `BANK`/`KPR`/`MOTOR` (`data.js`), `state.chargeDebt()`/`settleKolektor()`, `debt.js` | Tiga pinjaman berbunga + denda 3%/hari, KPR 48 jt (DP 20%, 360 hari), kolektor **Bang Togar** yang datang sendiri saat menunggak, dan motor Rp7,5 jt (jalan ×1,55, bensin Rp20 rb/7 hari). |
 
 ---
 
@@ -64,15 +65,19 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
    sembilan momen wajib yang dipotret sendiri game (`takeMoment`/`autoMoments`):
    kencan pertama, jadian, lamaran, nikah, anak pertama, ulang tahun, rumah,
    promosi, epilog.
-7. **Pasar malam bulanan** — satu malam tiap 30 hari di alun-alun: 3 stan
-   mini-gim lama (lempar cincin, tarik tambang, tebak kartu) + jajanan.
-8. **Lomba 17 Agustus** — tiap 12 bulan: lomba balap karung (tap cepat),
-   panjat pinang (timing), hadiah uang + reputasi.
-9. **Utang & KPR** — aplikasi "Dompet" menambah pinjaman bank: Rp10 jt
-   (bunga 10%, cicilan 3 bulan). Kunci untuk beli rumah tanpa menunggu 6 bulan
-   main. Risiko: reputasi turun kalau menunggak.
-10. **Transport** — beli motor Rp8 jt: kecepatan jalan ×1,6 dan energi tidak
-    terkikis saat berpindah jauh; bensin Rp20 rb/minggu.
+7. ~~**Pasar malam bulanan**~~ — **SELESAI** (`pasarmalam.js`): hari ke-25
+   tiap bulan, 17.00–23.00; karcis Rp15 rb, tiga stan (lempar cincin, tarik
+   tambang, tebak kartu), hadiah Rp60 rb, jackpot Rp150 rb.
+8. ~~**Lomba 17 Agustus**~~ — **SELESAI** (`lomba17.js`): hari ke-17 pagi di
+   lapangan; balap karung, panjat pinang, makan kerupuk; juara 1/2/3 = uang +
+   reputasi + mood, plus lencana **Juara 17-an**.
+9. ~~**Utang & KPR**~~ — **SELESAI** (`debt.js` + `BANK`/`KPR`): tiga pinjaman
+   (2/5/10 jt, bunga 12–18%), denda 3%/hari, tempo 2 hari, penyitaan barang
+   kalau didiamkan; KPR Rp48 jt (DP 20%, 360 hari) langsung memberi rumah.
+   Kolektor **Bang Togar** berdiri di depan kos selama ada tunggakan.
+10. ~~**Transport**~~ — **SELESAI** (`MOTOR` + `game.motorFactor()`): motor
+    Rp7,5 jt di aplikasi Bank, jalan kota ×1,55, bensin Rp20 rb tiap 7 hari;
+    tanpa bensin ×0,82.
 
 ### 3.3 Besar (satu gelombang penuh)
 
@@ -80,7 +85,7 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
     (`state.storyEndDay`) membuka adegan senja di atap kos lama; epilog disusun
     dari karier, rumah, keluarga, dan kota dalam empat bab, lalu "lanjut main"
     (tahun ke-11) atau "mulai cerita baru" (simpanan dihapus).
-12. ~~**Pencapaian**~~ — **SELESAI** (`lencana.js`): 22 lencana (Gaji Pertama,
+12. ~~**Pencapaian**~~ — **SELESAI** (`lencana.js`): 30 lencana (Gaji Pertama,
     Manajer Operasional, Tiga Anak, Kolektor Ikan, Rajin Ibadah, Sepuluh Tahun,
     …) sebagai aplikasi ponsel, diperiksa tiap pergantian hari.
 13. ~~**Suara prosedural**~~ — **sudah ada** (`audio.js`): satu pad ambient per
@@ -139,13 +144,22 @@ Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
    10 tahun + pencapaian (P0-2, gimmick 1, 6, 11, 12).~~ **Selesai** — empat
    aplikasi ponsel (`harian.js`, `album.js`, `lencana.js`) + `epilog.js`;
    lihat README "Buku harian, album, dan lencana" dan `docs/PENGEMBANGAN.md`
-   §6.6g. Sisa yang belum disentuh dari daftar ini: pasar malam, lomba 17-an,
-   utang & KPR, transport.
+   §6.6g.
 4. ~~**Gelombang D — "dunia hidup"**: payung hujan (P1-3) + barang berfungsi
    (P1-5) + kejadian harian & kucing kos (P1-4, gimmick 2–3).~~ **Selesai** —
    `WEATHER_FX`, `ITEMS[].use`, `EVENTS` + `kejadian.js`, pot tanaman di
    ruangan; lihat README "Cuaca yang menusuk, barang yang hidup, kabar dari
    tetangga" dan `docs/PENGEMBANGAN.md` §6.6h.
 
+5. ~~**Gelombang E — "kota yang menagih"**: utang & KPR + kolektor (P1-6,
+   gimmick 9), transport (gimmick 10), pasar malam (gimmick 7), lomba 17-an
+   (gimmick 8), plus panel aksesibilitas.~~ **Selesai** — `debt.js`, `phk.js`
+   (PHK benar-benar memutus gaji, `flags.fired` sekarang hidup), `pasarmalam.js`,
+   `lomba17.js`, `akses.js` + empat pelukis baru di `sceneShell.js`; lihat
+   README "Utang, kolektor, dan PHK" / "Pasar malam & 17-an" / "Aksesibilitas"
+   dan `docs/PENGEMBANGAN.md` §6.6i.
+
 Gelombang B dan C saling menguatkan: adegan nikah & anak jadi halaman buku
-harian dan foto album, dan semuanya bermuara di epilog 10 tahun.
+harian dan foto album, dan semuanya bermuara di epilog 10 tahun. Gelombang D
+membuat dunia bergerak sendiri; gelombang E membuatnya **menagih** — cicilan
+jatuh tempo, kontrak bisa diputus, dan kota punya dua malam yang ditunggu.

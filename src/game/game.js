@@ -39,11 +39,17 @@ import { openAlbum, autoMoments, takeMoment, albumSummary } from './album.js';
 import { openLencana, lencanaSummary } from './lencana.js';
 import { openEpilog } from './epilog.js';
 import { openKejadian } from './kejadian.js';
+import { openKolektor } from './debt.js';
+import { openPhk } from './phk.js';
+import { openPasarMalam } from './pasarmalam.js';
+import { openLomba17 } from './lomba17.js';
+import { applyA11y, openAkses, systemMotionPref, wireAria } from './akses.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
   MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
   WEDDING, HOME, DATE_LOOKS, ONBOARDING, AUTOSAVE,
   JADIAN, LAMARAN, BIRTHDAY, WEATHER_FX, EVENTS,
+  BANK, KPR, MOTOR, KOLEKTOR, LAYOFF, PASAR, LOMBA,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -62,6 +68,9 @@ const ACTION_LABEL = {
   ngobrol_warga: 'Ngobrol', ngobrol_selly: 'Ngobrol dengan Selly', ngobrol_pasar: 'Ngobrol dengan Pedagang',
   lihat: 'Lihat', keluar_dalam: 'Keluar', rumah: 'Pulang ke Rumah',
   ulangtahun: 'Rayakan Ulang Tahun', kejadian: 'Tanggapi kabar',
+  kolektor: 'Hadapi Bang Togar', pasar_malam: 'Masuk pasar malam',
+  lomba17: 'Ikut lomba 17-an', lamar_kerja: 'Lamar kerja lagi',
+  bank: 'Bank & cicilan',
 };
 
 export class Game {
@@ -156,6 +165,14 @@ export class Game {
     this.minimap = new MiniMap(this.ui.mapCanvas, { size: window.innerWidth < 760 ? 96 : 148, span: 52 });
     this.minimapTick = 0;
 
+    // gelombang E: preferensi aksesibilitas (sekali di awal, lalu dari menu)
+    if (!this.state.flags.a11y) this.state.setA11y('motion', systemMotionPref());
+    applyA11y(this.state);
+    wireAria(ui);
+    // Bang Togar hanya tampil kalau ada tunggakan (dinyalakan syncKolektorNpc)
+    this.npcs.add('togar', 'togar', {
+      x: -26.6, z: 19.4, place: 'kos', hour: [25, 25], name: 'Bang Togar', wander: 0.9,
+    });
     ui.setLoading(0.85, 'Menyiapkan buku harian…');
     await raf();
     this.buildLabels();
@@ -470,6 +487,12 @@ export class Game {
         if (this.state.endingDue() && !this.sceneScreen) {
           this.ui.toast('Sepuluh tahun sudah lewat. Tidur untuk menutup cerita.', 'ok');
         }
+        // PHK pagi ini, atau Bang Togar mengetuk pintu
+        setTimeout(() => {
+          if (this.sceneScreen || this.modalOpen) return;
+          if (this.state.flags.severancePending) this.phkScene();
+          else if (this.state.kolektorToday()) this.kolektorScene();
+        }, 1400);
       }
       if (type === 'stat' && payload.key === 'health' && payload.value < 25) {
         this.ui.toast('Kesehatanmu rendah. Cari klinik atau istirahat.', 'bad');
@@ -548,6 +571,7 @@ export class Game {
     // HUD
     this.state.weather = { id: wx.id, name: wx.name, icon: wx.icon };
     if (this.frame % 6 === 0) this.ui.sync(state, wx);
+    if (this.frame % 30 === 0) this.syncKolektorNpc();
     if (this.frame % 12 === 0) {
       this.ui.setHint(this.currentHint());
       this.ui.syncNotes(state.notes);
@@ -607,7 +631,7 @@ export class Game {
     const outdoor = !this.inside && !this.closeUp && !this.desktop && !this.sceneScreen;
     const umbrella = state.hasUmbrella();
     const eff = wx.id === 'hujan' && umbrella ? WEATHER_FX.hujanPayung : fx;
-    this.player.speedMul = outdoor ? eff.walk : 1;
+    this.player.speedMul = (outdoor ? eff.walk : 1) * (outdoor ? state.motorFactor() : 1);
     // kalau payung baru dibeli (atau cuaca berganti), catatan boleh muncul lagi
     const sig = `${wx.id}|${umbrella}`;
     if (this.wetSig !== sig) {
@@ -764,6 +788,7 @@ export class Game {
 
   /* ====================================================================== */
   async talkToNpc(npc) {
+    if (npc.id === 'togar') return this.kolektorScene();
     this.player.faceTowards(npc.pos.x, npc.pos.z);
     npc.anim.lookAt(new THREE.Vector3(this.player.pos.x, 1.55, this.player.pos.z), 1);
     if (npc.candidate) return this.talkToCandidate(npc.candidate, npc);
@@ -1260,6 +1285,11 @@ export class Game {
       case 'rumah': return this.pulang();
       case 'ulangtahun': return this.ulangTahun();
       case 'kejadian': return this.kejadian();
+      case 'kolektor': return this.kolektorScene();
+      case 'pasar_malam': return this.pasarMalam();
+      case 'lomba17': return this.lomba17();
+      case 'lamar_kerja': return this.lamarKerja();
+      case 'bank': return this.openBank();
       case 'bantu_guru': return this.bantuGuru(hs);
       case 'belajar': {
         state.bump('study');
@@ -1352,6 +1382,247 @@ export class Game {
     }
   }
 
+  /* ==================================================================== */
+  /*  Gelombang E: kolektor, PHK, bank, pasar malam, lomba, aksesibilitas  */
+  /* ==================================================================== */
+
+  /**
+   * Bang Togar menagih. Dipanggil dari hotspot, dari NPC-nya, dan otomatis
+   * pagi hari kalau cicilan lewat (`state.kolektorToday()`).
+   */
+  async kolektorScene() {
+    if (this.sceneScreen || this.desktop) return null;
+    const state = this.state;
+    if (!state.worstDebt()) {
+      return this.ui.say(KOLEKTOR.name, 'Dia tidak menemukan namamu di buku catatannya. “Salah orang, Bang.”', KOLEKTOR.icon);
+    }
+    this.pause(true);
+    const r = await openKolektor(this);
+    this.pause(false);
+    if (r && !r.aborted) {
+      this.ui.sync(state);
+      if (r.action === 'tempo') this.ui.toast('Dua hari tanpa Bang Togar. Manfaatkan.', '');
+    }
+    return r;
+  }
+
+  /** Surat PHK: dibuka otomatis pagi hari (`severancePending`), atau dari menu karier. */
+  async phkScene() {
+    if (this.sceneScreen || this.desktop) return null;
+    const state = this.state;
+    if (!state.flags.severancePending) {
+      if (state.flags.fired) {
+        return this.ui.say('Pak Zukerbek', 'Kamu sudah tidak bekerja di sini. Lamar lagi lewat kantor kalau mau.', '👔');
+      }
+      return null;
+    }
+    this.pause(true);
+    const r = await openPhk(this);
+    this.pause(false);
+    this.ui.sync(state);
+    if (r && !r.aborted) this.ui.toast('Kamu sekarang menganggur. Karier bisa dilamar ulang dari ponsel.', 'bad');
+    return r;
+  }
+
+  /** Pasar malam bulanan (hari ke-25, 17.00–23.00). */
+  async pasarMalam() {
+    if (this.sceneScreen || this.desktop) return null;
+    const state = this.state;
+    if (!state.marketOpen()) {
+      if (state.marketDay()) return this.ui.say('Penjaga Pasar', 'Pasar malam buka nanti malam, setelah magrib.', '🎪');
+      return this.ui.say('Alun-Alun', 'Pasar malam hanya ada satu malam tiap bulan — tanggal 25.', '🎪');
+    }
+    if (state.marketDone()) return this.ui.say('Penjaga Pasar', 'Kamu sudah keliling tadi. Besok alun-alun kembali sepi.', '🎪');
+    this.pause(true);
+    const r = await openPasarMalam(this);
+    this.pause(false);
+    this.ui.sync(state);
+    return r;
+  }
+
+  /** Lomba 17-an (hari ke-17, 07.00–11.00). */
+  async lomba17() {
+    if (this.sceneScreen || this.desktop) return null;
+    const state = this.state;
+    if (!state.lombaOpen()) {
+      if (state.lombaDay()) return this.ui.say('Pak RT', 'Lomba mulai jam tujuh pagi. Datang lebih awal, biar dapat barisan depan.', '🇮🇩');
+      return this.ui.say('Pak RT', 'Lomba 17-an cuma tanggal 17 tiap bulan. Catat di kalender.', '🇮🇩');
+    }
+    if (state.lombaDone()) return this.ui.say('Pak RT', 'Lomba hari ini sudah selesai. Terima kasih sudah ikut meramaikan.', '🇮🇩');
+    this.pause(true);
+    const r = await openLomba17(this);
+    this.pause(false);
+    this.ui.sync(state);
+    return r;
+  }
+
+  /** Melamar kerja lagi setelah PHK (butuh jeda + reputasi). */
+  async lamarKerja() {
+    const state = this.state;
+    if (!state.flags.fired) {
+      return this.ui.say('HRD', 'Kamu masih tercatat sebagai karyawan di sini.', '👔');
+    }
+    const c = state.canRehire();
+    if (!c.ok) return this.ui.say('HRD', c.msg, '👔');
+    const idx = await this.ui.dialog({
+      name: 'HRD · PT Saranjana Jaya',
+      sub: 'Lamaran kerja',
+      icon: '👔',
+      text: `“Kami lihat namamu pernah di sini.” Gaji awal masa percobaan 90%, performa direset ke 32. Reputasimu sekarang ${Math.round(state.stats.reputation)}.`,
+      choices: [{ label: 'Kirim lamaran', primary: true }, { label: 'Nanti dulu' }],
+    });
+    if (idx !== 0) return null;
+    const r = state.rehire();
+    this.ui.toast(r.ok ? r.msg : r.msg, r.ok ? 'ok' : 'bad');
+    this.ui.sync(state);
+    return r;
+  }
+
+  /** Panel acara kota: pasar malam & lomba 17-an + jadwal bulan ini. */
+  openAcara() {
+    if (this.desktop || this.sceneScreen) return;
+    const state = this.state;
+    const market = PASAR;
+    const lomba = LOMBA;
+    const body = this.ui.panel('Acara Kota', `
+      <div class="money-grid">
+        <div class="money-box"><span>Hari ini</span><b>Hari ${state.day}</b><span>tanggal ${((state.day - 1) % 30) + 1}</span></div>
+        <div class="money-box"><span>Pasar malam</span><b>tgl ${market.dayOfMonth}</b><span>${market.hourStart}.00–${market.hourEnd}.00 · karcis ${rupiah(market.ticket)}</span></div>
+        <div class="money-box"><span>Lomba 17-an</span><b>tgl ${lomba.dayOfMonth}</b><span>${lomba.hourStart}.00–${lomba.hourEnd}.00 · gratis</span></div>
+        <div class="money-box"><span>Stan malam ini</span><b>${market.stalls.length}</b><span>cincin, tambang, kartu</span></div>
+      </div>
+      <div class="stall-grid" style="margin-top:10px">
+        <div class="stall-card">
+          <span class="stall-icon">🎪</span>
+          <div class="stall-body"><b>Pasar Malam</b>
+            <span class="dim">${state.marketOpen() && !state.marketDone() ? 'Buka sekarang — bianglala sudah berputar.' : state.marketDay() ? 'Nanti malam, setelah magrib.' : 'Satu malam tiap bulan di alun-alun.'}</span></div>
+          <button class="btn small" data-go="pasar" type="button" ${state.marketOpen() && !state.marketDone() ? '' : 'disabled'}>Datang</button>
+        </div>
+        <div class="stall-card">
+          <span class="stall-icon">🇮🇩</span>
+          <div class="stall-body"><b>Lomba 17-an</b>
+            <span class="dim">${state.lombaOpen() && !state.lombaDone() ? 'Lapangan sudah ramai — Pak RT pegang pengeras suara.' : state.lombaDay() ? 'Pagi ini, jam 7 sampai 11.' : 'Tanggal 17 tiap bulan di lapangan alun-alun.'}</span></div>
+          <button class="btn small" data-go="lomba" type="button" ${state.lombaOpen() && !state.lombaDone() ? '' : 'disabled'}>Ikut</button>
+        </div>
+        ${state.debtLate() ? `<div class="stall-card">
+          <span class="stall-icon">${KOLEKTOR.icon}</span>
+          <div class="stall-body"><b>Bang Togar menunggumu</b>
+            <span class="dim">Tunggakan ${state.debtLate()} hari. Dia ada di depan kos.</span></div>
+          <button class="btn small" data-go="kolektor" type="button">Hadapi</button>
+        </div>` : ''}
+      </div>
+      <div class="panel-foot"><span class="dim">Kabar pasar malam & lomba juga muncul di jurnal pagi, dan hotspot-nya menyala di alun-alun.</span></div>`);
+    body.querySelectorAll('[data-go]').forEach((b) => {
+      b.onclick = () => {
+        this.ui.closePanel();
+        this.pause(false);
+        if (b.dataset.go === 'pasar') this.pasarMalam();
+        else if (b.dataset.go === 'lomba') this.lomba17();
+        else this.kolektorScene();
+      };
+    });
+    this.pause(true);
+  }
+
+  /** Panel bank: pinjaman, KPR, motor, dan cicilan yang sedang berjalan. */
+  openBank() {
+    if (this.desktop || this.sceneScreen) return;
+    const state = this.state;
+    const loan = state.flags.loan;
+    const kpr = state.flags.kpr;
+    const off = state.kprOffer();
+    const body = this.ui.panel('Bank & Cicilan', `
+      <div class="money-grid">
+        <div class="money-box"><span>Dompet</span><b>${rupiah(state.stats.money)}</b></div>
+        <div class="money-box"><span>Pinjaman berjalan</span><b>${loan && loan.paid < loan.total ? rupiah(loan.total - loan.paid) : '—'}</b><span>${loan && loan.paid < loan.total ? `${loan.days} hari, ${rupiah(loan.perDay)}/hari` : 'tidak ada'}</span></div>
+        <div class="money-box"><span>KPR</span><b>${kpr && kpr.paid < kpr.total ? rupiah(kpr.total - kpr.paid) : state.flags.houseOwned ? 'lunas' : '—'}</b><span>${kpr && kpr.paid < kpr.total ? `${rupiah(kpr.perDay)}/hari` : `${rupiah(off.dp)} DP`}</span></div>
+        <div class="money-box"><span>Motor</span><b>${state.flags.motor ? 'punya' : 'belum'}</b><span>${state.flags.motor ? `bensin ${state.flags.fuelDays} hari` : rupiah(MOTOR.price)}</span></div>
+      </div>
+      <div class="debt-box" style="margin-top:10px">
+        <div><span>Tunggakan</span><b>${state.debtLate() ? `${state.debtLate()} hari` : 'aman'}</b></div>
+        <div><span>Dibayar ke Bang Togar</span><b>${rupiah(state.flags.kolektorPaid)}</b></div>
+      </div>
+      <h3 style="margin:14px 0 6px;font-size:13px">Pinjam uang</h3>
+      <div class="stall-grid">
+        ${BANK.loans.map((l) => {
+          const c = state.canBorrow(l.id);
+          const total = Math.round(l.amount * (1 + l.rate));
+          return `<div class="stall-card">
+            <span class="stall-icon">🏦</span>
+            <div class="stall-body"><b>${l.name} · ${rupiah(l.amount)}</b>
+              <span class="dim">${l.note}</span>
+              <span class="stall-cost">kembali ${rupiah(total)} · ${Math.ceil(total / l.days)}/hari · ${l.days} hari</span></div>
+            <button class="btn small" data-loan="${l.id}" type="button" ${c.ok ? '' : 'disabled'}>Pinjam</button>
+          </div>`;
+        }).join('')}
+      </div>
+      <h3 style="margin:14px 0 6px;font-size:13px">Rumah & jalan</h3>
+      <div class="stall-grid">
+        <div class="stall-card">
+          <span class="stall-icon">🏡</span>
+          <div class="stall-body"><b>KPR Rumah Kecil · ${rupiah(off.price)}</b>
+            <span class="dim">DP ${rupiah(off.dp)} (${Math.round(KPR.dpPct * 100)}%), sisa ${rupiah(off.total)} dalam ${off.days} hari.</span>
+            <span class="stall-cost">${rupiah(off.perDay)}/hari</span></div>
+          <button class="btn small" data-kpr type="button">Ajukan</button>
+        </div>
+        <div class="stall-card">
+          <span class="stall-icon">🛵</span>
+          <div class="stall-body"><b>${MOTOR.name} · ${rupiah(MOTOR.price)}</b>
+            <span class="dim">Kecepatan ×${MOTOR.speed.toFixed(2)} di kota. Bensin ${rupiah(MOTOR.fuelPerWeek)} tiap ${MOTOR.fuelDays} hari.</span>
+            <span class="stall-cost">${state.flags.motor ? `bensin ${state.flags.fuelDays} hari` : 'beli sekali'}</span></div>
+          <button class="btn small" data-motor type="button">${state.flags.motor ? 'Isi bensin' : 'Beli'}</button>
+        </div>
+      </div>
+      <div class="panel-foot"><span class="dim">Cicilan dipotong otomatis tiap hari baru. Kalau dompet tidak cukup, Bang Togar datang.</span></div>`);
+
+    body.querySelectorAll('[data-loan]').forEach((b) => {
+      b.onclick = () => {
+        const r = state.takeLoan(b.dataset.loan);
+        this.ui.toast(r.ok ? r.msg : r.msg, r.ok ? 'ok' : 'bad');
+        if (r.ok) { this.ui.sync(state); this.openBank(); }
+      };
+    });
+    const kprBtn = body.querySelector('[data-kpr]');
+    if (kprBtn) kprBtn.onclick = () => {
+      const c = state.canTakeKpr();
+      if (!c.ok) return this.ui.toast(c.msg, 'bad');
+      const r = state.takeKpr();
+      this.ui.toast(r.msg, r.ok ? 'ok' : 'bad');
+      this.ui.sync(state);
+      this.openBank();
+    };
+    const motorBtn = body.querySelector('[data-motor]');
+    if (motorBtn) motorBtn.onclick = () => {
+      const r = state.flags.motor ? state.refuel() : state.buyMotor();
+      this.ui.toast(r.msg, r.ok ? 'ok' : 'bad');
+      this.ui.sync(state);
+      this.openBank();
+    };
+    this.pause(true);
+  }
+
+  /** Panel aksesibilitas (menu & tombol HUD panjang). */
+  openA11y() { return openAkses(this); }
+
+  /**
+   * Tampilkan/sembunyikan Bang Togar di depan kos.
+   * `NPCManager.update()` menghitung sendiri siapa yang bertugas dari `hour`,
+   * jadi satu-satunya cara menyembunyikannya adalah jam yang mustahil.
+   */
+  syncKolektorNpc() {
+    if (!this.npcs) return null;
+    const npc = this.npcs.npcs.find((n) => n.id === 'togar');
+    if (!npc) return null;
+    const on = this.state.debtLate() > 0;
+    const want = on ? [6.5, 21] : [25, 25];
+    const changed = npc.hour[0] !== want[0] || npc.hour[1] !== want[1];
+    if (changed) {
+      npc.hour = want;
+      if (!on) { npc.rig.root.visible = false; npc.visible = false; }
+    }
+    return npc;
+  }
+
   /**
    * Terapkan hasil satu tugas kantor: upah, energi, performa, lalu majukan
    * waktu 2 jam. Dipanggil dari desktop.js supaya aturan ekonomi tetap di sini.
@@ -1359,7 +1630,7 @@ export class Game {
   applyTask(task, index, quality = 0.6, detail = {}) {
     const state = this.state;
     const q = Math.max(0, Math.min(1, quality));
-    const perShift = state.careerInfo.salary / 22;
+    const perShift = (state.careerInfo.salary * (state.flags.rehirePct || 1)) / 22;
     const pay = Math.round((perShift / 3) * (0.55 + 0.5 * q));
 
     state.earn(pay, `Tugas: ${task.title}`);
@@ -1739,17 +2010,30 @@ export class Game {
         <span class="ct">${c.title}</span>
         <span class="cs">${rupiah(c.salary)}</span>
       </div>`).join('');
+    const fired = state.flags.fired;
     const body = this.ui.panel('Karier', `
-      <div class="panel-money">Jabatan: <b>${info.title}</b> · ${rupiah(info.salary)}/bulan</div>
+      <div class="panel-money">Jabatan: <b>${fired ? 'Menganggur' : info.title}</b> · ${fired ? 'tidak ada gaji' : rupiah(info.salary * (state.flags.rehirePct || 1)) + '/bulan'}</div>
+      ${fired ? `<div class="debt-box">
+        <div><span>PHK</span><b>hari ke-${state.flags.firedDay || '—'}</b></div>
+        <div><span>Alasan</span><b>${state.flags.firedReason === 'absen' ? 'kehadiran' : 'performa'}</b></div>
+        <div><span>Bisa melamar</span><b>${state.canRehire().ok ? 'sekarang' : (state.canRehire().msg || '—')}</b></div>
+      </div>` : ''}
       <div class="perf"><div class="perf-label">Performa ${Math.round(state.career.performance)}${next ? ` / ${next.need} untuk naik` : ''}</div>
         <div class="perf-track"><i style="width:${Math.min(100, state.career.performance)}%"></i></div></div>
       <div class="career-list">${rows}</div>
       <div class="dim">Hadir: ${state.career.attendance} hari · Tidak masuk: ${state.career.missed} · Shift: ${state.career.shiftsWorked}</div>
       <div class="panel-foot">
-        <button class="btn" id="btn-ot">Lembur 1 jam (+Rp50.000)</button>
+        ${fired ? '<button class="btn primary" id="btn-lamar">Lamar kerja lagi</button>'
+          : '<button class="btn" id="btn-ot">Lembur 1 jam (+Rp50.000)</button>'}
       </div>`);
     const ot = body.querySelector('#btn-ot');
     if (ot) ot.onclick = () => { this.overtime(); this.openCareer(); };
+    const lamar = body.querySelector('#btn-lamar');
+    if (lamar) lamar.onclick = async () => {
+      this.ui.closePanel();
+      await this.lamarKerja();
+      this.openCareer();
+    };
     this.pause(true);
   }
 
@@ -1885,6 +2169,23 @@ export class Game {
       { id: 'album', icon: '📷', label: 'Album', hint: albumSummary(state).hint },
       { id: 'lencana', icon: '🏅', label: 'Lencana',
         hint: `${lencanaSummary(state).got}/${lencanaSummary(state).total} terkumpul` },
+      { id: 'acara', icon: '🎪', label: 'Acara',
+        hint: (() => {
+          const now = state.marketOpen() && !state.marketDone() ? 'Pasar malam buka'
+            : state.lombaOpen() && !state.lombaDone() ? 'Lomba 17-an buka'
+              : state.marketDay() ? 'Pasar malam nanti malam'
+                : state.lombaDay() ? 'Lomba 17-an pagi ini' : 'Tanggal 17 & 25';
+          return now;
+        })(),
+        badge: state.marketOpen() && !state.marketDone() || state.lombaOpen() && !state.lombaDone() ? 1 : 0 },
+      { id: 'bank', icon: '🏦', label: 'Bank',
+        hint: (() => {
+          const late = state.debtLate();
+          if (late) return `Tunggakan ${late} hari!`;
+          const loan = state.flags.loan;
+          return loan && loan.paid < loan.total ? `Sisa ${rupiah(loan.total - loan.paid)}` : 'Pinjam, KPR, motor';
+        })(),
+        badge: state.debtLate() > 0 ? 1 : 0 },
       { id: 'kabar', icon: '📨', label: 'Kabar',
         hint: (() => { const e = state.eventToday(); return e ? (e.done ? 'Kabar hari ini selesai' : e.title) : 'Belum ada kabar'; })(),
         badge: (() => { const e = state.eventToday(); return e && !e.done ? 1 : 0; })() },
@@ -1921,6 +2222,8 @@ export class Game {
       case 'album': return this.openGallery();
       case 'lencana': return this.openBadges();
       case 'kabar': return this.openKabar();
+      case 'acara': return this.openAcara();
+      case 'bank': return this.openBank();
       case 'help': return this.openHelp();
       case 'menu': return this.toggleMenu();
       default: return undefined;
@@ -2018,7 +2321,7 @@ export class Game {
     const s = this.state;
     const info = s.careerInfo;
     const home = s.homeInfo;
-    this.ui.panel('Dompet & Keuangan', `
+    const body = this.ui.panel('Dompet & Keuangan', `
       <div class="money-grid">
         <div class="money-box"><span>Uang tunai</span><b>${rupiah(s.stats.money)}</b></div>
         <div class="money-box"><span>Gaji</span><b>${rupiah(info.salary)}</b><span>/bulan</span></div>
@@ -2027,7 +2330,20 @@ export class Game {
         <div class="money-box"><span>Hadir / tidak masuk</span><b>${s.career.attendance} / ${s.career.missed}</b><span>hari</span></div>
         <div class="money-box"><span>Performa</span><b>${Math.round(s.career.performance)}</b><span>untuk naik jabatan</span></div>
       </div>
-      <div class="panel-foot"><span class="dim">Gaji dihitung per shift (1/22 gaji bulanan). Biaya hidup dipotong tiap 30 hari.</span></div>`);
+      ${s.flags.loan && s.flags.loan.paid < s.flags.loan.total ? `<div class="debt-box">
+        <div><span>Pinjaman ${s.flags.loan.name}</span><b>${rupiah(s.flags.loan.total - s.flags.loan.paid)}</b></div>
+        <div><span>Cicilan</span><b>${rupiah(s.flags.loan.perDay)}/hari${s.flags.loan.late ? ` · telat ${s.flags.loan.late} hari` : ''}</b></div>
+      </div>` : ''}
+      ${s.flags.kpr && s.flags.kpr.paid < s.flags.kpr.total ? `<div class="debt-box">
+        <div><span>KPR rumah</span><b>${rupiah(s.flags.kpr.total - s.flags.kpr.paid)}</b></div>
+        <div><span>Cicilan</span><b>${rupiah(s.flags.kpr.perDay)}/hari${s.flags.kpr.late ? ` · telat ${s.flags.kpr.late} hari` : ''}</b></div>
+      </div>` : ''}
+      <div class="panel-foot">
+        <button class="btn" id="btn-bank">🏦 Bank, cicilan & motor</button>
+        <span class="dim">Gaji dihitung per shift (1/22 gaji bulanan). Biaya hidup dipotong tiap 30 hari.</span>
+      </div>`);
+    const bankBtn = body.querySelector('#btn-bank');
+    if (bankBtn) bankBtn.onclick = () => this.openBank();
   }
 
   openHelp() {
@@ -2091,6 +2407,7 @@ export class Game {
         <button class="btn" id="m-audio">Suara: <span id="m-a">${this.audio.enabled ? 'nyala' : 'mati'}</span></button>
         <button class="btn" id="m-stick">Joystick: <span id="m-j">${this.joystick && this.joystick.visible ? 'nyala' : 'mati'}</span></button>
         <button class="btn" id="m-quality">Kualitas: <span id="m-q">${this.quality || 'tinggi'}</span></button>
+        <button class="btn" id="m-a11y">♿ Aksesibilitas · teks ${Math.round((this.state.a11y.text || 1) * 100)}%</button>
         <button class="btn ghost" id="m-reset">Mulai ulang</button>
       </div>
       <div class="dim" style="margin-top:14px">Autosave tiap ${AUTOSAVE.everyDetik} detik dan saat tab ditutup
@@ -2137,6 +2454,7 @@ export class Game {
       this.stage.setQuality(this.quality === 'tinggi' ? 'high' : 'low');
       body.querySelector('#m-q').textContent = this.quality;
     };
+    body.querySelector('#m-a11y').onclick = () => this.openA11y();
     body.querySelector('#m-reset').onclick = () => {
       GameState.clearSave();
       location.reload();
@@ -2302,9 +2620,54 @@ export class Game {
   }
 
   /** Hotspot yang relevan: isi ruangan kalau sedang di dalam, kota kalau di luar. */
+  /**
+   * Hotspot kota + tambahan musiman: Bang Togar di depan kos, pasar malam &
+   * lomba 17-an di alun-alun, loket lamaran di depan kantor. Semuanya
+   * dihitung ulang hanya saat kunci berubah (hari + jam + status penting).
+   */
+  cityHotspots() {
+    const st = this.state;
+    const key = [
+      st.day, Math.floor(st.hourFloat * 2),
+      st.debtLate() > 0 ? 1 : 0,
+      st.marketOpen() && !st.marketDone() ? 1 : 0,
+      st.lombaOpen() && !st.lombaDone() ? 1 : 0,
+      st.flags.fired ? 1 : 0,
+    ].join('|');
+    if (this._cityKey === key) return this._cityList || this.city.hotspots;
+    this._cityKey = key;
+    const extra = [];
+    if (st.debtLate() > 0) {
+      extra.push({
+        id: 'kos_kolektor', x: -26.8, z: 19.6, radius: 2.2,
+        label: 'Bang Togar', icon: KOLEKTOR.icon, actions: ['kolektor'],
+      });
+    }
+    if (st.marketOpen() && !st.marketDone()) {
+      extra.push({
+        id: 'alun_pasar', place: 'alun', x: 1.4, z: -8.4, radius: 2.6,
+        label: 'Pasar Malam', icon: '🎪', actions: ['pasar_malam'],
+      });
+    }
+    if (st.lombaOpen() && !st.lombaDone()) {
+      extra.push({
+        id: 'alun_lomba', place: 'alun', x: 5.0, z: -8.6, radius: 2.6,
+        label: 'Lomba 17-an', icon: '🇮🇩', actions: ['lomba17'],
+      });
+    }
+    if (st.flags.fired) {
+      extra.push({
+        id: 'kantor_lowongan', place: 'kantor', x: 22.8, z: 0.6, radius: 2.0,
+        label: 'Loket Lamaran', icon: '📋', actions: ['lamar_kerja'],
+      });
+    }
+    this._cityList = extra.length ? this.city.hotspots.concat(extra) : this.city.hotspots;
+    return this._cityList;
+  }
+
   hotspotList() {
     const room = this.inside && this.rooms && this.rooms[this.inside];
-    if (!(room && room.enterable)) return this.city.hotspots;
+    if (!(room && room.enterable)) return this.cityHotspots();
     // Hotspot dinamis di kamar: ulang tahun anak dan kabar harian. Keduanya
     // hanya muncul saat jatuh tempo, lalu hilang sesudah ditangani.
     const list = room.hotspots;

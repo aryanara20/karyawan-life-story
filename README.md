@@ -40,7 +40,7 @@ npm run build      # → dist/karyawan-life-story.html
 | Ponsel (semua fitur) | `P` |
 | Peta kota | `M` |
 | Tas · Hubungan · Karier · Bantuan | `I` · `R` · `K` · `H` |
-| Menu (simpan/muat, kecepatan waktu ×1/×2/×4, kualitas, suara, joystick) | `Esc` |
+| Menu (simpan/muat, kecepatan waktu ×1/×2/×4, kualitas, suara, joystick, **♿ Aksesibilitas**) | `Esc` |
 | Putar kamera | seret (geser) layar 3D |
 | Sentuh: jalan / lari | tongkat kiri bawah — makin jauh dari tengah makin cepat; pinggir = lari |
 
@@ -524,12 +524,13 @@ tahun anak, rumah baru, promosi, dan epilog. Kalau Canvas 2D tidak ada
 (jsdom, peramban kuno), semua jalur foto gagal dengan tenang — tidak ada
 tombol yang melempar galat.
 
-**🏅 Lencana (`lencana.js`)** — 24 target pendek: gaji pertama, rajin masuk,
+**🏅 Lencana (`lencana.js`)** — 30 target pendek: gaji pertama, rajin masuk,
 staf tetap, supervisor, manajer operasional, kolektor ikan (15 & 40 ekor),
 rajin ibadah, tangan dapur, kencan perdana, resmi jadian, lamaran diterima,
 menikah, jadi orang tua, tiga anak, rumah hangat, naik kelas, rumah sendiri,
 uang sepuluh juta, setengah ratus juta, dikenal kota, sepuluh tahun, kucing
-kos, dan sepuluh kabar yang kau tangani. Lencana
+kos, sepuluh kabar yang kau tangani, **bebas utang**, **KPR lunas**, **motor
+sendiri**, **pasar malam pertama**, **juara 17-an**, dan **bangkit dari PHK**. Lencana
 diperiksa tiap pergantian hari dan setiap kali sesuatu penting terjadi, lalu
 diumumkan lewat toast + catatan jurnal. Sekali didapat, tidak pernah dicabut.
 
@@ -574,6 +575,102 @@ pernah kau lihat.
 *Layar kejadian — `kejadian.js` meminjam pelukis ruangan dari `sceneShell.js`,
 jadi kabar terasa terjadi di rumahmu sendiri; kartu `.ev-card` berisi judul,
 tempat, tiga pilihan, lalu kartu hasil dengan satu tombol `Lanjut`.*
+
+### Utang, kolektor, dan PHK
+
+Ekonomi sekarang punya gigi. Semua pinjaman dicatat `state` dalam satu daftar
+`loan`/`kpr`, dan tiap pergantian hari `state.chargeDebt()` memotong cicilan
+otomatis dari gajimu saat tidur:
+
+| Sumber | Pokok | Bunga | Cicilan | Catatan |
+| --- | --- | --- | --- | --- |
+| Pinjaman Kecil | Rp 2.000.000 | 12% | 20 hari | cair hari itu, tanpa syarat |
+| Pinjaman Sedang | Rp 5.000.000 | 15% | 45 hari | butuh slip gaji satu bulan |
+| Pinjaman Besar | Rp 10.000.000 | 18% | 90 hari | jaminan tiga slip gaji |
+| KPR Rumah Kecil | Rp 48.000.000 | 8% | DP 20% + 360 hari | rumah langsung jadi milikmu, biaya hidup ikut naik |
+
+Cicilan harian = `ceil(pokok × (1 + bunga) / hari)` — Pinjaman Kecil berarti
+Rp 112.000 tiap hari selama 20 hari. **Motor Bebek Bekas** (Rp 7.500.000 di
+aplikasi Bank) mengubah mobilitas: jalan di kota jadi **1,55×** lebih cepat,
+bensin Rp 20.000 tiap 7 hari; kalau bensin habis, kamu tertatih 0,82×.
+
+Kalau uangmu tidak cukup, cicilan **tidak** hilang — ia jadi tunggakan yang
+berbunga **3% per hari** (`debtLate()`), dan `state.kolektorToday()` menyala.
+**Bang Togar**, kolektor bertato leher dan berkacamata hitam, lalu berdiri di
+depan kos sejak pagi sampai malam (06.30–21.00) — hotspot **🕶️ Bang Togar**
+muncul di daftar tempat & mini-map sampai tunggakanmu lunas, jadi dia
+sesekali muncul di jalan yang sama denganmu. Panggil dia (`E`), dan kartu
+kertasnya menawarkan tiga jalan:
+
+1. **Bayar sekarang** — semua tunggakan + cicilan hari ini, sekali klik.
+2. **Minta tempo dua hari** — tenggat mundur, tapi reputasi −3 dan mood −4.
+3. **Diamkan saja** — dia menyita satu barang dari tasmu (yang paling mahal),
+   dan kalau tasmu kosong, uangmu disisakan Rp 50.000. Reputasi −6, mood −6,
+   kesehatan −4.
+
+Utang juga menagih lewat suasana: selama `worstDebt()` ada, Dompet menampilkan
+kotak merah berisi sisa pokok, cicilan, dan hari terlambat; kabar PHK dan
+kolektor masuk ke jurnal; dan lencana **Bebas Utang** baru terbuka saat semua
+pinjaman (termasuk KPR) lunas.
+
+![Layar kolektor: Bang Togar merokok di depan pagar kos malam hari, kartu kertas berisi jumlah tunggakan dan tiga pilihan](docs/layar-kolektor.jpg)
+
+**PHK benar-benar bisa terjadi.** `state.checkLayoff()` dipanggil tiap hari:
+empat kali mangkir, atau enam shift dengan performa ≤ 12, dan kontrakmu
+diputus. Esok paginya, saat kamu bangun, layar **Kontrak Diputus** terbuka
+sendiri (`paintPhkScene()` — ruang HRD sore, meja, map berkas, Pak Zukerbek):
+terima pesangon tiga hari upah, minta surat referensi (uang lebih kecil tapi
+reputasi +6), atau diam saja. Sesudahnya `flags.fired` bukan lagi bendera mati:
+gaji berhenti, jabatan turun ke level 0, dan lowongan kantor hanya bisa
+dilamar lewat hotspot **📋 Loket Lamaran** di kantor setelah **3 hari**
+menganggur dengan reputasi ≥ 30. Kalau syaratnya terpenuhi, kamu diterima kembali dengan
+**gaji masa percobaan 90%** sampai naik level lagi (`rehirePct`).
+
+![Layar PHK: ruang HRD dengan meja, map, dan Pak Zukerbek di baliknya; kartu "Kontrak Diputus" dengan tiga pilihan](docs/layar-phk.jpg)
+
+### Pasar malam & lomba 17-an
+
+Dua acara kota yang datang sendiri, bukan menu yang selalu terbuka.
+
+**🎪 Pasar Malam** ada di alun-alun setiap **hari ke-25** (dan tiap 30 hari
+sesudahnya), pukul **17.00–23.00**. Karcis masuk Rp 15.000. Di dalamnya tiga
+stan mini-gim — **Lempar Cincin** (tekan saat penanda di tengah), **Tarik
+Tambang** (16 ketukan dalam 5 detik), dan **Tebak Kartu** (satu hati dari tiga
+kartu) — masing-masing Rp 6.000–8.000, dengan hadiah Rp 60.000 untuk skor ≥ 0,6 dan
+jackpot Rp 150.000 untuk skor ≥ 0,95. Lampu tumblr, bianglala yang
+berputar, dan gerobak gorengan dilukis `paintMarketScene()`; tiap stan yang
+sudah dimainkan ditandai di kartu, dan `counts.market` menyimpan berapa kali
+kamu datang.
+
+![Layar pasar malam: bianglala, tenda biru-putih berlampu, dan kartu tiga stan](docs/layar-pasar.jpg)
+
+**🇮🇩 Lomba 17-an** datang setiap **hari ke-17** pagi (07.00–11.00) di
+lapangan. Tiga lomba: **Balap Karung** (ketuk secepatnya), **Panjat Pinang**
+(empat tarikan, tekan di puncak), dan **Makan Kerupuk** (tahan lalu lepas tepat
+di tengah). Ambang juara 1/2/3 = 0,85 / 0,62 / 0,38 skor; hadiahnya uang,
+reputasi, dan mood — juara 1 membuka lencana **Juara 17-an**. Panggung, gapura
+merah putih, bunting, dan karung berjajar dilukis `paintLombaScene()`.
+
+![Layar lomba 17-an: gapura merah putih, bunting, tiang pinang, dan kartu tiga lomba dengan hasil juara](docs/layar-lomba.jpg)
+
+Keduanya muncul sebagai hotspot di alun-alun **hanya** saat hari-H, dan
+aplikasi ponsel **🎪 Acara** menunjukkan hitungan hari menuju acara berikutnya.
+
+### Aksesibilitas
+
+Menu `Esc` sekarang punya panel **♿ Aksesibilitas** (`akses.js`) dengan tiga
+sakelar yang benar-benar mengubah permainan, bukan sekadar kosmetik:
+
+| Setelan | Kelas di `<html>` | Efek |
+| --- | --- | --- |
+| Kontras tinggi | `a11y-contrast` | garis tepi & teks HUD jadi hitam-putih pekat, kartu dialog dapat bingkai 3 px |
+| Kurangi gerak | `a11y-nomotion` | transisi & animasi CSS dimatikan; `systemMotionPref()` menghormati `prefers-reduced-motion` |
+| Tombol besar | `a11y-bigtouch` | target sentuh HUD/ponsel membesar (44 px), joystick dinaikkan |
+| Skala UI | `--ui-scale` (1,0–1,3) | HUD, panel, dan ponsel ikut membesar lewat variabel CSS |
+
+Setelan disimpan di `state.a11y` (ikut `serialize()`), dan `wireAria()`
+memasang `role`/`aria-live` pada `#hud-toast`, `#hud-notes`, `#panel`,
+`#dialog`, dan `#overlay` supaya pembaca layar mengumumkan perubahan.
 
 ### Ending: sepuluh tahun kemudian
 
@@ -672,7 +769,9 @@ tombol:
 | 🗺️ Peta | peta besar + daftar 16 tempat terurut jarak |
 | 💬 Pesan | jurnal harian, kabar cuaca, catatan gaji — seperti chat |
 | 🎒 Tas · 💗 Hubungan · 📈 Karier | sama dengan panel `I`/`R`/`K` |
-| 💳 Dompet | uang tunai, gaji, biaya hidup, jumlah shift, performa |
+| 💳 Dompet | uang tunai, gaji, biaya hidup, jumlah shift, performa, kotak utang + tombol **Bank** |
+| 🏦 Bank | pinjaman, KPR, beli motor, status cicilan |
+| 🎪 Acara | pasar malam & lomba 17-an: hari-H atau hitungan hari |
 | 🏠 Tinggal | pindah kos / kontrakan / rumah |
 | ❔ Bantuan · ⚙️ Menu | cara bermain, simpan, kecepatan waktu, kualitas |
 
@@ -812,7 +911,12 @@ src/game/rumah.js        adegan rumah tangga: sambutan, makan malam, anak
 src/game/ulangtahun.js   adegan ulang tahun anak: kue + cara merayakan
 src/game/harian.js       buku harian otomatis: halaman per hari + ilustrasi
 src/game/album.js        album foto: potret momen & tombol kamera di adegan
-src/game/lencana.js      panel 24 lencana pencapaian
+src/game/lencana.js      panel 30 lencana pencapaian
+src/game/debt.js         layar kolektor + kotak utang (Bang Togar)
+src/game/phk.js          layar PHK: pesangon, referensi, diam
+src/game/pasarmalam.js   pasar malam bulanan: karcis + 3 stan mini-gim
+src/game/lomba17.js      lomba 17-an: karung, pinang, kerupuk
+src/game/akses.js        panel aksesibilitas, skala UI, ARIA
 src/game/epilog.js       ending sepuluh tahun: empat bab + dua pilihan akhir
 src/game/kejadian.js     layar kejadian harian (kabar dari tetangga)
 src/game/game.js         perakitan & loop utama

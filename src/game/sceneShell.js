@@ -7313,3 +7313,949 @@ function endingLive(ctx, { w, h, t }) {
 export function paintEndingScene(ctx, opts = {}) {
   paintWithLayer(ctx, opts, 'ending', endingStatic, endingLive);
 }
+
+/* ==================================================================== */
+/*  Gelombang E: kolektor, PHK, pasar malam, lomba 17-an                */
+/*                                                                      */
+/*  Semua memakai bahasa gambar yang sama: bidang warna tebal, garis    */
+/*  luar hangat, bentuk gembul. `figure()` dipakai berulang supaya      */
+/*  orang-orangan di keempat latar ini punya anatomi yang sama: kaki    */
+/*  di garis tanah, lengan berumbai, kepala seperdelapan tinggi badan.  */
+/* ==================================================================== */
+
+/**
+ * Satu orang kartun (berdiri, menghadap depan). `y` = telapak kaki.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {object} o {x, y, s (tinggi), skin, hair, shirt, pants, glasses, cap, tie, vest, arm}
+ */
+function figure(ctx, o = {}) {
+  const {
+    x = 0, y = 0, s = 100, skin = '#e3b083', hair = '#241a16', shirt = '#4a7ba8',
+    pants = '#35414f', glasses = false, cap = null, tie = null, vest = null,
+    arm = 'down', flip = false,
+  } = o;
+  const k = flip ? -1 : 1;
+  const headR = s * 0.1;
+  const hipY = y - s * 0.42;
+  const shoulderY = y - s * 0.76;
+  const headY = y - s * 0.88;
+  const bodyW = s * 0.22;
+  const armW = s * 0.058;
+
+  // kaki
+  for (const side of [-1, 1]) {
+    const lx = x + side * s * 0.055;
+    outlined(ctx, () => rr(ctx, lx - s * 0.042, hipY, s * 0.084, s * 0.38, s * 0.03), pants, 2.4);
+    outlined(ctx, () => rr(ctx, lx - s * 0.05, y - s * 0.032, s * 0.105, s * 0.04, s * 0.018), '#2a2118', 2);
+  }
+  // lengan belakang (kiri)
+  outlined(ctx, () => rr(ctx, x - bodyW * 0.5 - armW * 0.6, shoulderY + s * 0.02, armW, s * 0.3, armW * 0.5), shirt, 2.4);
+  ctx.beginPath();
+  ctx.fillStyle = skin;
+  ctx.arc(x - bodyW * 0.5 - armW * 0.1, shoulderY + s * 0.34, headR * 0.46, 0, Math.PI * 2);
+  ctx.fill();
+  // badan
+  outlined(ctx, () => rr(ctx, x - bodyW * 0.5, shoulderY, bodyW, s * 0.36, s * 0.05), shirt, 2.8);
+  if (vest) {
+    outlined(ctx, () => rr(ctx, x - bodyW * 0.5, shoulderY + s * 0.02, bodyW * 0.34, s * 0.32, s * 0.03), vest, 2);
+    outlined(ctx, () => rr(ctx, x + bodyW * 0.16, shoulderY + s * 0.02, bodyW * 0.34, s * 0.32, s * 0.03), vest, 2);
+  }
+  if (tie) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(x, shoulderY + s * 0.015);
+      ctx.lineTo(x + s * 0.026, shoulderY + s * 0.06);
+      ctx.lineTo(x, shoulderY + s * 0.19);
+      ctx.lineTo(x - s * 0.026, shoulderY + s * 0.06);
+      ctx.closePath();
+    }, tie, 1.6);
+  }
+  // lengan depan (kanan)
+  const rightX = x + bodyW * 0.5 - armW * 0.4;
+  if (arm === 'up') {
+    outlined(ctx, () => rr(ctx, rightX, shoulderY - s * 0.16, armW, s * 0.26, armW * 0.5), shirt, 2.4);
+    ctx.beginPath();
+    ctx.fillStyle = skin;
+    ctx.arc(rightX + armW * 0.5, shoulderY - s * 0.18, headR * 0.46, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (arm === 'pocket') {
+    outlined(ctx, () => rr(ctx, rightX, shoulderY + s * 0.06, armW, s * 0.2, armW * 0.5), shirt, 2.4);
+  } else {
+    outlined(ctx, () => rr(ctx, rightX, shoulderY + s * 0.02, armW, s * 0.3, armW * 0.5), shirt, 2.4);
+    ctx.beginPath();
+    ctx.fillStyle = skin;
+    ctx.arc(rightX + armW * 0.5, shoulderY + s * 0.34, headR * 0.46, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // leher & kepala
+  outlined(ctx, () => rr(ctx, x - s * 0.028, shoulderY - s * 0.05, s * 0.056, s * 0.06, s * 0.02), skin, 2);
+  outlined(ctx, () => ctx.arc(x, headY, headR, 0, Math.PI * 2), skin, 2.4);
+  // rambut: tutup atas kepala saja
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, headY, headR * 1.02, Math.PI * 1.03, Math.PI * 1.97);
+  ctx.closePath();
+  ctx.fillStyle = hair;
+  ctx.fill();
+  ctx.restore();
+  // mata & mulut
+  ctx.fillStyle = 'rgba(38,28,22,0.85)';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(x + side * headR * 0.34, headY - headR * 0.04, Math.max(1, headR * 0.09), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (!glasses) {
+    ctx.strokeStyle = 'rgba(40,28,22,0.6)';
+    ctx.lineWidth = Math.max(1, s * 0.01);
+    ctx.beginPath();
+    ctx.arc(x, headY + headR * 0.24, headR * 0.3, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
+  if (glasses) {
+    // kacamata bening berbingkai tipis (bukan kacamata hitam)
+    ink(ctx, Math.max(1.1, s * 0.009), 'rgba(40,34,28,0.85)');
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      rr(ctx, x + side * headR * 0.36 - headR * 0.34, headY - headR * 0.26, headR * 0.68, headR * 0.44, headR * 0.16);
+      ctx.fillStyle = 'rgba(214,232,238,0.32)';
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x - headR * 0.02, headY - headR * 0.05);
+    ctx.lineTo(x + headR * 0.02, headY - headR * 0.05);
+    ctx.stroke();
+  }
+  if (cap) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.arc(x, headY - headR * 0.12, headR * 1.02, Math.PI, Math.PI * 2);
+      ctx.closePath();
+    }, cap, 2);
+    outlined(ctx, () => rr(ctx, x + (k > 0 ? headR * 0.1 : -headR * 1.3), headY - headR * 0.24, headR * 1.2, headR * 0.22, headR * 0.1), cap, 1.8);
+  }
+}
+
+/** Siluet kerumunan (murah, dipakai pasar malam & lomba). */
+function crowdSilhouette(ctx, { x, y, s, color = 'rgba(26,22,32,0.72)' }) {
+  ctx.save();
+  ctx.fillStyle = color;
+  // kepala
+  ctx.beginPath();
+  ctx.arc(x, y - s * 0.76, s * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  // badan + lengan
+  ctx.beginPath();
+  rr(ctx, x - s * 0.13, y - s * 0.64, s * 0.26, s * 0.42, s * 0.08);
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    rr(ctx, x + side * s * 0.17 - s * 0.04, y - s * 0.6, s * 0.085, s * 0.3, s * 0.04);
+    ctx.fill();
+  }
+  // kaki
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    rr(ctx, x + side * s * 0.065 - s * 0.045, y - s * 0.24, s * 0.09, s * 0.24, s * 0.03);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Bulan sabit yang benar: cakram terang, lalu cakram warna langit menimpanya. */
+function crescent(ctx, x, y, r, skyColor) {
+  outlined(ctx, () => ctx.arc(x, y, r, 0, Math.PI * 2), '#f8eecb', 2.2, 'rgba(210,190,140,0.55)');
+  ctx.fillStyle = skyColor;
+  ctx.beginPath();
+  ctx.arc(x + r * 0.42, y - r * 0.3, r * 0.92, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* --------------------------- kolektor pinjaman --------------------------- */
+
+function kolektorStatic(ctx, { w, h }) {
+  const gY = h * 0.78;
+  // langit malam
+  const sky = ctx.createLinearGradient(0, 0, 0, gY);
+  sky.addColorStop(0, '#0c1422');
+  sky.addColorStop(0.55, '#182440');
+  sky.addColorStop(1, '#37405c');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, gY + 2);
+  ctx.fillStyle = 'rgba(255,246,222,0.7)';
+  for (let i = 0; i < 44; i++) {
+    const rx = ((i * 7331 + 911) % 9973) / 9973;
+    const ry = ((i * 4211 + 173) % 6151) / 6151;
+    ctx.beginPath();
+    ctx.arc(rx * w, ry * gY * 0.62, i % 7 === 0 ? 1.7 : 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  crescent(ctx, w * 0.8, h * 0.15, h * 0.05, '#13203a');
+
+  // rumah-rumah kos di belakang (siluet)
+  ctx.fillStyle = '#1a2534';
+  for (const [fx, fw, fh] of [[0.0, 0.16, 0.16], [0.15, 0.13, 0.2], [0.27, 0.1, 0.14]]) {
+    ctx.fillRect(w * fx, gY - h * fh, w * fw, h * fh);
+  }
+  // jendela kos menyala
+  for (const [fx, fy] of [[0.045, 0.09], [0.075, 0.18], [0.185, 0.1], [0.29, 0.2]]) {
+    outlined(ctx, () => rr(ctx, w * fx, gY - h * (0.2 - fy * 0.3), w * 0.022, h * 0.035, 2), 'rgba(255,214,140,0.85)', 1.6, 'rgba(20,16,12,0.5)');
+  }
+
+  // dinding & gerbang kos
+  const gateX = w * 0.04;
+  const gateW = w * 0.44;
+  const wallTop = gY - h * 0.2;
+  outlined(ctx, () => rr(ctx, gateX, wallTop, gateW, h * 0.2, 3), '#3c4a52', 3, 'rgba(12,16,20,0.85)');
+  outlined(ctx, () => rr(ctx, gateX + gateW * 0.16, wallTop + h * 0.01, gateW * 0.5, h * 0.19, 3), '#26313a', 2.6, 'rgba(10,14,18,0.9)');
+  ink(ctx, 2, 'rgba(130,140,146,0.6)');
+  for (let i = 1; i < 8; i++) {
+    const gx = gateX + gateW * 0.16 + (gateW * 0.5 * i) / 8;
+    ctx.beginPath(); ctx.moveTo(gx, wallTop + h * 0.015); ctx.lineTo(gx, gY - h * 0.005); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(150,170,176,0.35)';
+  ctx.font = `bold ${Math.max(9, h * 0.016)}px sans-serif`;
+  ctx.fillText('KOS — 03', gateX + gateW * 0.03, wallTop - h * 0.012);
+
+  // lampu gerbang + kolam cahaya
+  const lx = w * 0.24;
+  const ly = wallTop - h * 0.02;
+  const light = ctx.createRadialGradient(lx, ly, 2, lx, ly, h * 0.36);
+  light.addColorStop(0, 'rgba(255,216,146,0.55)');
+  light.addColorStop(0.45, 'rgba(255,198,112,0.16)');
+  light.addColorStop(1, 'rgba(255,190,100,0)');
+  ctx.fillStyle = light;
+  ctx.fillRect(lx - h * 0.38, ly - h * 0.15, h * 0.76, h * 0.66);
+  outlined(ctx, () => rr(ctx, lx - w * 0.011, ly, w * 0.022, h * 0.03, 3), '#ffe3a6', 2, 'rgba(90,60,30,0.85)');
+  // braket lampu ke dinding
+  ctx.strokeStyle = 'rgba(40,34,28,0.8)';
+  ctx.lineWidth = Math.max(1.6, h * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(lx, ly - h * 0.035);
+  ctx.lineTo(lx + w * 0.03, ly - h * 0.035);
+  ctx.stroke();
+
+  // jalan
+  ctx.fillStyle = '#2a2e35';
+  ctx.fillRect(0, gY, w, h - gY);
+  ctx.fillStyle = 'rgba(255,214,150,0.08)';
+  ctx.fillRect(0, gY, w, h * 0.015);
+
+  // motor di kanan
+  const mx = w * 0.8;
+  const my = gY + h * 0.02;
+  const ms = h * 0.26;
+  for (const wx of [-ms * 0.34, ms * 0.34]) {
+    outlined(ctx, () => ctx.arc(mx + wx, my, ms * 0.17, 0, Math.PI * 2), '#171a1e', 2.8, 'rgba(8,10,12,0.9)');
+    outlined(ctx, () => ctx.arc(mx + wx, my, ms * 0.07, 0, Math.PI * 2), '#5a6168', 1.4);
+  }
+  // badan motor (bebek)
+  outlined(ctx, () => rr(ctx, mx - ms * 0.34, my - ms * 0.34, ms * 0.68, ms * 0.16, ms * 0.07), '#6d2f34', 2.6);
+  outlined(ctx, () => rr(ctx, mx - ms * 0.1, my - ms * 0.46, ms * 0.3, ms * 0.1, ms * 0.05), '#3a2a2a', 2.2);
+  // tangki & jok
+  outlined(ctx, () => rr(ctx, mx - ms * 0.12, my - ms * 0.44, ms * 0.22, ms * 0.14, ms * 0.06), '#8a3b3f', 2.2);
+  outlined(ctx, () => rr(ctx, mx - ms * 0.32, my - ms * 0.5, ms * 0.26, ms * 0.08, ms * 0.03), '#241d1c', 2);
+  // garpu depan
+  ctx.strokeStyle = 'rgba(180,186,190,0.85)';
+  ctx.lineWidth = Math.max(2, ms * 0.03);
+  ctx.beginPath();
+  ctx.moveTo(mx + ms * 0.34, my);
+  ctx.lineTo(mx + ms * 0.22, my - ms * 0.42);
+  ctx.stroke();
+  // kotak belakang
+  outlined(ctx, () => rr(ctx, mx - ms * 0.52, my - ms * 0.42, ms * 0.2, ms * 0.16, ms * 0.03), '#3a2f2c', 2);
+  ctx.strokeStyle = 'rgba(190,196,200,0.9)';
+  ctx.lineWidth = Math.max(1.6, h * 0.006);
+  ctx.beginPath();
+  ctx.moveTo(mx + ms * 0.16, my - ms * 0.2);
+  ctx.lineTo(mx + ms * 0.22, my - ms * 0.5);
+  ctx.lineTo(mx + ms * 0.34, my - ms * 0.52);
+  ctx.stroke();
+  // knalpot
+  outlined(ctx, () => rr(ctx, mx - ms * 0.5, my - ms * 0.18, ms * 0.24, ms * 0.07, ms * 0.03), '#9aa0a4', 1.8);
+  // lampu motor menyala
+  outlined(ctx, () => ctx.arc(mx + ms * 0.14, my - ms * 0.36, ms * 0.06, 0, Math.PI * 2), '#ffe8b0', 1.8, 'rgba(120,90,40,0.7)');
+
+  // Bang Togar (digeser ke kanan: kartu dialog menutup sisi kiri)
+  const px = w * 0.53;
+  const feet = gY + h * 0.05;
+  const ps = h * 0.56;
+  figure(ctx, {
+    x: px, y: feet, s: ps,
+    skin: '#c08a5c', hair: '#14100e', shirt: '#2a2220', pants: '#39424f',
+    glasses: true, arm: 'pocket', vest: '#171310',
+  });
+  // ikat pinggang
+  ink(ctx, 2.4, 'rgba(10,8,6,0.75)');
+  ctx.beginPath();
+  ctx.moveTo(px - ps * 0.11, feet - ps * 0.42);
+  ctx.lineTo(px + ps * 0.11, feet - ps * 0.42);
+  ctx.stroke();
+  // kerah jaket + resleting
+  ink(ctx, 2.2, 'rgba(10,8,6,0.8)');
+  const sy = feet - ps * 0.76;
+  ctx.beginPath();
+  ctx.moveTo(px - ps * 0.09, sy + ps * 0.01);
+  ctx.lineTo(px, sy + ps * 0.08);
+  ctx.lineTo(px + ps * 0.09, sy + ps * 0.01);
+  ctx.stroke();
+  // kalung rantai tipis
+  ctx.strokeStyle = 'rgba(226,190,110,0.85)';
+  ctx.lineWidth = Math.max(1.4, ps * 0.008);
+  ctx.beginPath();
+  ctx.arc(px, sy + ps * 0.035, ps * 0.045, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+}
+
+function kolektorLive(ctx, { w, h, t = 0 }) {
+  const gY = h * 0.78;
+  const px = w * 0.53;
+  const feet = gY + h * 0.05;
+  const ps = h * 0.56;
+  const mouthY = feet - ps * 0.86;
+  // asap rokok
+  ctx.save();
+  ctx.strokeStyle = 'rgba(230,228,222,0.34)';
+  for (let i = 0; i < 2; i++) {
+    const ph = t * 0.85 + i * 1.4;
+    ctx.lineWidth = Math.max(1.4, ps * 0.013);
+    ctx.globalAlpha = 0.5 - i * 0.14;
+    ctx.beginPath();
+    for (let s = 0; s <= 10; s++) {
+      const v = s / 10;
+      const sx = px + ps * 0.1 + v * ps * 0.05 + Math.sin(ph + v * 3.2) * ps * 0.035 * (0.2 + v);
+      const sy = mouthY + ps * 0.03 - v * ps * 0.2;
+      if (s === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  // rokok: batang putih + ujung menyala
+  const cigX = px + ps * 0.028;
+  const cigY = mouthY + ps * 0.028;
+  ctx.save();
+  ctx.strokeStyle = '#f2ece0';
+  ctx.lineWidth = Math.max(2, ps * 0.014);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cigX, cigY);
+  ctx.lineTo(cigX + ps * 0.055, cigY + ps * 0.012);
+  ctx.stroke();
+  ctx.restore();
+  const glow = 0.5 + Math.sin(t * 4.4) * 0.25;
+  ctx.fillStyle = `rgba(255,124,64,${Math.max(0, glow)})`;
+  ctx.beginPath();
+  ctx.arc(cigX + ps * 0.055, cigY + ps * 0.012, Math.max(1.6, ps * 0.012), 0, Math.PI * 2);
+  ctx.fill();
+  // lampu berkedip
+  const lx = w * 0.24;
+  const ly = gY - h * 0.22;
+  ctx.fillStyle = `rgba(255,226,166,${0.14 + Math.sin(t * 2.4) * 0.05})`;
+  ctx.beginPath();
+  ctx.arc(lx, ly, h * 0.02, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Latar kunjungan Bang Togar: gerbang kos malam, motor, asap rokok. */
+export function paintKolektorScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'kolektor', kolektorStatic, kolektorLive);
+}
+
+/* ---------------------------------- PHK ---------------------------------- */
+
+function phkStatic(ctx, { w, h }) {
+  const floorY = h * 0.8;
+  // dinding
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, '#e2e7ea');
+  wall.addColorStop(1, '#c6d0d6');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, w, floorY);
+  // lampu neon
+  outlined(ctx, () => rr(ctx, w * 0.32, h * 0.04, w * 0.36, h * 0.022, 4), '#f6fbe8', 2, 'rgba(90,100,110,0.5)');
+  // pintu di kiri
+  outlined(ctx, () => rr(ctx, w * 0.05, h * 0.2, w * 0.11, h * 0.6, 3), '#8d6a4a', 2.6, 'rgba(60,44,30,0.6)');
+  outlined(ctx, () => rr(ctx, w * 0.055, h * 0.21, w * 0.1, h * 0.57, 2), '#a8815b', 1.4);
+  ctx.fillStyle = 'rgba(220,200,150,0.9)';
+  ctx.beginPath(); ctx.arc(w * 0.148, h * 0.52, Math.max(2, h * 0.006), 0, Math.PI * 2); ctx.fill();
+  // jendela di kanan
+  const wx = w * 0.58;
+  const ww = w * 0.34;
+  const wy = h * 0.14;
+  const wh = h * 0.34;
+  outlined(ctx, () => rr(ctx, wx, wy, ww, wh, 4), '#bcd4de', 3.2, 'rgba(40,44,50,0.7)');
+  const sky = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  sky.addColorStop(0, '#c3dce8');
+  sky.addColorStop(1, '#efe2c4');
+  ctx.fillStyle = sky;
+  ctx.fillRect(wx + 4, wy + 4, ww - 8, wh - 8);
+  ctx.fillStyle = 'rgba(120,140,150,0.5)';
+  for (const [fx, fw, fh] of [[0.02, 0.11, 0.34], [0.15, 0.08, 0.24], [0.26, 0.13, 0.38], [0.42, 0.1, 0.28], [0.55, 0.12, 0.34], [0.7, 0.09, 0.22]]) {
+    ctx.fillRect(wx + ww * fx, wy + wh - wh * fh, ww * fw, wh * fh);
+  }
+  ink(ctx, 2.6, 'rgba(40,44,50,0.55)');
+  ctx.beginPath();
+  ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh);
+  ctx.stroke();
+  // tirai
+  ctx.fillStyle = 'rgba(96,116,126,0.4)';
+  ctx.fillRect(wx - 8, wy - 7, ww + 16, h * 0.024);
+  // papan nama
+  outlined(ctx, () => rr(ctx, w * 0.2, h * 0.12, w * 0.24, h * 0.11, 3), '#f6f2e6', 2.6, 'rgba(60,50,40,0.7)');
+  ctx.fillStyle = 'rgba(60,50,40,0.8)';
+  ctx.font = `bold ${Math.max(9, h * 0.019)}px sans-serif`;
+  ctx.fillText('PT SARANJANA JAYA', w * 0.225, h * 0.165);
+  ctx.font = `${Math.max(8, h * 0.016)}px sans-serif`;
+  ctx.fillText('Efisiensi & Sinergi', w * 0.225, h * 0.2);
+  // jam dinding (jarum di lapisan hidup)
+  outlined(ctx, () => ctx.arc(w * 0.5, h * 0.16, h * 0.045, 0, Math.PI * 2), '#f8f4e8', 2.6, 'rgba(70,60,50,0.7)');
+  // lantai
+  ctx.fillStyle = '#98a0a6';
+  ctx.fillRect(0, floorY, w, h - floorY);
+  ctx.fillStyle = 'rgba(120,130,138,0.35)';
+  ctx.fillRect(0, floorY + h * 0.1, w, h * 0.006);
+
+  // kursi tamu (kiri meja) — kursi putar
+  const chx = w * 0.21;
+  outlined(ctx, () => rr(ctx, chx, floorY - h * 0.13, w * 0.075, h * 0.045, 3), '#3f4a56', 2.6);
+  outlined(ctx, () => rr(ctx, chx + w * 0.006, floorY - h * 0.3, w * 0.02, h * 0.18, 3), '#3f4a56', 2.6);
+  // tabung + kaki bintang
+  ctx.strokeStyle = '#5b6874';
+  ctx.lineWidth = Math.max(2.4, h * 0.009);
+  ctx.beginPath();
+  ctx.moveTo(chx + w * 0.035, floorY - h * 0.09);
+  ctx.lineTo(chx + w * 0.035, floorY - h * 0.028);
+  ctx.stroke();
+  for (const a of [0.25, 0.75, 1.25, 1.75]) {
+    ctx.beginPath();
+    ctx.moveTo(chx + w * 0.035, floorY - h * 0.03);
+    ctx.lineTo(chx + w * 0.035 + Math.cos(a * Math.PI) * w * 0.032, floorY - h * 0.006 + Math.sin(a * Math.PI) * h * 0.006);
+    ctx.stroke();
+  }
+  outlined(ctx, () => ctx.arc(chx + w * 0.035, floorY - h * 0.008, Math.max(2, h * 0.008), 0, Math.PI * 2), '#4a5662', 1.8);
+
+  // Pak Zukerbek (di belakang meja: kaki tidak terlihat)
+  const bx = w * 0.62;
+  const bs = h * 0.46;
+  figure(ctx, {
+    x: bx, y: floorY, s: bs,
+    skin: '#d9a273', hair: '#2a2320', shirt: '#eef1f4', pants: '#4a5666',
+    tie: '#8f2f3a', glasses: true, vest: '#39414e',
+  });
+
+  // meja direktur (digambar SESUDAH orangnya)
+  const dx = w * 0.44;
+  const dw = w * 0.44;
+  const topY = floorY - h * 0.2;
+  outlined(ctx, () => rr(ctx, dx, topY, dw, h * 0.05, 5), '#6b4a34', 3);
+  outlined(ctx, () => rr(ctx, dx + dw * 0.04, topY + h * 0.05, dw * 0.92, floorY - topY - h * 0.05, 4), '#5a3d2b', 2.8);
+  ink(ctx, 2, 'rgba(40,26,18,0.5)');
+  for (let i = 1; i < 4; i++) {
+    const gx = dx + dw * (0.04 + (0.92 * i) / 4);
+    ctx.beginPath(); ctx.moveTo(gx, topY + h * 0.055); ctx.lineTo(gx, floorY - h * 0.01); ctx.stroke();
+  }
+  // laptop + lampu meja di sisi kanan meja
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(dx + dw * 0.62, topY - h * 0.002);
+    ctx.lineTo(dx + dw * 0.78, topY - h * 0.002);
+    ctx.lineTo(dx + dw * 0.76, topY - h * 0.055);
+    ctx.lineTo(dx + dw * 0.64, topY - h * 0.055);
+    ctx.closePath();
+  }, '#4a5560', 2);
+  // lampu meja: tiang miring + kap lampu (di sisi kanan meja)
+  const lpx = dx + dw * 0.86;
+  ctx.strokeStyle = '#3a3f46';
+  ctx.lineWidth = Math.max(2, h * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(lpx, topY);
+  ctx.lineTo(lpx, topY - h * 0.055);
+  ctx.lineTo(lpx + w * 0.012, topY - h * 0.085);
+  ctx.stroke();
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(lpx - w * 0.006, topY - h * 0.088);
+    ctx.lineTo(lpx + w * 0.034, topY - h * 0.088);
+    ctx.lineTo(lpx + w * 0.026, topY - h * 0.06);
+    ctx.lineTo(lpx + w * 0.002, topY - h * 0.06);
+    ctx.closePath();
+  }, '#2f6b62', 1.8);
+  // cahaya lampu di meja
+  const lampGlow = ctx.createRadialGradient(lpx + w * 0.015, topY - h * 0.06, 2, lpx + w * 0.015, topY - h * 0.06, h * 0.09);
+  lampGlow.addColorStop(0, 'rgba(255,238,180,0.35)');
+  lampGlow.addColorStop(1, 'rgba(255,238,180,0)');
+  ctx.fillStyle = lampGlow;
+  ctx.fillRect(lpx - h * 0.1, topY - h * 0.15, h * 0.28, h * 0.2);
+  // kardus PHK + tanaman sekarat + gelas
+  const tx = dx + dw * 0.08;
+  outlined(ctx, () => rr(ctx, tx, topY - h * 0.08, dw * 0.15, h * 0.08, 3), '#c99a61', 2.4);
+  ink(ctx, 1.8, 'rgba(90,60,30,0.7)');
+  ctx.beginPath(); ctx.moveTo(tx + dw * 0.075, topY - h * 0.08); ctx.lineTo(tx + dw * 0.075, topY); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(tx + dw * 0.02, topY - h * 0.065, dw * 0.04, h * 0.018);
+  outlined(ctx, () => rr(ctx, tx + dw * 0.19, topY - h * 0.055, dw * 0.06, h * 0.055, 3), '#a2634a', 2);
+  ctx.strokeStyle = '#6b8a4a';
+  ctx.lineWidth = Math.max(1.6, h * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(tx + dw * 0.22, topY - h * 0.055);
+  ctx.quadraticCurveTo(tx + dw * 0.2, topY - h * 0.11, tx + dw * 0.25, topY - h * 0.115);
+  ctx.stroke();
+  outlined(ctx, () => rr(ctx, tx + dw * 0.3, topY - h * 0.05, dw * 0.035, h * 0.05, 2), '#e2e9ec', 1.8);
+  // berkas surat
+  outlined(ctx, () => rr(ctx, dx + dw * 0.78, topY - h * 0.012, dw * 0.16, h * 0.014, 2), '#f7f4e8', 1.8);
+}
+
+function phkLive(ctx, { w, h, t = 0 }) {
+  // jam dinding: jarum menit berputar pelan
+  const cx = w * 0.5;
+  const cy = h * 0.16;
+  const r = h * 0.032;
+  ctx.strokeStyle = 'rgba(70,60,50,0.8)';
+  ctx.lineWidth = Math.max(1.6, h * 0.005);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.sin(t * 0.4 + 1.2) * r, cy - Math.cos(t * 0.4 + 1.2) * r);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(2, h * 0.007);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.sin(t * 0.06) * r * 0.6, cy - Math.cos(t * 0.06) * r * 0.6);
+  ctx.stroke();
+  // debu melayang
+  ctx.save();
+  for (let i = 0; i < 20; i++) {
+    const ph = t * 0.15 + i * 0.7;
+    const px = w * 0.62 + Math.sin(ph) * w * 0.08 + ((i * 0.37) % 1) * w * 0.2;
+    const py = h * 0.16 + ((ph * 0.32 + i * 0.13) % 1) * h * 0.55;
+    ctx.globalAlpha = 0.1 + ((i * 7) % 5) * 0.04;
+    ctx.fillStyle = '#fffdf0';
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(1, h * 0.0026), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Latar PHK: kantor, bos di balik meja, kardus dan tanaman sekarat. */
+export function paintPhkScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'phk', phkStatic, phkLive);
+}
+
+/* ------------------------------ pasar malam ------------------------------ */
+
+function marketStatic(ctx, { w, h }) {
+  const gY = h * 0.7;
+  const sky = ctx.createLinearGradient(0, 0, 0, gY);
+  sky.addColorStop(0, '#101728');
+  sky.addColorStop(0.6, '#292344');
+  sky.addColorStop(1, '#5c3c46');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, gY + 2);
+  ctx.fillStyle = 'rgba(255,244,214,0.55)';
+  for (let i = 0; i < 36; i++) {
+    const rx = ((i * 6151 + 233) % 7919) / 7919;
+    const ry = ((i * 3571 + 89) % 4799) / 4799;
+    ctx.beginPath(); ctx.arc(rx * w, ry * gY * 0.55, 1, 0, Math.PI * 2); ctx.fill();
+  }
+  // cahaya hangat kota
+  const glow = ctx.createRadialGradient(w * 0.4, gY * 0.8, 10, w * 0.4, gY * 0.8, w * 0.55);
+  glow.addColorStop(0, 'rgba(255,186,96,0.32)');
+  glow.addColorStop(1, 'rgba(255,150,70,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, gY);
+
+  // bianglala (kanan, jauh)
+  const fx = w * 0.855;
+  const fy = gY - h * 0.42;
+  const fr = h * 0.2;
+  ctx.save();
+  ink(ctx, Math.max(1.4, h * 0.005), 'rgba(26,20,30,0.8)');
+  ctx.beginPath();
+  ctx.moveTo(fx - fr * 0.75, gY);
+  ctx.lineTo(fx, fy);
+  ctx.lineTo(fx + fr * 0.75, gY);
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(fx, fy, fr * 0.66, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx + Math.cos(a) * fr, fy + Math.sin(a) * fr);
+    ctx.stroke();
+    outlined(ctx, () => rr(ctx, fx + Math.cos(a) * fr - fr * 0.085, fy + Math.sin(a) * fr + fr * 0.03, fr * 0.17, fr * 0.12, fr * 0.04), i % 2 ? '#d95b4a' : '#e6b455', 1.4, 'rgba(30,22,20,0.6)');
+  }
+  ctx.restore();
+
+  // tanah alun-alun
+  ctx.fillStyle = '#3a4a36';
+  ctx.fillRect(0, gY, w, h - gY);
+  ctx.fillStyle = 'rgba(255,196,110,0.1)';
+  ctx.fillRect(0, gY, w, h * 0.03);
+
+  // tiga tenda stan
+  const tents = [
+    { x: w * 0.05, w2: w * 0.19, col: '#c9483c' },
+    { x: w * 0.29, w2: w * 0.19, col: '#e0a34b' },
+    { x: w * 0.53, w2: w * 0.19, col: '#4a7f8c' },
+  ];
+  for (const t of tents) {
+    const { x, w2, col } = t;
+    const apexY = gY - h * 0.37;
+    const eaveY = gY - h * 0.27;
+    const counterY = gY - h * 0.1;
+    // kolam cahaya di tanah
+    const poolY = gY + h * 0.06;
+    const pool = ctx.createRadialGradient(x + w2 * 0.5, poolY, 4, x + w2 * 0.5, poolY, w2 * 0.95);
+    pool.addColorStop(0, 'rgba(255,206,130,0.22)');
+    pool.addColorStop(1, 'rgba(255,196,110,0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(x - w2 * 0.4, gY - h * 0.02, w2 * 1.8, h * 0.3);
+    // tiang
+    ctx.fillStyle = '#6b5238';
+    ctx.fillRect(x + w2 * 0.06, eaveY, w * 0.007, gY - eaveY);
+    ctx.fillRect(x + w2 * 0.9, eaveY, w * 0.007, gY - eaveY);
+    // kanopi bergaris
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x + w2 * 0.5, apexY);
+    ctx.lineTo(x - w2 * 0.04, eaveY);
+    ctx.lineTo(x + w2 * 1.04, eaveY);
+    ctx.closePath();
+    ctx.fillStyle = '#f7f0df';
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = col;
+    for (let i = 0; i < 7; i++) {
+      const u = (i / 7) * 1;
+      ctx.save();
+      ctx.translate(x - w2 * 0.04 + (w2 * 1.08) * u, eaveY);
+      ctx.rotate(-0.03);
+      ctx.fillRect(0, -h * 0.2, (w2 * 1.08) / 14, h * 0.4);
+      ctx.restore();
+    }
+    ctx.restore();
+    ink(ctx, 2.4, 'rgba(40,26,20,0.65)');
+    ctx.beginPath();
+    ctx.moveTo(x + w2 * 0.5, apexY);
+    ctx.lineTo(x - w2 * 0.04, eaveY);
+    ctx.lineTo(x + w2 * 1.04, eaveY);
+    ctx.closePath();
+    ctx.stroke();
+    // pedagang: digambar DULU, kakinya tertutup meja di bawah
+    figure(ctx, {
+      x: x + w2 * 0.5, y: counterY + h * 0.055, s: h * 0.21,
+      skin: '#d9a273', hair: '#241a16', shirt: col, pants: '#3a3f48', cap: '#2f3c4a',
+    });
+    // meja stan menutup separuh badan pedagang
+    outlined(ctx, () => rr(ctx, x, counterY, w2, h * 0.05, 3), '#7a5636', 2.6);
+    outlined(ctx, () => rr(ctx, x + w2 * 0.04, counterY + h * 0.008, w2 * 0.92, h * 0.105, 2), '#5f4128', 2);
+    ink(ctx, 1.8, 'rgba(40,26,18,0.45)');
+    ctx.beginPath();
+    ctx.moveTo(x + w2 * 0.04, counterY + h * 0.085);
+    ctx.lineTo(x + w2 * 0.96, counterY + h * 0.085);
+    ctx.stroke();
+    // dagangan di atas meja
+    for (let i = 0; i < 3; i++) {
+      const gx = x + w2 * (0.12 + i * 0.25);
+      outlined(ctx, () => rr(ctx, gx, counterY - h * 0.026, w2 * 0.1, h * 0.026, 2), ['#d9a13b', '#b4503f', '#6f8f52'][i], 1.5);
+    }
+    // bangku kayu di samping stan
+    outlined(ctx, () => rr(ctx, x + w2 * 1.02, counterY + h * 0.035, w2 * 0.16, h * 0.018, 2), '#8a6a45', 1.8);
+    outlined(ctx, () => rr(ctx, x + w2 * 1.04, counterY + h * 0.053, w2 * 0.012, h * 0.03, 1), '#6b4a34', 1.4);
+    outlined(ctx, () => rr(ctx, x + w2 * 1.15, counterY + h * 0.053, w2 * 0.012, h * 0.03, 1), '#6b4a34', 1.4);
+  }
+
+  // gerobak makanan di kiri depan + uap
+  const cx2 = w * 0.05;
+  const cy2 = gY + h * 0.17;
+  outlined(ctx, () => rr(ctx, cx2, cy2 - h * 0.1, w * 0.14, h * 0.1, 3), '#8a5a34', 2.6);
+  outlined(ctx, () => rr(ctx, cx2 - w * 0.008, cy2 - h * 0.13, w * 0.156, h * 0.03, 3), '#c0483c', 2.4);
+  outlined(ctx, () => ctx.arc(cx2 + w * 0.03, cy2, h * 0.02, 0, Math.PI * 2), '#2b2a2a', 2.2);
+  outlined(ctx, () => ctx.arc(cx2 + w * 0.11, cy2, h * 0.02, 0, Math.PI * 2), '#2b2a2a', 2.2);
+
+  // kerumunan di depan (siluet gelap)
+  for (let i = 0; i < 8; i++) {
+    const px = w * (0.24 + i * 0.085);
+    crowdSilhouette(ctx, { x: px, y: gY + h * (0.2 + (i % 2) * 0.03), s: h * (0.15 + (i % 3) * 0.012) });
+  }
+}
+
+function marketLive(ctx, { w, h, t = 0 }) {
+  const gY = h * 0.7;
+  // tali lampu di antara tenda
+  ctx.save();
+  for (let row = 0; row < 2; row++) {
+    const y0 = h * (0.16 + row * 0.07);
+    ctx.strokeStyle = 'rgba(26,22,20,0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 14; i++) {
+      const u = i / 14;
+      const py = y0 + Math.sin(u * Math.PI) * h * 0.045;
+      if (i === 0) ctx.moveTo(w * u, py); else ctx.lineTo(w * u, py);
+    }
+    ctx.stroke();
+    for (let i = 0; i <= 14; i++) {
+      const u = i / 14;
+      const px = w * u;
+      const py = y0 + Math.sin(u * Math.PI) * h * 0.045 + h * 0.012;
+      ctx.globalAlpha = Math.max(0.3, 0.72 + Math.sin(t * 3.2 + i * 1.7) * 0.26);
+      ctx.fillStyle = i % 3 === 0 ? '#ffe2a0' : '#ffcf80';
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(1.6, h * 0.006), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+  // bianglala berputar
+  const fx = w * 0.855;
+  const fy = gY - h * 0.42;
+  const fr = h * 0.2;
+  const ang = t * 0.3;
+  ctx.fillStyle = 'rgba(255,238,176,0.85)';
+  for (let i = 0; i < 12; i++) {
+    const a = ang + (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(fx + Math.cos(a) * fr * 0.84, fy + Math.sin(a) * fr * 0.84, Math.max(1.1, h * 0.0042), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // uap gerobak
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const ph = t * 0.7 + i * 0.8;
+    const px = w * 0.12 + Math.sin(ph) * w * 0.01;
+    const py = gY + h * 0.02 - ((ph * 0.22) % 1) * h * 0.16;
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = '#fff6e0';
+    ctx.beginPath();
+    ctx.arc(px, py, h * (0.018 + i * 0.003), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Latar pasar malam: tenda bergaris, bianglala, lampu, kerumunan. */
+export function paintMarketScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'market', marketStatic, marketLive);
+}
+
+/* ------------------------------- lomba 17-an ------------------------------ */
+
+function lombaStatic(ctx, { w, h }) {
+  const gY = h * 0.74;
+  const sky = ctx.createLinearGradient(0, 0, 0, gY);
+  sky.addColorStop(0, '#8ec7e4');
+  sky.addColorStop(0.7, '#cfe6ef');
+  sky.addColorStop(1, '#f0f2e2');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, gY + 2);
+  // matahari pagi
+  const sx = w * 0.13;
+  const sy = h * 0.14;
+  const halo = ctx.createRadialGradient(sx, sy, 4, sx, sy, h * 0.24);
+  halo.addColorStop(0, 'rgba(255,248,200,0.9)');
+  halo.addColorStop(0.4, 'rgba(255,224,150,0.35)');
+  halo.addColorStop(1, 'rgba(255,210,130,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(sx - h * 0.26, sy - h * 0.26, h * 0.52, h * 0.52);
+  outlined(ctx, () => ctx.arc(sx, sy, h * 0.042, 0, Math.PI * 2), '#fff8d8', 2.2, 'rgba(226,178,100,0.55)');
+  // pohon kelapa di tepi
+  for (const [bx, sc] of [[0.015, 1], [0.965, 0.85]]) {
+    const tx = w * bx;
+    const th = h * 0.34 * sc;
+    outlined(ctx, () => rr(ctx, tx - w * 0.005, gY - th, w * 0.01, th, 4), '#8a6a45', 2.2, 'rgba(70,50,30,0.55)');
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI + (i / 5) * Math.PI;
+      ctx.strokeStyle = '#3f6b3d';
+      ctx.lineWidth = Math.max(3, h * 0.011);
+      ctx.beginPath();
+      ctx.moveTo(tx, gY - th);
+      ctx.quadraticCurveTo(tx + Math.cos(a) * w * 0.035, gY - th - h * 0.03, tx + Math.cos(a) * w * 0.055, gY - th + h * 0.015);
+      ctx.stroke();
+    }
+  }
+  // lapangan
+  ctx.fillStyle = '#7c9a56';
+  ctx.fillRect(0, gY, w, h - gY);
+  ctx.fillStyle = 'rgba(128,158,86,0.55)';
+  ctx.fillRect(0, gY, w, h * 0.04);
+  ink(ctx, Math.max(2, h * 0.005), 'rgba(255,255,255,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(0, gY + h * 0.16);
+  ctx.lineTo(w, gY + h * 0.16);
+  ctx.stroke();
+
+  // gapura: dua tiang bambu + papan
+  const gy = h * 0.13;
+  const gh = h * 0.055;
+  for (const bx of [0.055, 0.937]) {
+    outlined(ctx, () => rr(ctx, w * bx, gy + gh - h * 0.01, w * 0.008, gY - gy - gh + h * 0.01, 3), '#a98a5e', 2.2, 'rgba(80,60,36,0.55)');
+    // ruas bambu
+    ink(ctx, 1.4, 'rgba(120,96,60,0.5)');
+    for (let i = 1; i < 7; i++) {
+      const ry = gy + gh + ((gY - gy - gh) * i) / 7;
+      ctx.beginPath();
+      ctx.moveTo(w * bx - w * 0.002, ry);
+      ctx.lineTo(w * bx + w * 0.01, ry);
+      ctx.stroke();
+    }
+  }
+  outlined(ctx, () => rr(ctx, w * 0.055, gy, w * 0.89, gh, 4), '#c0483c', 2.6, 'rgba(90,40,32,0.6)');
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(w * 0.06, gy + gh * 0.62, w * 0.88, gh * 0.16);
+  ctx.fillStyle = '#f8f3e4';
+  ctx.font = `bold ${Math.max(9, h * 0.026)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('DIRGAHAYU 17 AGUSTUS', w * 0.5, gy + gh * 0.66);
+  ctx.textAlign = 'left';
+
+  // tiang panjat pinang (kanan)
+  const px = w * 0.74;
+  const ptop = h * 0.3;
+  outlined(ctx, () => rr(ctx, px - w * 0.009, ptop, w * 0.018, gY - ptop, 4), '#b0905f', 2.4, 'rgba(80,60,36,0.55)');
+  // kilau oli
+  ctx.fillStyle = 'rgba(90,66,40,0.28)';
+  ctx.fillRect(px - w * 0.009, ptop + h * 0.06, w * 0.018, (gY - ptop) * 0.5);
+  // hadiah di puncak
+  outlined(ctx, () => rr(ctx, px - w * 0.05, ptop - h * 0.03, w * 0.1, h * 0.032, 4), '#c0483c', 2.2);
+  ctx.fillStyle = '#e6b455';
+  ctx.beginPath(); ctx.arc(px - w * 0.018, ptop - h * 0.048, h * 0.017, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5f7a45';
+  ctx.beginPath(); ctx.ellipse(px + w * 0.025, ptop - h * 0.05, h * 0.026, h * 0.014, -0.5, 0, Math.PI * 2); ctx.fill();
+  // bendera kecil di puncak
+  ctx.fillStyle = '#c93c34';
+  ctx.fillRect(px - w * 0.002, ptop - h * 0.1, w * 0.018, h * 0.02);
+  ctx.fillStyle = '#f6f2e6';
+  ctx.fillRect(px - w * 0.002, ptop - h * 0.09, w * 0.018, h * 0.01);
+
+  // papan hadiah di puncak tiang (digantung, bukan palang)
+  for (let i = 0; i < 3; i++) {
+    const hx = px - w * 0.03 + i * w * 0.03;
+    ctx.strokeStyle = 'rgba(60,46,30,0.75)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(hx, ptop - h * 0.028);
+    ctx.lineTo(hx, ptop - h * 0.01);
+    ctx.stroke();
+    outlined(ctx, () => rr(ctx, hx - w * 0.011, ptop - h * 0.012, w * 0.022, h * 0.03, 2), ['#d9a13b', '#b4503f', '#6f8f52'][i], 1.6);
+  }
+
+  // penonton: kelompok kiri (keluarga) dan beberapa di kanan
+  const watchers = [
+    [0.07, 0.2, 0], [0.115, 0.19, 1], [0.155, 0.15, 2], [0.2, 0.21, 3],
+    [0.245, 0.17, 0], [0.29, 0.2, 1], [0.335, 0.14, 2],
+    [0.46, 0.18, 3], [0.5, 0.16, 0],
+    [0.62, 0.19, 1], [0.665, 0.15, 2],
+  ];
+  for (const [fx, fs, pal] of watchers) {
+    figure(ctx, {
+      x: w * fx, y: gY + h * 0.02, s: h * fs,
+      skin: ['#d9a273', '#e3b083', '#c99768'][pal],
+      hair: '#2a1e18', shirt: ['#c0483c', '#e6b455', '#4a7f8c', '#f0e6cf'][pal],
+      pants: '#3a3f48', cap: pal === 0 ? '#2f3c4a' : null,
+    });
+  }
+  // penonton depan (siluet)
+  for (let i = 0; i < 5; i++) {
+    crowdSilhouette(ctx, { x: w * (0.56 + i * 0.075), y: gY + h * 0.19, s: h * 0.16, color: 'rgba(32,30,40,0.5)' });
+  }
+  // tali tarik tambang tergeletak di tanah
+  ctx.save();
+  ctx.strokeStyle = '#d8c08a';
+  ctx.lineWidth = Math.max(2.4, h * 0.007);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.36, gY + h * 0.15);
+  ctx.quadraticCurveTo(w * 0.46, gY + h * 0.12, w * 0.56, gY + h * 0.155);
+  ctx.stroke();
+  ctx.fillStyle = '#b4503f';
+  ctx.beginPath();
+  ctx.arc(w * 0.46, gY + h * 0.135, Math.max(2, h * 0.007), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  // karung balap di depan kiri (paling dekat kamera)
+  for (const [bx, rot, sc] of [[0.1, -0.09, 1], [0.18, 0.06, 0.92], [0.26, -0.03, 0.86]]) {
+    ctx.save();
+    ctx.translate(w * bx, gY + h * 0.23);
+    ctx.rotate(rot);
+    const sw = w * 0.05 * sc;
+    const sh = h * 0.16 * sc;
+    outlined(ctx, () => rr(ctx, -sw / 2, -sh, sw, sh, h * 0.028), '#d8c08a', 2.4, 'rgba(90,70,40,0.55)');
+    ink(ctx, 1.8, 'rgba(120,96,60,0.6)');
+    ctx.beginPath();
+    ctx.moveTo(-sw / 2, -sh * 0.78);
+    ctx.lineTo(sw / 2, -sh * 0.78);
+    ctx.stroke();
+    // ikatan kain di mulut karung
+    ctx.strokeStyle = 'rgba(110,88,54,0.85)';
+    ctx.lineWidth = Math.max(1.6, sh * 0.03);
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-sw * 0.24 + i * sw * 0.24, -sh);
+      ctx.lineTo(-sw * 0.3 + i * sw * 0.28, -sh * 0.88);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // lingkaran tengah lapangan
+  ink(ctx, Math.max(2, h * 0.004), 'rgba(255,255,255,0.35)');
+  ctx.beginPath();
+  ctx.ellipse(w * 0.42, gY + h * 0.2, w * 0.16, h * 0.05, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function lombaLive(ctx, { w, h, t = 0 }) {
+  // bendera merah putih di tali
+  ctx.save();
+  for (let row = 0; row < 2; row++) {
+    const y0 = h * (0.035 + row * 0.045);
+    ctx.strokeStyle = 'rgba(60,50,40,0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 14; i++) {
+      const u = i / 14;
+      const py = y0 + Math.sin(u * Math.PI) * h * 0.04;
+      if (i === 0) ctx.moveTo(w * u, py); else ctx.lineTo(w * u, py);
+    }
+    ctx.stroke();
+    for (let i = 1; i < 13; i++) {
+      const u = i / 13;
+      const fx = w * u;
+      const fy = y0 + Math.sin(u * Math.PI) * h * 0.04;
+      const flap = Math.sin(t * 3.2 + i * 0.9 + row) * h * 0.005;
+      const fw = w * 0.016;
+      const fh = h * 0.024;
+      ctx.fillStyle = '#c93c34';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy); ctx.lineTo(fx + fw, fy + flap);
+      ctx.lineTo(fx + fw, fy + fh * 0.5 + flap); ctx.lineTo(fx, fy + fh * 0.5);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f6f2e6';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy + fh * 0.5); ctx.lineTo(fx + fw, fy + fh * 0.5 + flap);
+      ctx.lineTo(fx + fw, fy + fh + flap); ctx.lineTo(fx, fy + fh);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+  // debu di lapangan
+  ctx.save();
+  for (let i = 0; i < 6; i++) {
+    const ph = t * 0.45 + i;
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = '#f6e8c4';
+    ctx.beginPath();
+    ctx.arc(w * (0.26 + i * 0.06), h * 0.9 - Math.sin(ph) * h * 0.02, h * 0.018, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Latar lomba 17-an: gapura, bendera, tiang panjat pinang, penonton. */
+export function paintLombaScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'lomba', lombaStatic, lombaLive);
+}
