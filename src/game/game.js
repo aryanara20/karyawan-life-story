@@ -28,10 +28,13 @@ import { openIbadah } from './ibadah.js';
 import { openSekolah } from './sekolah.js';
 import { openPernikahan } from './pernikahan.js';
 import { openRumah } from './rumah.js';
+import { Audio } from './audio.js';
+import { createJoystick, isTouchDevice } from './joystick.js';
+import { openOnboarding, createGoalTracker } from './onboarding.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
   MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
-  WEDDING, HOME, DATE_LOOKS,
+  WEDDING, HOME, DATE_LOOKS, ONBOARDING, AUTOSAVE,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -57,7 +60,7 @@ export class Game {
     this.ui = new UI(document.getElementById('ui'));
     this.state = new GameState();
     this.paused = false;
-    this.input = { up: false, down: false, left: false, right: false, run: false };
+    this.input = { up: false, down: false, left: false, right: false, run: false, axis: null, yaw: 0 };
     this.last = performance.now();
     this.frame = 0;
     this.inside = null;
@@ -70,6 +73,16 @@ export class Game {
     this.modalOpen = false;
     this.desktop = null;      // layar meja kerja (desktop.js)
     this.sceneScreen = null;  // layar adegan: mancing/makan (sceneShell.js)
+
+    // gelombang A
+    this.audio = new Audio();          // suara prosedural (tanpa aset)
+    this.joystick = null;              // tongkat sentuh, dibuat setelah UI ada
+    this.goals = null;                 // pencatat tujuan onboarding
+    this.autosaveAt = 0;               // dtk real menuju autosave berikutnya
+    this.autosaves = 0;
+    this.lastAutosave = 0;             // menit game saat terakhir menyimpan
+    this.walked = 0;                   // meter berjalan (tujuan onboarding)
+    this.lastPos = null;
   }
 
   /* ====================================================================== */
@@ -134,6 +147,13 @@ export class Game {
     this.bindInput();
     this.bindHud();
     this.ui.onPromptTap = () => this.interact();
+    this.joystick = createJoystick({
+      root: document.getElementById('ui'),
+      onChange: (v) => { this.input.axis = v; },
+    });
+    this.goals = createGoalTracker(this);
+    this.bindAudio();
+    this.bindAutosave();
 
     this.player.rig.root.position.set(this.player.pos.x, 0, this.player.pos.z);
     if (saved) this.player.pos.set(-30, 0, 21.4);
@@ -257,8 +277,53 @@ export class Game {
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const ndc = new THREE.Vector2();
     const hit = new THREE.Vector3();
+    // Satu penangan untuk tiga hal: ketuk = jalan, seret = putar kamera.
+    // Tanpa ambang gerak, setiap klik akan ikut memutar kamera sedikit.
+    const DRAG_MIN = 8;
+    let dragId = null;
+    let dragFrom = { x: 0, y: 0 };
+    let dragMoved = 0;
+    let dragYaw = 0;
+    let dragPitch = 0;
+
+    const rig = () => (this.stage ? this.stage.camRig : null);
+
+    // `pointerId` bisa tidak ada (MouseEvent sintetis / peramban lama)
+    const pid = (e) => (e.pointerId == null ? 0 : e.pointerId);
+
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.modalOpen || this.closeUp) return;
+      if (this.modalOpen || this.closeUp || !this.stage) return;
+      dragId = pid(e);
+      dragMoved = 0;
+      dragFrom = { x: e.clientX, y: e.clientY };
+      const rg = rig();
+      dragYaw = rg ? rg.yaw : 0;
+      dragPitch = rg ? rg.pitch : 0;
+      try { this.canvas.setPointerCapture(pid(e)); } catch (err) { /* abaikan */ }
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (dragId == null || pid(e) !== dragId) return;
+      const dx = e.clientX - dragFrom.x;
+      const dy = e.clientY - dragFrom.y;
+      dragMoved = Math.max(dragMoved, Math.hypot(dx, dy));
+      if (dragMoved < DRAG_MIN) return;
+      const rg = rig();
+      if (!rg) return;
+      rg.yaw = dragYaw - dx * 0.006;
+      rg.pitch = Math.max(0.16, Math.min(1.15, dragPitch + dy * 0.0045));
+      this.canvas.classList.add('dragging');
+      e.preventDefault();
+    });
+
+    const endDrag = (e) => {
+      if (dragId == null) return;
+      if (pid(e) !== dragId) return;
+      const wasDrag = dragMoved >= DRAG_MIN;
+      dragId = null;
+      this.canvas.classList.remove('dragging');
+      if (wasDrag || this.modalOpen || this.closeUp || !this.stage || !this.stage.camera) return;
+      // ketuk (tanpa geser) = jalan ke titik yang disentuh
       const r = this.canvas.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, this.stage.camera);
@@ -266,6 +331,11 @@ export class Game {
         this.player.moveTo(hit.x, hit.z);
         this.clickMark(hit.x, hit.z);
       }
+    };
+    this.canvas.addEventListener('pointerup', endDrag);
+    this.canvas.addEventListener('pointercancel', () => {
+      dragId = null;
+      this.canvas.classList.remove('dragging');
     });
     window.addEventListener('resize', () => this.stage.resize());
   }
@@ -283,6 +353,71 @@ export class Game {
     this.mark.position.set(x, 0.03, z);
     this.mark.visible = true;
     this.markT = 0.55;
+  }
+
+  /* ------------------------------ gelombang A ------------------------------ */
+
+  /**
+   * Suara: buka AudioContext pada gestur pertama (aturan peramban), lalu
+   * sambungkan SFX ke kejadian yang sudah ada. Semua bunyi dipilih di sini
+   * supaya modul adegan tidak perlu tahu soal audio.
+   */
+  bindAudio() {
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('touchstart', unlock, { passive: true });
+
+    // klik tombol UI = bunyi klik (kecuali saat suara dimatikan)
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button, .choice, .app') : null;
+      if (btn) this.audio.sfx('click');
+    }, true);
+
+    this.state.on((type, payload) => {
+      if (type === 'money') this.audio.sfx(payload > 0 ? 'coin' : 'click');
+      else if (type === 'note') {
+        const t = String(payload || '').toLowerCase();
+        if (t.includes('menikah') || t.includes('lahir')) this.audio.sfx('chime');
+      } else if (type === 'sleep') this.audio.sfx('chime');
+      else if (type === 'stat' && payload.key === 'health' && payload.delta <= -8) this.audio.sfx('bad');
+      else if (type === 'job') this.audio.sfx('ok');
+    });
+  }
+
+  /**
+   * Autosave: tiap `AUTOSAVE.everyDetik` detik, saat tab disembunyikan, dan
+   * saat halaman ditinggalkan. Tidak ada toast — ini jaring pengaman, bukan
+   * fitur yang perlu diumumkan tiap 30 detik.
+   */
+  bindAutosave() {
+    const flush = () => {
+      if (!this.state) return false;
+      const ok = this.state.save();
+      if (ok) {
+        this.autosaves += 1;
+        this.lastAutosave = this.state.time;
+      }
+      this.audio.sfx('door');
+      return ok;
+    };
+    this.flushSave = flush;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flush();
+    });
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+  }
+
+  /** Simpan berkala (dipanggil dari `update()` dengan dt real). */
+  tickAutosave(dt) {
+    this.autosaveAt += dt;
+    if (this.autosaveAt < AUTOSAVE.everyDetik) return;
+    this.autosaveAt = 0;
+    if (!this.state) return;
+    this.state.save();
+    this.autosaves += 1;
+    this.lastAutosave = this.state.time;
   }
 
   bindGlobalKeys() {
@@ -330,7 +465,10 @@ export class Game {
       this.player.anim.update(dt * 0.4);
     } else if (!this.modalOpen) {
       state.advance(dt * CONFIG.minutesPerRealSecond * (this.timeScale || 1));
+      // gerak mengikuti kamera: W / tongkat ke atas selalu "menjauh dari kamera"
+      if (this.stage) this.input.yaw = this.stage.camRig.yaw;
       this.player.update(dt, this.input);
+      this.trackWalk(dt);
       this.npcs.update(dt, this.player.pos, state.hourFloat, false);
       if (this.traffic) this.traffic.update(dt, this.player.pos);
     } else {
@@ -354,6 +492,18 @@ export class Game {
     this.stage.updateRain(dt);
     this.updateNightLights(state.hourFloat);
     if (this.traffic) this.traffic.setNight(this.stage.night);
+
+    // suara + autosave + tujuan onboarding
+    this.tickAutosave(dt);
+    this.audio.update(dt, {
+      hour: state.hourFloat,
+      weather: wx.id,
+      day: state.day,
+      indoor: !!this.desktop || !!this.inside,
+      busy: this.modalOpen,
+    });
+    if (this.goals) this.goals.tick();
+    if (this.joystick) this.joystick.el.classList.toggle('blocked', this.modalOpen);
 
     // HUD
     this.state.weather = { id: wx.id, name: wx.name, icon: wx.icon };
@@ -388,6 +538,19 @@ export class Game {
       this.ui.toast('Sudah lewat tengah malam. Pulang dan tidur.', 'bad');
     }
     if (state.hourFloat < 4) this.nightWarned = false;
+  }
+
+  /** Tujuan onboarding "berjalan 25 meter": akumulasi jarak nyata pemain. */
+  trackWalk() {
+    if (!this.goals || !this.player) return;
+    const p = this.player.pos;
+    if (!this.lastPos) { this.lastPos = { x: p.x, z: p.z }; return; }
+    const d = Math.hypot(p.x - this.lastPos.x, p.z - this.lastPos.z);
+    this.lastPos.x = p.x;
+    this.lastPos.z = p.z;
+    if (d > 2) return;                       // lompatan (pindah ruangan), bukan jalan
+    this.walked += d;
+    if (this.walked >= 25) this.goals.mark('jalan');
   }
 
   currentHint() {
@@ -805,7 +968,10 @@ export class Game {
       case 'absen': {
         const r = state.clockIn();
         ui.toast(r.msg, r.ok ? 'ok' : 'bad');
-        if (r.ok) state.advance(5);
+        if (r.ok) {
+          state.advance(5);
+          if (this.goals) this.goals.mark('absen');
+        }
         return;
       }
       case 'kerja': return this.work();
@@ -1000,6 +1166,7 @@ export class Game {
     }
     state.sleep();
     this.state.save();
+    if (this.goals) this.goals.mark('tidur');
     this.ui.toast(`Hari ${state.day}. Bangun dengan energi ${Math.round(state.stats.energy)}.`, 'ok');
   }
 
@@ -1309,11 +1476,19 @@ export class Game {
     }
   }
 
-  /** Jam dinding dalam format HH:MM. */
-  clockText() {
-    const h = this.state.hour;
-    const m = this.state.minute;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  /**
+   * Jam dinding dalam format HH:MM. Tanpa argumen: jam sekarang; dengan
+   * argumen (menit sejak hari pertama): jam pada saat itu — dipakai menu
+   * untuk menuliskan kapan autosave terakhir terjadi.
+   */
+  clockText(minuteOfDay = null) {
+    if (minuteOfDay == null) {
+      const h = this.state.hour;
+      const m = this.state.minute;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+    const t = ((Math.round(minuteOfDay) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
   }
 
   /* ================================== HP ================================== */
@@ -1531,10 +1706,14 @@ export class Game {
         </div>
         <button class="btn" id="m-save">Simpan permainan</button>
         <button class="btn" id="m-load">Muat simpanan</button>
+        <button class="btn" id="m-audio">Suara: <span id="m-a">${this.audio.enabled ? 'nyala' : 'mati'}</span></button>
+        <button class="btn" id="m-stick">Joystick: <span id="m-j">${this.joystick && this.joystick.visible ? 'nyala' : 'mati'}</span></button>
         <button class="btn" id="m-quality">Kualitas: <span id="m-q">${this.quality || 'tinggi'}</span></button>
         <button class="btn ghost" id="m-reset">Mulai ulang</button>
       </div>
-      <div class="dim" style="margin-top:14px">Karyawan Life Story · dibuat sepenuhnya dari kode, tanpa aset pihak ketiga.</div>`);
+      <div class="dim" style="margin-top:14px">Autosave tiap ${AUTOSAVE.everyDetik} detik dan saat tab ditutup
+        · tersimpan ${this.autosaves}× · terakhir ${this.lastAutosave ? this.clockText(this.lastAutosave) : '—'}</div>
+      <div class="dim" style="margin-top:8px">Karyawan Life Story · dibuat sepenuhnya dari kode, tanpa aset pihak ketiga.</div>`);
     body.querySelectorAll('[data-speed]').forEach((b) => {
       b.onclick = () => {
         this.timeScale = +b.dataset.speed;
@@ -1554,6 +1733,17 @@ export class Game {
         this.player.pos.set(-30, 0, 21.4);
         this.ui.sync(this.state);
       } else this.ui.toast('Tidak ada simpanan.', 'bad');
+    };
+    body.querySelector('#m-audio').onclick = () => {
+      const on = this.audio.toggle();
+      body.querySelector('#m-a').textContent = on ? 'nyala' : 'mati';
+      this.ui.toast(on ? 'Suara dinyalakan.' : 'Suara dimatikan.', 'ok');
+    };
+    body.querySelector('#m-stick').onclick = () => {
+      if (!this.joystick) return;
+      const on = this.joystick.toggle();
+      body.querySelector('#m-j').textContent = on ? 'nyala' : 'mati';
+      this.ui.toast(on ? 'Joystick sentuh dinyalakan.' : 'Joystick disembunyikan.', 'ok');
     };
     body.querySelector('#m-quality').onclick = () => {
       this.quality = (this.quality || 'tinggi') === 'tinggi' ? 'rendah' : 'tinggi';
@@ -1864,10 +2054,34 @@ export class Game {
         • Kalau lelah, tidur di kasur kos untuk memulai hari baru.`,
       choices: [{ label: 'Mulai hari', primary: true }],
     });
-    this.state.flags.tutorialDone = true;
+    await this.runOnboarding();
     this.state.pushNote('Hari pertama kerja di PT. Maju Mundur Aman Sentosa.');
     this.pause(false);
     this.state.save();
+  }
+
+  /**
+   * Adegan "Hari Pertama" (`onboarding.js`): tiga halaman berisi kontrol dan
+   * tiga hal pertama yang harus dicoba. Hanya muncul sekali; melewatinya
+   * langsung menandai panduan selesai.
+   */
+  async runOnboarding() {
+    const state = this.state;
+    if (state.flags.tutorialDone) return null;
+    this.player.stop();
+    const res = await openOnboarding(this);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    state.flags.tutorialDone = true;
+    if (res.skipped) {
+      state.flags.onboard = { jalan: true, absen: true, tidur: true };
+      state.flags.onboardHidden = true;
+      this.ui.toast('Panduan dilewati. Tekan H kalau butuh bantuan.', 'ok');
+    } else {
+      this.ui.toast('Selamat datang. Semoga betah di Saranjana.', 'ok');
+    }
+    if (this.goals) this.goals.render();
+    state.save();
+    return res;
   }
 }
 

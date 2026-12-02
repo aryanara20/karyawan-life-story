@@ -955,3 +955,64 @@ export const HOME = {
   done: 'Lampu kamar dipadamkan satu per satu.',
   quit: 'Pergi lagi',
 };
+
+/* ==========================================================================
+ * Onboarding (#A/3) & autosave (#A/4)
+ * ========================================================================== */
+
+/**
+ * Tiga langkah pertama. Ditampilkan sekali (sampai `flags.tutorialDone`),
+ * sesudah dua dialog pembuka. Tiap langkah punya tujuan yang bisa dicentang
+ * di HUD (`goals`), supaya pemain baru tahu apa yang harus dicoba.
+ */
+export const ONBOARDING = {
+  icon: '🌅',
+  title: 'Hari Pertama',
+  place: 'Kamar Kos, Saranjana',
+  tone: 'pagi',
+  steps: [
+    {
+      id: 'jalan',
+      icon: '🚶',
+      title: 'Jalan & lihat sekitar',
+      lead: 'Kosmu di pojok barat kota. Kantor ada di Jalan Utama — lihat peta kalau bingung.',
+      body: 'Jalan dengan <b>W A S D</b> atau tombol panah, atau <b>ketuk tanah</b> untuk berjalan ke sana. '
+        + 'Seret layar untuk memutar kamera, <b>Shift</b> untuk berlari. Di ponsel ada tongkat di kiri bawah.',
+      keys: [['W A S D', 'jalan'], ['Shift', 'lari'], ['Seret', 'putar kamera']],
+      goal: 'Berjalan 25 meter dari kos',
+    },
+    {
+      id: 'absen',
+      icon: '🕒',
+      title: 'Absen sebelum 08.00',
+      lead: 'PT. Maju Mundur Aman Sentosa membayar harian. Kalau tidak absen, tidak ada upah.',
+      body: 'Masuk ke kantor (gedung beratap biru di Jalan Utama), dekati <b>mesin absen</b> di dekat pintu, '
+        + 'lalu tekan <b>E</b>. Sesudah absen, duduk di <b>meja kerja</b> untuk mengerjakan tiga tugas hari itu.',
+      keys: [['E', 'interaksi'], ['P', 'ponsel'], ['M', 'peta']],
+      goal: 'Absen sekali di kantor',
+    },
+    {
+      id: 'tidur',
+      icon: '🛏️',
+      title: 'Pulang, makan, lalu tidur',
+      lead: 'Energi turun tiap jam. Warung Selly buka sampai malam; kasur kosmu memulai hari baru.',
+      body: 'Beli makan di warung (atau masak sendiri di dapur warung), lalu kembali ke kos dan '
+        + 'tidur di <b>kasur</b>. Tidur memindahkan hari: biaya hidup, gaji, dan cuaca ikut berganti.',
+      keys: [['E', 'duduk / makan'], ['Esc', 'menu']],
+      goal: 'Tidur satu malam di kasur',
+    },
+  ],
+  start: 'Mulai hari',
+  next: 'Lanjut',
+  skip: 'Lewati panduan',
+  doneNote: 'Panduan selesai. Daftar tujuan kecil di bawah jam akan mencentang sendiri saat kamu melakukannya.',
+};
+
+/**
+ * Autosave (#A/4): tiap `everyDetik` detik, plus saat tab disembunyikan
+ * atau ditutup. Tidak menampilkan toast supaya tidak mengganggu.
+ */
+export const AUTOSAVE = {
+  everyDetik: 30,
+  key: 'karyawan-life-story.save.v2',
+};

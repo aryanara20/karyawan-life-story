@@ -40,9 +40,12 @@ npm run build      # → dist/karyawan-life-story.html
 | Ponsel (semua fitur) | `P` |
 | Peta kota | `M` |
 | Tas · Hubungan · Karier · Bantuan | `I` · `R` · `K` · `H` |
-| Menu (simpan/muat, kecepatan waktu ×1/×2/×4, kualitas) | `Esc` |
+| Menu (simpan/muat, kecepatan waktu ×1/×2/×4, kualitas, suara, joystick) | `Esc` |
+| Putar kamera | seret (geser) layar 3D |
+| Sentuh: jalan / lari | tongkat kiri bawah — makin jauh dari tengah makin cepat; pinggir = lari |
 
-HUD juga bisa disentuh (layar sentuh): tombol di kanan bawah.
+HUD juga bisa disentuh (layar sentuh): tombol di kanan bawah. Di ponsel tongkat
+kendali muncul sendiri; kalau mau layar lega, matikan dari menu (`Esc`).
 
 ---
 
@@ -321,6 +324,57 @@ gantung dengan bohlam menyala, papan nama **WARUNG SELLY** bertali, papan menu
 bertuliskan harga, rak berisi stoples dan teko, jendela senja dengan gorden
 ikat, dan meja kayu dengan tikar, sambal, es teh, serta uap yang mengepul.
 Piring beserta suapannya adalah DOM di atasnya.*
+
+### Suara, sentuh, dan hari pertama
+
+Empat hal yang membuat game bisa dibuka orang lain tanpa dijelaskan dulu:
+
+**1. Suara prosedural (`src/game/audio.js`)** — tidak ada satu pun berkas audio di
+repo. Semuanya dibangun dari `AudioContext`:
+
+| Lapis | Isi |
+| --- | --- |
+| SFX | `click`, `ok`, `bad`, `coin`, `door`, `chime`, `catch` — osilator pendek + derau; dipanggil dari `game.js` saat uang bertambah, tugas selesai, hari berganti, dsb. |
+| Bed ambient | `pagi`, `kerja`, `malam`, `hujan` — tiga osilator detune + filter rendah yang diayun LFO, ditambah derau untuk hujan. Crossfade 1,2 detik saat keadaan berubah. |
+| Tema harian | Pola 8 nada pentatonik, 8 detik, ditentukan **nomor hari** (`themeForDay`) — jadi tiap hari terdengar sedikit berbeda tanpa menyimpan berkas musik. |
+
+Bed dipilih dari jam + cuaca + posisi: hujan selalu menang, malam mulai 19.30,
+di dalam gedung memakai pad `kerja`. Volume diturunkan (ducking) saat ada
+dialog supaya tidak menutupi bacaan. Audio baru menyala setelah gestur pertama
+(aturan peramban), dan ada tombol **Suara: nyala/mati** di menu — pilihannya
+disimpan di `localStorage`.
+
+**2. Joystick & kamera sentuh (`src/game/joystick.js`)** — satu lingkaran di kiri
+bawah, muncul otomatis di perangkat berlayar sentuh (bisa dinyalakan/dimatikan
+dari menu). Tongkatnya analog: menjauh dari tengah = lebih cepat, menyentuh
+pinggir = lari. Menyeret layar 3D memutar kamera; **ketuk tanpa geser** tetap
+berjalan ke titik yang disentuh (ambang 8 px memisahkan keduanya). Arah gerak
+kini relatif kamera: `W` atau tongkat ke atas selalu "menjauh dari kamera",
+berapa pun kamera diputar.
+
+![Latar panduan hari pertama: subuh di Saranjana dilihat dari jendela kamar kos](docs/layar-onboarding.jpg)
+
+*Latar panduan hari pertama — `paintOnboardingScene()`: langit subuh bergradasi
+dengan matahari berhalo di atas atap kota, burung, kabut pagi, tiga lapis atap
+rumah dengan beberapa jendela menyala, menara masjid, pohon kelapa, dan kusen
+jendela kamar kos di depan dengan pot kecil di sudutnya. Debu pagi bergerak di
+lapisan `*Live`.*
+
+**3. Panduan hari pertama (`src/game/onboarding.js`)** — sekali seumur simpanan,
+sesudah dua dialog pembuka, muncul adegan tiga halaman: jalan & kamera, absen
+sebelum 08.00, lalu pulang–makan–tidur. Tiap halaman menyebut tombol yang
+benar (`kbd`), satu tujuan nyata, dan daftar langkah di sisi kanan. Bisa
+dilewati.
+
+Sesudah itu, tiga **chip tujuan** di bawah jam mencentang sendiri saat pemain
+benar-benar melakukannya — berjalan 25 m, absen sekali, tidur semalam. Chip
+hilang sendiri setelah semuanya selesai atau setelah hari ke-3; panduan yang
+mengejar terus bukan panduan lagi.
+
+**4. Autosave (`AUTOSAVE` di `data.js`)** — permainan disimpan tiap **30 detik**,
+saat tab disembunyikan (`visibilitychange`), dan saat halaman ditinggalkan
+(`pagehide`/`beforeunload`). Menu menampilkan berapa kali tersimpan dan jam
+terakhirnya. Tidak ada toast: ini jaring pengaman, bukan pengumuman.
 
 ### Pernikahan
 
@@ -616,7 +670,8 @@ ditinggali, cuaca tanpa efek mekanis), dan rencana romansa lima lapis
 
 ## Batasan yang diketahui
 
-* **Belum ada suara** — butuh berkas audio; sengaja tidak dibuat agar repo bebas aset.
+* **Suara prosedural saja** — tidak ada musik rekaman; kalau ingin lagu sungguhan, itu
+  berarti menambah berkas audio dan mengubah aturan "tanpa aset".
 * **Ending tahun ke-10** masih berupa teks; pernikahan dan rumah tangga sudah
   punya adegan sendiri, tetapi belum ada adegan untuk ulang tahun anak atau
   perayaan tahun baru.

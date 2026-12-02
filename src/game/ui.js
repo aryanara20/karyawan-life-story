@@ -31,6 +31,7 @@ export class UI {
             <div class="clock-big"><span id="hud-clock">06:00</span><span id="hud-mood-icon">🌤️</span></div>
             <div class="clock-weather" id="hud-weather"><span id="hud-weather-icon">☀️</span><span id="hud-weather-name">Cerah</span></div>
             <div class="clock-hint" id="hud-hint">Mandí, sarapan, berangkat.</div>
+            <div class="clock-goals hidden" id="hud-goals"></div>
           </div>
           <div class="hud-card stat-card">
             <div class="money-row"><span class="money-label">Uang</span><span id="hud-money">Rp0</span></div>
@@ -170,6 +171,23 @@ export class UI {
       if (icon && icon.textContent !== weather.icon) icon.textContent = weather.icon;
       if (name && name.textContent !== weather.name) name.textContent = weather.name;
     }
+  }
+
+  /**
+   * Daftar tujuan kecil di bawah jam (onboarding).
+   * @param {{id:string,label:string,done:boolean}[]} list kosong = sembunyikan
+   */
+  setGoals(list = []) {
+    const box = this.$('hud-goals');
+    if (!box) return;
+    if (!list.length) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    box.classList.remove('hidden');
+    box.innerHTML = list.map((g) =>
+      `<span class="goal${g.done ? ' done' : ''}">${g.done ? '✓' : '○'} ${g.label}</span>`).join('');
   }
 
   setHint(text) {

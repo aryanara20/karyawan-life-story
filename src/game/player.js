@@ -122,16 +122,35 @@ export class Player {
       this.anim.update(dt);
       return;
     }
-    let mx = 0, mz = 0;
+    let mx = 0, mz = 0, mag = 0;
     if (input) {
-      mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-      mz = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+      const ax = input.axis;
+      if (ax && (Math.abs(ax.x) > 0.02 || Math.abs(ax.z) > 0.02)) {
+        // tongkat sentuh: arah analog, panjangnya menentukan kecepatan
+        mx = ax.x;
+        mz = ax.z;
+      } else {
+        mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        mz = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+      }
     }
-    const manual = mx !== 0 || mz !== 0;
+    const manual = Math.abs(mx) > 0.001 || Math.abs(mz) > 0.001;
     if (manual) {
       this.target = null;
-      const len = Math.hypot(mx, mz) || 1;
-      mx /= len; mz /= len;
+      mag = Math.hypot(mx, mz) || 1;
+      mx /= mag; mz /= mag;
+      if (mag > 1) mag = 1;
+      // Gerak relatif kamera: W / tongkat ke atas selalu "menjauh dari kamera",
+      // berapa pun kamera diputar. Tanpa ini, memutar kamera membuat tombol
+      // arah terasa terbalik.
+      const yaw = input.yaw || 0;
+      if (yaw) {
+        const c = Math.cos(yaw);
+        const s = Math.sin(yaw);
+        const rx = mx * c + mz * s;
+        const rz = -mx * s + mz * c;
+        mx = rx; mz = rz;
+      }
     } else if (this.target) {
       const dx = this.target.x - this.pos.x;
       const dz = this.target.z - this.pos.z;
@@ -143,8 +162,9 @@ export class Player {
       }
     }
 
-    const run = input && input.run && (manual || this.target);
-    const wantSpeed = (mx || mz) ? (run ? 4.6 : 2.55) : 0;
+    const run = (input && input.run) || (input && input.axis && input.axis.run);
+    const speedScale = manual ? mag : 1;
+    const wantSpeed = (mx || mz) ? (run ? 4.6 : 2.55) * speedScale : 0;
     const accel = wantSpeed > 0 ? 12 : 16;
     this.speed += (wantSpeed - this.speed) * Math.min(1, accel * dt);
     if (this.speed < 0.02) this.speed = 0;

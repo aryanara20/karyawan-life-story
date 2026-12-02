@@ -5786,3 +5786,249 @@ export function paintHomeScene(ctx, opts = {}) {
     homeLive,
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  Hari pertama: subuh dilihat dari jendela kamar kos                 */
+/* ------------------------------------------------------------------ */
+
+function dawnStatic(ctx, { w, h, hour }) {
+  const dawn = hour < 7;
+  const horizon = h * 0.62;
+
+  /* ------------------------------- langit ------------------------------- */
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  if (dawn) {
+    sky.addColorStop(0, '#2b3f66');
+    sky.addColorStop(0.42, '#6d6f96');
+    sky.addColorStop(0.72, '#e2a3a0');
+    sky.addColorStop(1, '#f8d9a8');
+  } else {
+    sky.addColorStop(0, '#8fbede');
+    sky.addColorStop(0.7, '#cfe6f0');
+    sky.addColorStop(1, '#f2f6e8');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon + 2);
+
+  /* -------------------------------- matahari -------------------------------- */
+  const sunX = w * 0.66;
+  const sunY = dawn ? horizon - h * 0.16 : horizon - h * 0.3;
+  const halo = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, h * 0.36);
+  halo.addColorStop(0, dawn ? 'rgba(255,236,190,0.92)' : 'rgba(255,250,225,0.85)');
+  halo.addColorStop(0.35, dawn ? 'rgba(255,206,150,0.42)' : 'rgba(255,244,200,0.3)');
+  halo.addColorStop(1, 'rgba(255,220,170,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, h * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+  outlined(ctx, () => ctx.arc(sunX, sunY, h * 0.055, 0, Math.PI * 2),
+    dawn ? '#ffe9b8' : '#fffbe6', 2, 'rgba(240,190,120,0.55)');
+
+  /* ------------------------- awan tipis & burung ------------------------- */
+  ctx.save();
+  ctx.globalAlpha = dawn ? 0.42 : 0.55;
+  ctx.fillStyle = dawn ? '#f6cfc0' : '#fbfdff';
+  for (const [cx, cy, cw] of [[0.14, 0.2, 0.24], [0.52, 0.13, 0.3], [0.82, 0.26, 0.2], [0.36, 0.31, 0.18]]) {
+    ctx.beginPath();
+    ctx.ellipse(w * cx, h * cy, w * cw * 0.5, h * 0.022, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.save();
+  ink(ctx, Math.max(1.4, w * 0.0022), dawn ? 'rgba(60,50,70,0.55)' : 'rgba(60,70,80,0.45)');
+  for (const [bx, by, bs] of [[0.3, 0.15, 1], [0.345, 0.12, 0.8], [0.62, 0.19, 1.1], [0.75, 0.1, 0.7]]) {
+    const x = w * bx;
+    const y = h * by;
+    const s = w * 0.012 * bs;
+    ctx.beginPath();
+    ctx.moveTo(x - s, y);
+    ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.7, x, y);
+    ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.7, x + s, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  /* --------------------- dasar kota: kabut & tanah --------------------- */
+  const ground = ctx.createLinearGradient(0, horizon - h * 0.08, 0, h);
+  ground.addColorStop(0, dawn ? '#f6d9b8' : '#e8f1e4');
+  ground.addColorStop(0.45, dawn ? '#c9a2a4' : '#b9cbc0');
+  ground.addColorStop(1, dawn ? '#6d5a6e' : '#8497a0');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, horizon - h * 0.08, w, h - horizon + h * 0.08);
+
+  /* ------------------------------ atap kota ------------------------------ */
+  // tiga lapis atap: jauh (kabut), tengah, dekat (gelap)
+  const roofs = [
+    { y: horizon - h * 0.02, tone: dawn ? '#8d8098' : '#a9bcc4', alpha: 0.55, scale: 0.5 },
+    { y: horizon + h * 0.06, tone: dawn ? '#6a5f7a' : '#8aa2ab', alpha: 0.8, scale: 0.72 },
+    { y: horizon + h * 0.16, tone: dawn ? '#3f3852' : '#5b7180', alpha: 1, scale: 1 },
+  ];
+  for (let li = 0; li < roofs.length; li++) {
+    const layer = roofs[li];
+    ctx.save();
+    ctx.globalAlpha = layer.alpha;
+    for (let i = 0; i < 9; i++) {
+      const bw = w * (0.07 + ((i * 13) % 5) * 0.012) * layer.scale;
+      const bx = w * (i * 0.118) - bw * 0.3;
+      const bh = h * (0.06 + ((i * 7) % 4) * 0.018) * layer.scale;
+      const by = layer.y - bh;
+      // badan rumah
+      ctx.fillStyle = layer.tone;
+      ctx.fillRect(bx, by, bw, bh + h * 0.12);
+      // atap miring
+      ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.1, by);
+      ctx.lineTo(bx + bw * 0.5, by - bh * 0.42);
+      ctx.lineTo(bx + bw * 1.1, by);
+      ctx.closePath();
+      ctx.fill();
+      // jendela menyala
+      if (li === 2 && i % 2 === 0) {
+        ctx.fillStyle = dawn ? 'rgba(255,214,140,0.75)' : 'rgba(255,246,210,0.6)';
+        ctx.fillRect(bx + bw * 0.28, by + bh * 0.35, bw * 0.16, bh * 0.3);
+      }
+    }
+    ctx.restore();
+  }
+  // menara masjid + kubah
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.rect(w * 0.505, horizon - h * 0.2, w * 0.016, h * 0.24);
+  }, dawn ? '#5a4f68' : '#7d93a0', 2, 'rgba(40,34,50,0.5)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.arc(w * 0.513, horizon - h * 0.2, w * 0.02, Math.PI, 0);
+    ctx.closePath();
+  }, dawn ? '#6a5d7a' : '#8ba3ae', 2, 'rgba(40,34,50,0.55)');
+  // pohon kelapa di kejauhan
+  for (const [tx, ts] of [[0.11, 1], [0.88, 0.8]]) {
+    ctx.save();
+    ink(ctx, Math.max(2, w * 0.004 * ts), dawn ? '#3b3450' : '#4d6470');
+    ctx.beginPath();
+    ctx.moveTo(w * tx, horizon + h * 0.04);
+    ctx.quadraticCurveTo(w * (tx + 0.012), horizon - h * 0.08, w * (tx + 0.004), horizon - h * 0.14);
+    ctx.stroke();
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI * 0.9 + k * 0.36;
+      ctx.beginPath();
+      ctx.moveTo(w * (tx + 0.004), horizon - h * 0.14);
+      ctx.quadraticCurveTo(
+        w * (tx + 0.004) + Math.cos(a) * w * 0.04,
+        horizon - h * 0.14 + Math.sin(a) * h * 0.05,
+        w * (tx + 0.004) + Math.cos(a) * w * 0.062,
+        horizon - h * 0.13 + Math.sin(a) * h * 0.075,
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // kabut pagi di kaki kota
+  const mist = ctx.createLinearGradient(0, horizon - h * 0.02, 0, horizon + h * 0.14);
+  mist.addColorStop(0, dawn ? 'rgba(248,222,208,0.55)' : 'rgba(240,248,240,0.5)');
+  mist.addColorStop(1, 'rgba(248,232,214,0)');
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, horizon - h * 0.02, w, h * 0.16);
+
+  /* --------------------------- jendela kamar kos --------------------------- */
+  // dinding kamar di kiri-kanan & bawah bingkai
+  const frameX = w * 0.1;
+  const frameY = h * 0.08;
+  const frameW = w * 0.8;
+  const frameH = h * 0.78;
+  ctx.save();
+  ctx.globalAlpha = 0.97;
+  // dinding (menutupi tepi lukisan) — empat kotak, bukan evenodd, supaya
+  // hasilnya sama di semua implementasi canvas
+  ctx.fillStyle = dawn ? '#5a4a52' : '#b8a892';
+  ctx.fillRect(0, 0, w, frameY);
+  ctx.fillRect(0, frameY + frameH, w, h - frameY - frameH);
+  ctx.fillRect(0, frameY, frameX, frameH);
+  ctx.fillRect(frameX + frameW, frameY, w - frameX - frameW, frameH);
+  ctx.restore();
+  // bayangan dalam ruangan
+  const inner = ctx.createLinearGradient(0, frameY, 0, frameY + frameH);
+  inner.addColorStop(0, 'rgba(30,20,26,0.35)');
+  inner.addColorStop(0.35, 'rgba(30,20,26,0)');
+  ctx.fillStyle = inner;
+  ctx.fillRect(frameX, frameY, frameW, frameH * 0.5);
+  // kusen kayu
+  const wood = dawn ? '#3a2a28' : '#7a5334';
+  const woodLight = dawn ? '#54403a' : '#9c7048';
+  // kusen = empat batang, bukan satu kotak berongga (biar tidak menutup pemandangan)
+  const th = w * 0.016;
+  outlined(ctx, () => rr(ctx, frameX - th, frameY - th, frameW + th * 2, th, 3),
+    wood, 2.8, 'rgba(24,16,14,0.9)');
+  outlined(ctx, () => rr(ctx, frameX - th, frameY + frameH, frameW + th * 2, th, 3),
+    wood, 2.8, 'rgba(24,16,14,0.9)');
+  outlined(ctx, () => rr(ctx, frameX - th, frameY, th, frameH, 3),
+    wood, 2.8, 'rgba(24,16,14,0.9)');
+  outlined(ctx, () => rr(ctx, frameX + frameW, frameY, th, frameH, 3),
+    wood, 2.8, 'rgba(24,16,14,0.9)');
+  // palang tengah
+  outlined(ctx, () => rr(ctx, frameX + frameW * 0.485, frameY, frameW * 0.03, frameH, 3),
+    woodLight, 2.6, 'rgba(24,16,14,0.85)');
+  outlined(ctx, () => rr(ctx, frameX, frameY + frameH * 0.46, frameW, frameH * 0.028, 3),
+    woodLight, 2.6, 'rgba(24,16,14,0.85)');
+  // gagang jendela
+  outlined(ctx, () => rr(ctx, frameX + frameW * 0.52, frameY + frameH * 0.5, w * 0.016, h * 0.02, 3),
+    dawn ? '#c9a24e' : '#d8b45e', 2, 'rgba(60,44,18,0.8)');
+  // ambang bawah + pot kecil di sudut
+  outlined(ctx, () => rr(ctx, frameX - w * 0.02, frameY + frameH, frameW + w * 0.04, h * 0.05, 5),
+    wood, 3, 'rgba(24,16,14,0.9)');
+  outlined(ctx, () => rr(ctx, w * 0.14, frameY + frameH - h * 0.05, w * 0.07, h * 0.055, 6),
+    dawn ? '#6a4a3a' : '#b8764a', 2.4, 'rgba(50,30,20,0.85)');
+  for (let i = 0; i < 4; i++) {
+    const a = -Math.PI * 0.85 + i * 0.5;
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(w * 0.175 + Math.cos(a) * w * 0.03, frameY + frameH - h * 0.06 + Math.sin(a) * h * 0.035,
+        w * 0.017, h * 0.026, a, 0, Math.PI * 2);
+    }, dawn ? '#2f4436' : '#5f8a52', 1.8, 'rgba(24,40,28,0.6)');
+  }
+  // tirai di tepi
+  for (const side of [0, 1]) {
+    const cx = side ? frameX + frameW + w * 0.006 : frameX - w * 0.006;
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(cx + (side ? -1 : 1) * w * 0.002, frameY - h * 0.01);
+      ctx.quadraticCurveTo(cx + (side ? -1 : 1) * w * 0.05, frameY + frameH * 0.4, cx + (side ? -1 : 1) * w * 0.02, frameY + frameH + h * 0.01);
+      ctx.lineTo(cx + (side ? -1 : 1) * w * 0.075, frameY + frameH + h * 0.01);
+      ctx.lineTo(cx + (side ? -1 : 1) * w * 0.075, frameY - h * 0.01);
+      ctx.closePath();
+    }, dawn ? '#7a5f5a' : '#d9b97e', 2.2, 'rgba(40,28,24,0.7)');
+  }
+  // pita cat & garis lantai di bawah jendela
+  outlined(ctx, () => rr(ctx, 0, h * 0.91, w, h * 0.014, 2),
+    dawn ? '#6a5560' : '#c2a479', 2, 'rgba(40,28,24,0.6)');
+}
+
+function dawnLive(ctx, { w, h, t }) {
+  // cahaya matahari yang berdenyut pelan + debu di udara
+  ctx.save();
+  const sunX = w * 0.66;
+  const sunY = h * 0.46;
+  const pulse = 0.12 + 0.05 * Math.sin(t * 0.7);
+  const g = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, h * 0.5);
+  g.addColorStop(0, `rgba(255,236,190,${pulse})`);
+  g.addColorStop(1, 'rgba(255,226,170,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, h * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = '#fff6dc';
+  for (let i = 0; i < 14; i++) {
+    const seed = i * 7.31;
+    const px = w * (0.14 + ((Math.sin(seed) * 0.5 + 0.5) * 0.72)) + Math.sin(t * 0.4 + i) * w * 0.008;
+    const py = h * (0.14 + ((Math.cos(seed) * 0.5 + 0.5) * 0.6)) + Math.cos(t * 0.35 + i * 1.7) * h * 0.01;
+    ctx.beginPath();
+    ctx.arc(px, py, 1.3 + (i % 3) * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Latar onboarding: subuh di Saranjana dilihat dari jendela kamar kos. */
+export function paintOnboardingScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'onboarding', dawnStatic, dawnLive);
+}

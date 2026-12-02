@@ -17,7 +17,7 @@ mulai dari §3 dan §6.
 
 | Prinsip | Konsekuensi praktis |
 | --- | --- |
-| **Semua aset prosedural** | Tidak ada file gambar/model/audio. Tekstur dibuat `textures.js` di atas `<canvas>`, musik tidak ada. Jangan menambah `fetch()` ke CDN. |
+| **Semua aset prosedural** | Tidak ada file gambar/model/audio. Tekstur dibuat `textures.js` di atas `<canvas>`, suara dibuat `audio.js` lewat WebAudio. Jangan menambah `fetch()` ke CDN. |
 | **Satu berkas bisa dibawa** | `tools/build-single.mjs` menempel semua modul jadi satu HTML. Konsekuensinya: **tidak boleh ada `await` di top-level**, tidak boleh import dinamis, urutan modul harus topologis. |
 | **Renderer boleh mati** | Tanpa WebGL, game masuk `showWebglFallback()` tapi HUD tetap hidup. Jangan menaruh logika gameplay di dalam `stage`. |
 | **Kamera diorama terkunci** | FOV 29°, pitch 33°, yaw 26°, jarak 36 m. Ini identitas visual game — jangan diubah tanpa alasan kuat. |
@@ -729,6 +729,65 @@ berubah tanpa melukis ulang tiap frame.
 'doa'`), satu blok HTML pilihan, dan sertakan nilainya di objek hasil; angka
 efeknya taruh di objek data (`WEDDING`/`HOME`) lalu terapkan di `state.js` —
 jangan menulis `+12 mood` langsung di modul adegan.
+
+### 6.6e Suara, sentuh, panduan & autosave (gelombang A)
+
+Empat modul kecil yang saling lepas — semuanya bisa dilepas tanpa merusak yang lain.
+
+```
+audio.js       new Audio()            SFX + 4 bed ambient + tema harian
+joystick.js    createJoystick({root}) tongkat sentuh → game.input.axis
+onboarding.js  openOnboarding(game)   adegan 3 halaman (sekali saja)
+               createGoalTracker(game) chip tujuan di bawah jam
+game.js        bindAudio() / bindAutosave() / tickAutosave(dt) / runOnboarding()
+```
+
+**Aturan suara.** Modul adegan tidak pernah menyentuh audio. Semua bunyi dipilih
+di `game.js`:
+
+```js
+this.state.on((type, payload) => {
+  if (type === 'money') this.audio.sfx(payload > 0 ? 'coin' : 'click');
+  else if (type === 'sleep') this.audio.sfx('chime');
+  ...
+});
+```
+
+`audio.update(dt, {hour, weather, day, indoor, busy})` dipanggil sekali per frame
+dari `update()`; di dalamnya bed dipilih (`hujan` > `malam` > `kerja` > `pagi`)
+dan tema harian dipetik. `AudioContext` dibuat **hanya** setelah gestur pertama
+(`bindAudio()` memasang `pointerdown`/`keydown`), karena peramban memblokir
+audio sebelum itu. Kalau `AudioContext` tidak ada (uji jsdom/Node), seluruh
+kelas jadi no-op dan `probe().supported === false`.
+
+**Aturan gerak.** Tongkat menulis `input.axis = {x, z, run}`; `player.js` memakai
+jalur yang sama dengan tombol, jadi tidak ada dua sistem gerak. Arah diputar
+`input.yaw` (dari `camRig.yaw`) supaya gerak selalu relatif kamera:
+
+```js
+mx' =  mx*cos(yaw) + mz*sin(yaw);
+mz' = -mx*sin(yaw) + mz*cos(yaw);
+```
+
+Seret kamera ada di `bindInput()`: `pointerdown` mencatat titik, `pointermove`
+memutar `camRig.yaw/pitch` setelah geseran > 8 px, `pointerup` yang **tidak**
+melewati ambang dianggap ketuk → `player.moveTo()` seperti dulu. `pointerId`
+dinormalkan (`?? 0`) supaya `MouseEvent` sintetis di uji jsdom juga bekerja.
+
+**Aturan panduan.** `flags.tutorialDone` mencegah adegan muncul dua kali;
+`flags.onboard = {jalan, absen, tidur}` dicatat `createGoalTracker` dan
+disimpan bersama simpanan. Pencatatnya hanya membaca keadaan — penandanya
+dipasang di `game.js` (`trackWalk()`, `case 'absen'`, `sleep()`).
+
+**Aturan autosave.** `tickAutosave(dt)` memakai **detik nyata**, bukan menit game,
+supaya tab yang dibiarkan terbuka tetap tersimpan. Tiga pemicu lain:
+`visibilitychange`, `pagehide`, `beforeunload`. Tidak ada toast.
+
+**Cara menguji tanpa GPU** (jsdom): `dist/` dimuat, `win.__KLS` = `Game`. Karena
+tidak ada WebGL, `boot()` berhenti di fallback sehingga `intro()`/`update()`
+tidak jalan — panggil langsung `g.intro()`, `g.tickAutosave(31)`, `g.goals.mark()`,
+atau `g.joystick.stick(0.6, -0.8)`. Untuk audio, suntikkan `AudioContext` tiruan
+lewat `beforeParse` dan periksa `g.audio.probe().bed`.
 
 ### 6.7 Menambah aplikasi ponsel
 

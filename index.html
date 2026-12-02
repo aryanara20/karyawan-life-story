@@ -2147,6 +2147,130 @@ html, body {
   .nikah-done-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* ------------------------------ gelombang A ------------------------------ */
+
+/* tujuan kecil di bawah jam (onboarding) */
+.clock-goals { margin-top: 7px; display: flex; flex-direction: column; gap: 3px; }
+.clock-goals.hidden { display: none; }
+.clock-goals .goal {
+  font-size: 10.5px; line-height: 1.3; font-weight: 700; letter-spacing: .01em;
+  color: rgba(43, 26, 16, .62);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.clock-goals .goal.done { color: #2f6a45; text-decoration: line-through; opacity: .72; }
+
+/* tongkat sentuh */
+.stick-wrap {
+  position: fixed; left: 14px; bottom: 14px; z-index: 26;
+  width: 132px; height: 132px; touch-action: none; user-select: none;
+  pointer-events: auto;              /* #ui sendiri pointer-events: none */
+  transition: opacity .2s;
+}
+/* peta mini naik supaya tidak tertimpa tongkat */
+body.stick-on .map-card { bottom: 162px; }
+.stick-wrap.hidden { display: none; }
+.stick-wrap.blocked { opacity: .22; pointer-events: none; }
+.stick-base {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 248, 232, .34), rgba(58, 38, 22, .3));
+  border: 2.5px solid rgba(43, 26, 16, .55);
+  box-shadow: 0 10px 24px rgba(20, 12, 6, .32), inset 0 2px 6px rgba(255, 250, 235, .25);
+  backdrop-filter: blur(2px);
+}
+.stick-ring {
+  position: absolute; inset: 16%; border-radius: 50%;
+  border: 1.5px dashed rgba(255, 246, 226, .35);
+}
+.stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff6e2, #e2c79a 70%, #c8a878);
+  border: 2.5px solid rgba(43, 26, 16, .6);
+  box-shadow: 0 6px 14px rgba(20, 12, 6, .35);
+  transition: transform .06s linear;
+}
+.stick-wrap.on .stick-knob { box-shadow: 0 4px 10px rgba(20, 12, 6, .45), 0 0 0 4px rgba(240, 195, 122, .22); }
+.stick-label {
+  position: absolute; left: 50%; top: -14px; transform: translateX(-50%);
+  font-size: 9px; letter-spacing: .12em; text-transform: uppercase; font-weight: 800;
+  color: rgba(255, 246, 226, .62); white-space: nowrap; text-shadow: 0 1px 2px rgba(20, 12, 6, .6);
+}
+#scene.dragging { cursor: grabbing; }
+
+/* adegan onboarding */
+.onb-card {
+  width: 372px; flex: none; margin: 10px 0 0 10px; padding: 13px 15px 14px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.3deg); max-height: calc(100% - 24px); overflow: auto;
+}
+.onb-head {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: rgba(43, 26, 16, .55);
+  font-weight: 900;
+}
+.onb-dots { display: flex; gap: 5px; margin: 7px 0 9px; }
+.onb-dots i {
+  height: 5px; flex: 1; border-radius: 99px; background: rgba(43, 26, 16, .16);
+}
+.onb-dots i.done { background: rgba(47, 106, 69, .45); }
+.onb-dots i.on { background: #c08a4a; }
+.onb-icon { font-size: 30px; line-height: 1; }
+.onb-title { font-family: var(--serif); font-size: 21px; line-height: 1.2; margin: 5px 0 6px; }
+.onb-lead { font-size: 12.5px; line-height: 1.45; color: #6b5340; font-style: italic; margin-bottom: 8px; }
+.onb-body { font-size: 12.5px; line-height: 1.5; color: #33200f; }
+.onb-body b { color: #2b1a10; }
+.onb-keys { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+.onb-key {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800;
+  color: rgba(43, 26, 16, .66); text-transform: uppercase; letter-spacing: .06em;
+}
+.onb-key kbd {
+  font-family: inherit; font-size: 10.5px; font-weight: 900; letter-spacing: .04em;
+  padding: 3px 6px; border-radius: 6px; color: #3a2414;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .5); box-shadow: 0 2px 0 rgba(43, 26, 16, .22);
+}
+.onb-goal {
+  display: flex; align-items: baseline; gap: 7px; font-size: 11.5px;
+  padding: 7px 9px; border-radius: 9px; margin-bottom: 10px;
+  background: rgba(192, 138, 74, .14); border: 2px dashed rgba(154, 107, 47, .4);
+}
+.onb-goal span { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; font-weight: 900; color: rgba(43, 26, 16, .5); }
+.onb-goal b { color: #6b4416; }
+.onb-actions { display: flex; gap: 8px; }
+.onb-actions .btn { flex: 1; }
+
+.onb-side {
+  margin: auto 12px auto auto; width: 218px; flex: none; align-self: center;
+  padding: 12px 13px 13px; border-radius: 14px; color: #f4ead6;
+  background: rgba(28, 20, 14, .72); border: 1px solid rgba(244, 234, 214, .2);
+  backdrop-filter: blur(3px);
+}
+.onb-side-title { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; font-weight: 900; color: rgba(244, 234, 214, .55); margin-bottom: 8px; }
+.onb-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.onb-list li { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; line-height: 1.35; color: rgba(244, 234, 214, .58); }
+.onb-list li.on { color: #fff6e2; font-weight: 700; }
+.onb-list li.done { color: rgba(180, 224, 192, .8); }
+.onb-list-icon { width: 18px; flex: none; text-align: center; }
+.onb-side-note { font-size: 10.5px; line-height: 1.45; color: rgba(244, 234, 214, .55); }
+
+@media (max-width: 900px) {
+  .onb-card { width: 246px; padding: 10px 11px 11px; }
+  .onb-side { width: 158px; padding: 9px 10px 10px; }
+  .onb-title { font-size: 17px; }
+  .onb-body, .onb-lead { font-size: 11.5px; }
+  .stick-wrap { width: 112px; height: 112px; bottom: 10px; left: 10px; }
+  .stick-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  body.stick-on .map-card { bottom: 132px; }
+}
+
+@media (max-width: 760px) {
+  /* petunjuk aksi pindah ke kanan supaya tidak menutupi tongkat */
+  body.stick-on .prompt {
+    left: auto; right: 8px; bottom: 64px; transform: none; animation: none;
+    max-width: 56vw;
+  }
+}
+
 </style>
 </head>
 <body>

@@ -5,9 +5,9 @@ benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termas
 gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
 butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
 
-Status sekarang: 41 modul, satu berkas `dist/` ±2,3 MB, seluruh sistem inti
-(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, 13 adegan layar penuh)
-jalan dan lolos `tools/check.mjs`.
+Status sekarang: 44 modul, satu berkas `dist/` ±2,4 MB, seluruh sistem inti
+(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 14 adegan
+layar penuh) jalan dan lolos `tools/check.mjs`.
 
 ---
 
@@ -15,11 +15,11 @@ jalan dan lolos `tools/check.mjs`.
 
 | # | Kekurangan | Bukti di kode | Dampak |
 | --- | --- | --- | --- |
-| P0-1 | **Tidak ada suara sama sekali** | `grep audio\|AudioContext\|new Audio` di `src/` = **0 hasil** | Game paling terasa "belum jadi" di sini. Tanpa musik & SFX, semua kejadian (ikan terangkat, koin, lampu masjid) diam. |
+| ~~P0-1~~ | ~~Tidak ada suara sama sekali~~ | **SELESAI** — `src/game/audio.js` (WebAudio, tanpa aset) | SFX untuk uang/tugas/hari baru, 4 bed ambient (`pagi`/`kerja`/`malam`/`hujan`), tema 8 detik per hari. Tombol nyala/mati di menu. |
 | P0-2 | **Tidak ada tujuan/ending** | `CONFIG.totalYears: 10` di `data.js` **tidak dipakai**; `flags.endingSeen` di `state.js` **tidak dibaca siapa pun** | Pemain tidak punya garis akhir. Setelah promosi + nikah, tidak ada yang ditunggu. |
-| P0-3 | **Ponsel/tablet tidak bisa berjalan** | Gerak hanya dari `keydown` (`KeyW/A/S/D`, panah); tidak ada joystick, tidak ada `pointermove` untuk kamera | Di HP game bisa dibuka (kualitas otomatis turun) tapi pemain berdiri di tempat. |
-| P0-4 | **Onboarding tipis** | Hanya panel Bantuan (`H`) dan hint HUD | 10 menit pertama pemain baru tidak tahu harus absen jam 08.00, tidur di kasur, atau ke warung. |
-| P0-5 | **Autosave hanya per aksi** | 16 pemanggilan `state.save()`; tidak ada autosave berkala / saat tab ditutup | Menutup tab setelah beberapa menit jalan kaki = progres hilang. |
+| ~~P0-3~~ | ~~Ponsel tidak bisa berjalan~~ | **SELESAI** — `src/game/joystick.js` + seret kamera di `bindInput()` | Tongkat analog (menyentuh pinggir = lari), seret layar memutar kamera, ketuk tetap jalan ke titik. Gerak relatif kamera. |
+| ~~P0-4~~ | ~~Onboarding tipis~~ | **SELESAI** — `src/game/onboarding.js` | Adegan 3 halaman (jalan/kamera → absen → pulang & tidur) + 3 chip tujuan yang mencentang sendiri; hilang setelah selesai atau hari ke-3. |
+| ~~P0-5~~ | ~~Autosave hanya per aksi~~ | **SELESAI** — `bindAutosave()` + `tickAutosave()` | Tiap 30 detik, saat tab disembunyikan, dan saat halaman ditinggalkan. Menu menyebut jumlah & jam simpanan terakhir. |
 
 ## 2. Celah desain (belum penghalang, tapi terasa)
 
@@ -76,7 +76,7 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
     bisa "lanjut main" atau "mulai cerita baru".
 12. **Pencapaian** — 20 lencana (Manajer Operasional, Tiga Anak, Kolektor Ikan,
     Rajin Ibadah, …) sebagai aplikasi ponsel; memberi target jangka pendek.
-13. **Suara prosedural** — WebAudio tanpa aset: satu pad ambient per suasana
+13. ~~**Suara prosedural**~~ — **sudah ada** (`audio.js`): satu pad ambient per
     (pagi/kerja/malam/hujan), klik & koin untuk UI, dan tema 8 detik yang
     berganti tiap pergantian hari.
 
@@ -113,9 +113,10 @@ Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
 
 ## 5. Urutan yang saya sarankan
 
-1. **Gelombang A — "layak dibuka orang lain"**: suara prosedural (P0-1) +
+1. ~~**Gelombang A — "layak dibuka orang lain"**: suara prosedural (P0-1) +
    joystick sentuh (P0-3) + onboarding 3 langkah (P0-4) + autosave saat tab
-   ditutup (P0-5).
+   ditutup (P0-5).~~ **Selesai 2026-12-02** — keempatnya masuk sekaligus; lihat
+   README "Suara, sentuh, dan hari pertama" dan `docs/PENGEMBANGAN.md` §6.6e.
 2. **Gelombang B — "romansa jadi cerita"**: nikah (adegan) → rumah tangga →
    anak, sekaligus membereskan P1-1 dan P1-2.
 3. **Gelombang C — "alasan kembali"**: buku harian + album foto + ending

@@ -41,6 +41,7 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | `bantu_guru` (Bantu Guru) | `sekolah_main` | `sekolah.js` | `paintClassroomScene()` — ruang kelas | 3 soal, reputasi +2…+5, mood +4, 60 menit |
 | `rumah` (Pulang) | `kos_family`, app HP 🏡, panel Tinggal | `rumah.js` | `paintHomeScene()` — ruang tamu + pasangan + anak | Sapaan → cara menyambut → makan malam → main dengan anak; kerukunan ±, mood ±, 15–65 menit |
 | pernikahan (dialog pasangan) | — (dialog `Bicarakan pernikahan`) | `pernikahan.js` | `paintWeddingScene()` — pendopo penuh tamu | Dua langkah: besarnya pesta + janji; Rp3–12 jt, 120 menit, reputasi/mood/kerukunan |
+| panduan hari pertama | — (otomatis sekali) | `onboarding.js` | `paintOnboardingScene()` — subuh dari jendela kos | 3 halaman: jalan & kamera, absen, pulang & tidur. Sesudahnya 3 chip tujuan di HUD mencentang sendiri |
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
