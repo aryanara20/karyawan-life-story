@@ -1907,7 +1907,14 @@ export class Game {
           dan pantry. Jalan di dalamnya dengan WASD, dekati perabotnya, dan kembali
           lewat pintu.</p>
         <p><b>Rutinitas:</b> absen sebelum 08.00, kerja sampai 17.00, lalu bebas. Tidur di kos untuk memulai hari baru.</p>
-        <p>Energi habis membuatmu tidak bisa kerja. Mood rendah membuat hati susah naik.</p>
+        <p><b>Energi habis</b> membuatmu tidak bisa kerja. Mood rendah membuat hati susah naik.</p>
+        <p><b>📔 Harian</b> menulis sendiri satu halaman tiap pergantian hari (dari
+          jurnalmu, plus ilustrasi cuaca hari itu); kamu boleh menambah satu kalimat.
+          <b>📷 Album</b> menerima foto dari tombol 📷 di setiap layar adegan, plus momen
+          besar yang dipotret game. <b>🏅 Lencana</b> menyimpan 22 target pendek.</p>
+        <p><b>Ending:</b> hari ke-3.600 (sepuluh tahun × 360 hari) menutup cerita dengan
+          epilog yang disusun dari pekerjaan, rumah, keluarga, dan kotamu — lalu kamu
+          boleh lanjut main atau mulai cerita baru.</p>
         <p>Pasangan hanya satu (monogami). Maksimal tiga anak. Tidak ada pertarungan, tidak ada konten dewasa.</p>
       </div>`);
     this.pause(true);
