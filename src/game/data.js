@@ -799,3 +799,28 @@ export const REST = {
     },
   },
 };
+
+/**
+ * Ibadah (#7): adegan tenang di dalam masjid. Tidak ada skor dan tidak ada
+ * yang bisa gagal — yang diminta cuma diam: tahan tombol sampai lingkarannya
+ * penuh, tiga kali. Kalau dilepas, lingkarannya menyusut perlahan, bukan
+ * dianggap salah.
+ */
+export const WORSHIP = {
+  rounds: 3,
+  holds: [3600, 5000, 6400],      // ms tahan per tahap
+  drain: 0.22,                    // penyusutan per detik saat tombol dilepas
+  minutes: 30,
+  mood: 7,
+  health: 2,
+  energy: 0,
+  place: 'Masjid Saranjana',
+  tone: 'masjid',
+  steps: [
+    { label: 'Duduk diam', blurb: 'Luruskan punggung, letakkan tangan di atas lutut.' },
+    { label: 'Tarik napas', blurb: 'Pelan lewat hidung. Tidak perlu dalam-dalam.' },
+    { label: 'Sebut dalam hati', blurb: 'Ulangi pelan-pelan. Biarkan yang lain tenggelam.' },
+  ],
+  done: 'Kamu duduk lebih lama dari yang kamu rencanakan.',
+  quit: 'Bangkit sebelum selesai',
+};

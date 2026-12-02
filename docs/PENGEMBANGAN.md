@@ -113,7 +113,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | --- | --- |
 | `game.js` (1652) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
 | `state.js` (399) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
-| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`. **Semua penyeimbangan angka ada di sini.** |
+| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`. **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
 | `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
@@ -124,6 +124,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
 | `kencan.js` (≈250) | `openKencan(game, c, 'alun'\|'taman')`: adegan **Kencan** — tiga giliran, tiap giliran tiga cara menjawab (nada `hangat`/`ringan`/`serius`). Nada `best` kandidat = ❤ +2/mood +4, nada `avoid` = 0. Mengembalikan `{hearts, mood, good, aborted}` (sudah termasuk `baseHeart`/`baseMood`); uang/waktu di `game.runDate()` (`DATE_TALK` di `data.js`). |
 | `santai.js` (≈265) | `openSantai(game, 'alun'\|'taman'\|'sawah')`: adegan **Santai** — tiga tarikan napas; lingkaran mengembang `REST.inhale` ms lalu mengempis `REST.exhale` ms, pemain menahan tombol lalu melepas; skor = `1 - |lepas - puncak| / REST.grace` (lepas sendiri setelah `REST.timeout` = 0,1). Mengembalikan `{accuracy, breaths, aborted}`; waktu/mood/energi di `game.santai()` (`REST` di `data.js`). |
+| `ibadah.js` (≈275) | `openIbadah(game)`: adegan **Ibadah** di masjid — tiga tahap diam; tahan tombol/Spasi sampai lingkaran terisi (`WORSHIP.holds` ms per tahap), lepas dan lingkarannya menyusut `WORSHIP.drain`/dtk (bukan hukuman). Pendar lampu di kanvas (`paintMosqueScene(..., { glow })`) ikut terisi. Mengembalikan `{calm, seconds, rounds, aborted}`; waktu/mood/kesehatan di `game.ibadah()` (`WORSHIP` di `data.js`). |
 | `periksa.js` (≈400) | `openPeriksa(game, 'klinik'\|'rs')`: adegan **Periksa** — tiga pengukuran: dial suhu (jarum menyapu `sweep` ms, tekan di pita `target`), dial tensi (lebih cepat & lebih sempit), lalu ritme tiga denyut jantung (`beatEvery`, jendela `window`, denyut pertama baru datang setelah `lead`). Mengembalikan `{accuracy, gain, readings, aborted}`; uang/waktu/kesehatan di `game.checkup()` (`CHECKUP` di `data.js`). |
 | `kebun.js` (≈300) | `openKebun(game)`: adegan **Berkebun** di sawah — tiga petak, 3× siram lalu panen; hama muncul tiap 1,4–2,6 dtk dan hidup 2,4 dtk (kalau lolos: satu tingkat pertumbuhan hilang + satu kesalahan). Mengembalikan `{harvests, misses, aborted}`; upah di `game.sideJob('kebun')` (`FARM` di `data.js`). |
 | `susun.js` (≈330) | `openSusun(game)`: adegan **Susun Stok** di gudang — 3 krat, label diisi dengan menekan huruf (klik atau keyboard), salah huruf memotong 1,5 dtk, waktu habis = krat berantakan. Mengembalikan `{crates, misses, aborted}`; upah di `game.sideJob('susun')` (`STORAGE` di `data.js`). |
@@ -502,6 +503,7 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
 | Gudang (krat & waktu) | `data.js` `STORAGE` | `rounds`, `seconds`, `wrongPenalty`, `minutes`, `energy`, `base`, `perCrate`, `missPenalty`, `minPay`, `decoys`, `crates` |
 | Kencan (giliran & nada) | `data.js` `DATE_TALK` | `rounds`, `minutes`, `price`, `baseHeart`, `baseMood`, `tones[]`, `react.{best,ok,flat}`, `by.<id>.{best,avoid,open,turns[].{her,reply.{hangat,ringan,serius}}}` |
 | Santai (napas) | `data.js` `REST` | `rounds`, `inhale`, `exhale`, `grace`, `timeout` (ms), `minutes`, `moodMin`, `moodMax`, `energy`, `health`, `places.{alun,taman,sawah}.{name,tone,blurb,lines[3]}` |
+| Ibadah (diam) | `data.js` `WORSHIP` | `rounds`, `holds[]` (ms per tahap), `drain` (per dtk saat dilepas), `minutes`, `mood`, `health`, `energy`, `place`, `tone`, `steps[].{label,blurb}`, `done`, `quit` |
 | Wajah pasangan 2D | `data.js` `DATE_LOOKS` | `skin`, `hair`, `style` (`bun`/`long`/`short`/`quiff`/`hijab`), `shirt`, `apron`, `vest`, `hijab`, `cap`, `bandana`, `glasses` |
 | Klinik/RS (dial & detak) | `data.js` `CHECKUP` | `rounds`, `tiers.{klinik,rs}` (`price`, `minutes`, `health`, `minHealth`, `place`, `doctor`), `checks[]` (`key`, `low`, `high`, `target`, `sweep`, `digits`, `beats`, `beatEvery`, `window`, `lead`) |
 | Dapur (bahan & urutan) | `data.js` `KITCHEN` | `rounds`, `seq`, `flash`, `gap`, `minutes`, `energy`, `base`, `perDish`, `missPenalty`, `minPay`, `ingredients`, `orders` |
@@ -561,6 +563,14 @@ membantu. Toleransi `REST.grace` (1,5 dtk) sengaja lebar: skornya dipakai untuk 
 `releaseBreath(true)` di `REST.timeout` supaya sesi tidak macet — ini satu-satunya tempat yang
 boleh "melepas sendiri".
 
+**Ibadah** (`ibadah.js`) menambah pola **isi selama ditahan**: beda dengan Santai yang mengukur
+*kapan* tombol dilepas, di sini yang diukur *berapa lama* ditahan. Isi `fill` naik
+`dt*1000/holds[round]` selama ditahan dan menyusut `drain` per detik saat dilepas — jadi salah
+lepas cuma memperlambat, tidak pernah menggagalkan. Karena tidak ada skor, imbalannya tetap
+(`mood +7`, `health +2`) dan satu-satunya yang bisa hilang adalah sesi yang ditinggalkan
+(`aborted: true`). Nilai `glow` yang dipakai lapisan live pelukis juga dari `fill`, supaya
+ruangan benar-benar terasa lebih terang saat pemain bertahan lebih lama.
+
 **Menambah adegan baru** (mis. "mandi di sungai"): buat `src/game/mandi.js`
 dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
 → `s.close(cb)` + `resolve(...)`, lalu panggil dari `doAction()` di `game.js`.
@@ -589,7 +599,8 @@ yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
   Selly), `paintKitchenScene()` (dapur bantu masak), `paintStorageScene()`
   (gudang susun stok), `paintFarmScene()` (sawah berkebun), `paintClinicScene()`
   (ruang periksa klinik/RS), `paintDateScene()` (lesehan alun-alun / taman),
-  `paintRestScene()` (bangku taman/pendopo saat santai), `paintDeskScene()` (meja kerja + monitor).
+  `paintRestScene()` (bangku taman/pendopo saat santai),
+  `paintMosqueScene()` (dalam masjid saat ibadah), `paintDeskScene()` (meja kerja + monitor).
 - `paintWaterScene(ctx, {w,h,t,hour})` dan `paintWarungScene(...)` dipecah jadi
   `*Static` (dilukis sekali) + `*Live` (tiap bingkai: kilau, riak, uap, cahaya
   lampu). Yang statis disimpan di `layerCache` lewat `makeLayer(key, w, h, hour)`

@@ -24,9 +24,10 @@ import { openKebun } from './kebun.js';
 import { openPeriksa } from './periksa.js';
 import { openKencan } from './kencan.js';
 import { openSantai } from './santai.js';
+import { openIbadah } from './ibadah.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -668,6 +669,28 @@ export class Game {
   }
 
   /**
+   * Adegan ibadah (`ibadah.js`): tiga tahap diam di dalam masjid. Tidak ada
+   * skor — yang dihitung cuma waktu, dan hanya kalau sesinya diselesaikan.
+   * Bangkit di tengah jalan = tanpa waktu dan tanpa mood (pola yang sama
+   * dengan adegan lain).
+   */
+  async ibadah(hs = {}) {
+    const state = this.state;
+    const ui = this.ui;
+    this.player.stop();
+    const res = await openIbadah(this);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Kamu bangkit sebelum selesai. Tidak ada yang hilang.', 'bad');
+    state.advance(WORSHIP.minutes);
+    state.changeStat('mood', WORSHIP.mood, 'Ibadah');
+    state.changeStat('health', WORSHIP.health);
+    state.pushNote(`Ibadah di ${WORSHIP.place} (${WORSHIP.minutes} menit).`);
+    ui.toast(`Ibadah ${WORSHIP.minutes} menit. Hati terasa lebih lapang.`, 'ok');
+    state.save();
+    return null;
+  }
+
+  /**
    * Adegan santai (`santai.js`): tiga tarikan napas di bangku. Lumayan
    * menaikkan mood walau tanpa uang. Bangkit di tengah jalan = tanpa biaya
    * waktu dan tanpa mood; yang dihitung hanya napas yang sempat selesai.
@@ -727,12 +750,7 @@ export class Game {
       case 'belanja': return this.openShop();
       case 'belanja_hadiah': return this.openShop(true);
       case 'santai': return this.santai(hs);
-      case 'ibadah': {
-        state.advance(30);
-        state.changeStat('mood', 7, 'Ibadah');
-        state.changeStat('health', 2);
-        return ui.toast('Hati terasa lebih lapang.', 'ok');
-      }
+      case 'ibadah': return this.ibadah(hs);
       case 'checkup': return this.checkup(hs);
       case 'date': return this.dateAt(hs);
       case 'bantu_guru': {

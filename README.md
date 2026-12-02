@@ -259,6 +259,28 @@ Kunjungan ke pendopo alun-alun memakai atap joglo + lantai batu; ke pematang
 sawah memakai latar `paintFarmScene()`; kunang-kunang dan bintang hanya muncul
 setelah gelap.*
 
+**Ibadah** di masjid — 30 menit tanpa biaya, dibuka dari hotspot masjid.
+
+1. **Duduk** — latar dalam masjid: mihrab beratap lengkung, bedug dalam rangka
+   kayu, rak kitab, lampu kuningan yang menyala, dan barisan sajadah. Seorang
+   jemaah sudah lebih dulu duduk membaca di baris depan; jendela ikut jam game.
+2. **Tiga tahap diam** — tahan tombol (atau Spasi) sampai lingkaran terisi
+   penuh. Kalau dilepas, lingkarannya menyusut pelan dan kamu tinggal menahan
+   lagi — tidak ada yang dianggap salah.
+3. Selama menahan, lampu di ruangan ikut menyala lebih terang. Tiga tahap
+   selesai = mood **+7** dan kesehatan **+2**; tidak ada skor, jadi tidak ada
+   yang bisa gagal.
+4. "Bangkit sebelum selesai" (atau Esc) = tanpa waktu dan tanpa efek.
+
+![Latar ibadah: dalam masjid dengan mihrab, bedug, lampu kuningan, sajadah](docs/layar-ibadah.jpg)
+
+*Latar ibadah — `paintMosqueScene()`: langit-langit balok kayu, dinding krem yang
+memucat saat malam, mihrab beratap lengkung dengan bingkai emas dan lilin di
+dasarnya, bedug besar dalam rangka kayu, rak kitab, jam dinding, jendela lengkung
+yang membawa cahaya senja ke lantai, tiga lampu kuningan, dan karpet bergaris
+sajadah yang melebar ke arah pemain. Kunang-kunang debu, pendar lampu, dan
+terang ruangan mengikuti seberapa lama kamu menahan.*
+
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
 *Latar adegan memancing — gaya **kartun bergaris tebal**: langit bergradasi,
@@ -316,6 +338,7 @@ Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
 * **Berkebun** di sawah, bantu sekolah untuk reputasi, periksa klinik untuk kesehatan.
 * **Santai** — adegan bangku: tiga tarikan napas berirama; mood naik sebesar ketenanganmu
   (tidak butuh uang, cuma 45 menit).
+* **Ibadah** di masjid — tiga tahap diam; mood +7, kesehatan +2 tanpa biaya.
 
 ---
 
@@ -461,6 +484,7 @@ src/game/kebun.js        adegan berkebun: siram & panen 3 petak, usir hama
 src/game/periksa.js      adegan periksa: dial suhu & tensi, ritme detak, klinik/RS
 src/game/kencan.js       adegan kencan: tiga giliran percakapan, nada jawaban pas
 src/game/santai.js       adegan santai: tiga tarikan napas, ketenangan → mood
+src/game/ibadah.js       adegan ibadah: tiga tahap diam, lampu ikut terang
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML
