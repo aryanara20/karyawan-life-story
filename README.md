@@ -153,7 +153,7 @@ menggantung berisi wajan dan centong, rak bumbu berstoples, tungku dengan api
 yang menari, serbet, lemari bawah, dan keranjang anyaman. Kartu pesanan, wajan
 DOM, dan tombol bahan dipasang di atasnya.*
 
-Kelima latar digambar dengan aturan kartun yang sama — garis tinta tebal,
+Keenam latar digambar dengan aturan kartun yang sama — garis tinta tebal,
 bentuk gembul, dua nada per bidang — dan UI-nya ikut digayakan jadi kertas
 stiker. Resep gambarnya ada di `docs/PENGEMBANGAN.md` §6.6c.
 
@@ -194,6 +194,26 @@ butuh **tiga kali siram** sebelum padinya menguning.
 burung, dua lapis gunung, empat pita petak dengan kilau air, dangau beratap
 jerami di atas tiang, orang-orangan sawah, serta padi yang membingkai bawah
 layar. Petak DOM dan tombol siram dipasang di atasnya.*
+
+**Periksa** di klinik atau rumah sakit — satu kunjungan, tiga pengukuran.
+Dua tempat berbagi adegan yang sama; bedanya harga dan batas pemulihan.
+
+1. **Suhu tubuh** — jarum dial menyapu 35–41 °C; tekan saat masuk pita hijau.
+2. **Tekanan darah** — dial yang sama, sapuan lebih cepat, pita lebih sempit.
+3. **Detak jantung** — ritme: tekan berbarengan dengan tiap denyut (❤️ berdenyut).
+4. Semua tepat = **pulih penuh**; semua meleset = pulih sedikit. Jadi biayanya
+   tetap, hasilnya ditentukan ketenangan tangan.
+   *Klinik* Rp35.000 · 40 menit · pulih **10–26**; *RS* Rp60.000 · 45 menit ·
+   pulih **16–40**. Keluar sebelum selesai (Esc atau "Batal periksa") = tidak
+   dibayar, tidak memakan waktu.
+
+![Latar ruang periksa: ubin, jendela, rontgen, lemari obat, dokter](docs/layar-klinik.jpg)
+
+*Latar ruang periksa — `paintClinicScene()`: dinding mint dengan ubin sampai
+pinggang, jendela berjendela gorden, poster kesehatan, kotak sinar rontgen yang
+berpendar, jam dinding berjarum detik, lemari obat berpalu merah, sofa periksa,
+wastafel, troli alat, dan dokter berjas putih dengan stetoskop. Dial DOM,
+tombol ukur, dan kartu dokter dipasang di atasnya.*
 
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
@@ -392,6 +412,7 @@ src/game/eating.js       adegan makan: piring, geser untuk menyuap, bayar
 src/game/masak.js        adegan bantu masak: urutan bahan, 3 pesanan, 60 menit
 src/game/susun.js        adegan susun stok: tempel label krat, 3 krat, 60 menit
 src/game/kebun.js        adegan berkebun: siram & panen 3 petak, usir hama
+src/game/periksa.js      adegan periksa: dial suhu & tensi, ritme detak, klinik/RS
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

@@ -433,3 +433,72 @@ export const FARM = {
   pestLife: 2400,
 };
 
+
+/* ==========================================================================
+ * Klinik & RS: adegan "Periksa" (periksa.js)
+ * ========================================================================== */
+
+/**
+ * Satu kunjungan periksa: tiga pengukuran berurutan. Dua tempat berbagi satu
+ * adegan, bedanya harga, waktu, dan batas pemulihan.
+ *
+ * Aturan ekonomi TIDAK di sini: `periksa.js` hanya mengembalikan
+ * `{ accuracy, readings, aborted }`, lalu `game.doAction('checkup')` yang
+ * memotong uang, memajukan waktu, dan menaikkan kesehatan:
+ * `round(minHealth + (health - minHealth) * accuracy)`.
+ */
+export const CHECKUP = {
+  rounds: 3,
+  tiers: {
+    klinik: {
+      id: 'klinik',
+      place: 'Klinik Saranjana',
+      doctor: 'Dokter Wulan',
+      face: '👩‍⚕️',
+      price: 35000,
+      minutes: 40,
+      health: 26,          // pemulihan maksimum (semua pengukuran tepat)
+      minHealth: 10,       // pemulihan minimum (semua meleset)
+      tone: 'klinik',
+      blurb: 'Antrean pendek, alat seadanya. Cukup untuk demam dan pegal.',
+    },
+    rs: {
+      id: 'rs',
+      place: 'RS Saranjana',
+      doctor: 'Dokter Bagas',
+      face: '👨‍⚕️',
+      price: 60000,
+      minutes: 45,
+      health: 40,
+      minHealth: 16,
+      tone: 'rumahsakit',
+      blurb: 'Ruang periksa lengkap dan sepi. Bayar lebih, pulih lebih banyak.',
+    },
+  },
+  /**
+   * Pengukuran. Dua pertama memakai dial: jarum menyapu dari kiri ke kanan dan
+   * balik lagi tiap `sweep` ms; pemain menekan saat jarum ada di pita
+   * `target`. Yang ketiga memakai ritme: tiga detak, tekan berbarengan.
+   */
+  checks: [
+    {
+      key: 'suhu', icon: '🌡️', label: 'Suhu tubuh', unit: '°C',
+      low: 35, high: 41, target: [36.2, 37.6], sweep: 3400, digits: 1,
+      hint: 'Tekan saat jarum masuk pita hijau.',
+      line: 'Termometer di ketiak. Tahan sampai jarumnya pas.',
+    },
+    {
+      key: 'tensi', icon: '🩺', label: 'Tekanan darah', unit: 'mmHg',
+      low: 90, high: 190, target: [112, 136], sweep: 2900, digits: 0,
+      hint: 'Manset mengencang. Tekan di pita hijau.',
+      line: 'Manset dipompa. Jangan banyak bicara dulu.',
+    },
+    {
+      key: 'nadi', icon: '❤️', label: 'Detak jantung', unit: 'bpm',
+      low: 0, high: 0, target: [0, 0], sweep: 0, digits: 0,
+      beats: 3, beatEvery: 780, window: 200, lead: 620,
+      hint: 'Tekan tiap kali hati berdenyut — tiga kali.',
+      line: 'Stetoskop di dada. Ikuti denyutnya.',
+    },
+  ],
+};

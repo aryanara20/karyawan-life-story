@@ -2308,3 +2308,588 @@ export function paintFarmScene(ctx, opts = {}) {
   paintWithLayer(ctx, opts, 'farm', farmStatic, farmLive);
 }
 
+
+/* ------------------------------------------------------------------ */
+/*  Klinik & RS: ruang periksa untuk "Periksa"                          */
+/* ------------------------------------------------------------------ */
+
+function clinicStatic(ctx, { w, h, hour }) {
+  const night = hour > 18.5 || hour < 5.5;
+  const dusk = !night && hour > 16.2;
+  const warm = night || dusk;
+  const floorY = h * 0.6;
+  const deskY = h * 0.795;
+
+  /* ---------------------------- dinding ---------------------------- */
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, night ? '#5d7d87' : dusk ? '#ecdcc8' : '#e3f1e9');
+  wall.addColorStop(0.6, night ? '#4e6e78' : dusk ? '#dcc9b4' : '#d3e8dd');
+  wall.addColorStop(1, night ? '#43606a' : dusk ? '#cdb9a4' : '#c3dccf');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, w, floorY);
+  // sorot lampu dari langit-langit
+  const halo = ctx.createRadialGradient(w * 0.52, -h * 0.05, h * 0.02, w * 0.52, h * 0.1, h * 0.62);
+  halo.addColorStop(0, night ? 'rgba(255,236,190,0.24)' : 'rgba(255,255,236,0.5)');
+  halo.addColorStop(1, 'rgba(255,250,230,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, floorY);
+
+  /* ------------------ dinding bawah: ubin putih ------------------ */
+  const tileY = h * 0.44;
+  ctx.fillStyle = night ? 'rgba(170,192,196,0.42)' : 'rgba(252,254,251,0.9)';
+  ctx.fillRect(0, tileY, w, floorY - tileY + 1);
+  ctx.save();
+  ink(ctx, 1.5, night ? 'rgba(56,78,86,0.42)' : 'rgba(138,172,160,0.45)');
+  for (let x = 0; x <= w + 1; x += w * 0.062) {
+    ctx.beginPath();
+    ctx.moveTo(x, tileY);
+    ctx.lineTo(x, floorY);
+    ctx.stroke();
+  }
+  for (let y = tileY + h * 0.052; y < floorY; y += h * 0.052) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // list penutup ubin
+  outlined(
+    ctx,
+    () => rr(ctx, 0, tileY - h * 0.012, w, h * 0.024, 6),
+    night ? '#8ba6ac' : '#fbfdfa', 2.6,
+    night ? 'rgba(28,44,50,0.8)' : 'rgba(92,124,116,0.6)',
+  );
+
+  /* ----------------------------- jendela ----------------------------- */
+  const wx = w * 0.035;
+  const wy = h * 0.085;
+  const ww = w * 0.18;
+  const wh = h * 0.225;
+  ctx.save();
+  const sky = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  if (night) {
+    sky.addColorStop(0, '#1b2637');
+    sky.addColorStop(1, '#2c3d52');
+  } else if (dusk) {
+    sky.addColorStop(0, '#f2b06a');
+    sky.addColorStop(0.6, '#f8d79a');
+    sky.addColorStop(1, '#fbe9c4');
+  } else {
+    sky.addColorStop(0, '#bfe6f6');
+    sky.addColorStop(1, '#e6f5fb');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(wx, wy, ww, wh);
+  // matahari / bulan
+  outlined(ctx, () => ctx.arc(wx + ww * 0.68, wy + wh * 0.3, Math.min(ww, wh) * 0.13, 0, Math.PI * 2),
+    night ? '#f6f1d6' : dusk ? '#fff0be' : '#fff3b0', 2, 'rgba(120,96,50,0.55)');
+  // atap & pohon di luar
+  ctx.fillStyle = night ? '#22303c' : dusk ? '#b98b6c' : '#a9c7a2';
+  ctx.beginPath();
+  ctx.moveTo(wx, wy + wh);
+  ctx.lineTo(wx, wy + wh * 0.74);
+  ctx.lineTo(wx + ww * 0.3, wy + wh * 0.62);
+  ctx.lineTo(wx + ww * 0.55, wy + wh * 0.8);
+  ctx.lineTo(wx + ww * 0.72, wy + wh * 0.66);
+  ctx.lineTo(wx + ww, wy + wh * 0.78);
+  ctx.lineTo(wx + ww, wy + wh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // kusen
+  outlined(ctx, () => rr(ctx, wx, wy, ww, wh, 4), null, 4.5, 'rgba(244,250,246,0.95)');
+  ink(ctx, 3, 'rgba(250,253,250,0.95)');
+  ctx.beginPath();
+  ctx.moveTo(wx + ww / 2, wy);
+  ctx.lineTo(wx + ww / 2, wy + wh);
+  ctx.moveTo(wx, wy + wh * 0.42);
+  ctx.lineTo(wx + ww, wy + wh * 0.42);
+  ctx.stroke();
+  outlined(ctx, () => rr(ctx, wx - w * 0.012, wy + wh, ww + w * 0.024, h * 0.016, 4), night ? '#94aeb2' : '#ffffff', 2.4, 'rgba(60,86,80,0.7)');
+  // gorden hijau di kiri-kanan
+  for (const side of [0, 1]) {
+    const cx2 = side ? wx + ww + w * 0.006 : wx - w * 0.03;
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(cx2, wy - h * 0.012);
+      ctx.lineTo(cx2 + w * 0.03, wy - h * 0.012);
+      ctx.lineTo(cx2 + (side ? w * 0.006 : -w * 0.006) + w * 0.03, wy + wh * 0.94);
+      ctx.quadraticCurveTo(cx2 + w * 0.014, wy + wh * 1.04, cx2 - w * 0.006, wy + wh * 0.9);
+      ctx.closePath();
+    }, night ? '#4d7666' : '#9ccbb4', 2.6, 'rgba(40,72,58,0.8)');
+  }
+  // pot tanaman di ambang
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(wx + ww * 0.74, wy + wh + h * 0.016);
+    ctx.lineTo(wx + ww * 0.92, wy + wh + h * 0.016);
+    ctx.lineTo(wx + ww * 0.89, wy + wh + h * 0.05);
+    ctx.lineTo(wx + ww * 0.77, wy + wh + h * 0.05);
+    ctx.closePath();
+  }, warm ? '#c98a5c' : '#d99a68', 2.6, 'rgba(70,44,22,0.85)');
+  for (let i = 0; i < 3; i++) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(wx + ww * (0.78 + i * 0.06), wy + wh * 0.98 - i * 2, w * 0.007, h * 0.018, (i - 1) * 0.5, 0, Math.PI * 2);
+    }, '#6faf68', 1.8, 'rgba(42,78,40,0.75)');
+  }
+
+  /* ------------------------ poster kesehatan ------------------------ */
+  const px = w * 0.245;
+  const py = h * 0.095;
+  const pw = w * 0.09;
+  const ph = h * 0.18;
+  outlined(ctx, () => rr(ctx, px, py, pw, ph, 4), night ? '#cfd9d6' : '#fffdf6', 3, 'rgba(60,48,34,0.85)');
+  outlined(ctx, () => rr(ctx, px + pw * 0.34, py + ph * 0.12, pw * 0.32, ph * 0.1, 2), '#e0503a', 0, null);
+  outlined(ctx, () => rr(ctx, px + pw * 0.42, py + ph * 0.06, pw * 0.16, ph * 0.22, 2), '#e0503a', 0, null);
+  ctx.save();
+  ink(ctx, 2, 'rgba(120,110,98,0.65)');
+  for (let i = 0; i < 5; i++) {
+    const yy = py + ph * (0.42 + i * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(px + pw * 0.12, yy);
+    ctx.lineTo(px + pw * (i === 4 ? 0.6 : 0.88), yy);
+    ctx.stroke();
+  }
+  // grafik detak kecil di bawah
+  ink(ctx, 2, 'rgba(196,64,44,0.8)');
+  ctx.beginPath();
+  ctx.moveTo(px + pw * 0.14, py + ph * 0.86);
+  ctx.lineTo(px + pw * 0.3, py + ph * 0.86);
+  ctx.lineTo(px + pw * 0.36, py + ph * 0.78);
+  ctx.lineTo(px + pw * 0.42, py + ph * 0.94);
+  ctx.lineTo(px + pw * 0.48, py + ph * 0.86);
+  ctx.lineTo(px + pw * 0.84, py + ph * 0.86);
+  ctx.stroke();
+  ctx.restore();
+
+  /* --------------------------- rontgen --------------------------- */
+  const xx = w * 0.365;
+  const xy = h * 0.075;
+  const xw = w * 0.11;
+  const xh = h * 0.205;
+  outlined(ctx, () => rr(ctx, xx, xy, xw, xh, 5), night ? '#2b3a44' : '#3d4a52', 3.2, 'rgba(20,26,30,0.9)');
+  const plate = ctx.createLinearGradient(xx, xy, xx, xy + xh);
+  plate.addColorStop(0, night ? '#8fa8bd' : '#cfe3ee');
+  plate.addColorStop(1, night ? '#5d7386' : '#a9c6d6');
+  ctx.fillStyle = plate;
+  rr(ctx, xx + xw * 0.1, xy + xh * 0.08, xw * 0.8, xh * 0.84, 4);
+  ctx.fill();
+  // tulang rusuk + tulang belakang
+  ctx.save();
+  ctx.translate(xx + xw * 0.5, xy + xh * 0.5);
+  outlined(ctx, () => rr(ctx, -xw * 0.03, -xh * 0.34, xw * 0.06, xh * 0.68, 3), 'rgba(255,255,252,0.75)', 0, null);
+  for (let i = 0; i < 5; i++) {
+    const yy = -xh * 0.26 + i * xh * 0.12;
+    for (const side of [-1, 1]) {
+      outlined(ctx, () => {
+        ctx.beginPath();
+        ctx.moveTo(side * xw * 0.02, yy);
+        ctx.quadraticCurveTo(side * xw * 0.2, yy - xh * 0.04, side * xw * 0.28, yy + xh * 0.03);
+      }, null, 3.4, 'rgba(255,255,250,0.7)');
+    }
+  }
+  ctx.restore();
+  for (const [fx, fy] of [[0.06, 0.06], [0.94, 0.06], [0.06, 0.94], [0.94, 0.94]]) {
+    outlined(ctx, () => ctx.arc(xx + xw * fx, xy + xh * fy, 2.4, 0, Math.PI * 2), 'rgba(230,240,245,0.8)', 0, null);
+  }
+
+  /* --------------------------- jam dinding --------------------------- */
+  const cx = w * 0.565;
+  const cy = h * 0.155;
+  const cr = Math.min(w * 0.034, h * 0.056);
+  outlined(ctx, () => ctx.arc(cx, cy, cr, 0, Math.PI * 2), night ? '#c9d6d8' : '#fffdf7', 3.4, 'rgba(40,44,42,0.85)');
+  ctx.save();
+  ink(ctx, 2, 'rgba(70,80,76,0.7)');
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const r0 = cr * (i % 3 === 0 ? 0.66 : 0.76);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * cr * 0.86, cy + Math.sin(a) * cr * 0.86);
+    ctx.stroke();
+  }
+  // jarum jam & menit sesuai waktu game (dibulatkan 30 menit)
+  const hh = ((hour % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+  const mm = ((hour % 1) / 1) * Math.PI * 2 - Math.PI / 2;
+  ink(ctx, 3, 'rgba(44,50,48,0.95)');
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(hh) * cr * 0.46, cy + Math.sin(hh) * cr * 0.46);
+  ctx.stroke();
+  ink(ctx, 2.2, 'rgba(44,50,48,0.8)');
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(mm) * cr * 0.68, cy + Math.sin(mm) * cr * 0.68);
+  ctx.stroke();
+  ctx.restore();
+  outlined(ctx, () => ctx.arc(cx, cy, 3.2, 0, Math.PI * 2), '#c8483a', 0, null);
+
+  /* ------------------------- papan nama dinding ------------------------- */
+  ctx.save();
+  ctx.globalAlpha = night ? 0.32 : 0.22;
+  ctx.fillStyle = night ? '#eef6f7' : '#2f4a44';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(Math.min(w * 0.019, 24))}px "Segoe UI", Arial, sans-serif`;
+  ctx.fillText('RUANG PERIKSA', w * 0.545, h * 0.045);
+  ctx.restore();
+
+  /* ---------------------------- lemari ---------------------------- */
+  const kx = w * 0.7;
+  const kw = w * 0.185;
+  const ky = h * 0.29;
+  outlined(ctx, () => rr(ctx, kx, ky, kw, floorY - ky + h * 0.03, 6), night ? '#b8c6c6' : '#fdfefc', 3.6, 'rgba(48,58,54,0.85)');
+  ink(ctx, 2, 'rgba(70,86,80,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(kx + kw / 2, ky + h * 0.012);
+  ctx.lineTo(kx + kw / 2, floorY + h * 0.024);
+  ctx.stroke();
+  for (let i = 0; i < 2; i++) {
+    // kaca pintu
+    outlined(ctx, () => rr(ctx, kx + kw * (0.08 + i * 0.46), ky + h * 0.03, kw * 0.38, h * 0.1, 3),
+      night ? 'rgba(122,150,156,0.55)' : 'rgba(208,232,230,0.75)', 2, 'rgba(70,90,84,0.7)');
+    // gagang
+    outlined(ctx, () => rr(ctx, kx + kw * (0.41 + i * 0.08), ky + h * 0.15, 3.5, h * 0.035, 2), '#9aa8a2', 0, null);
+  }
+  // laci bawah + palang merah
+  outlined(ctx, () => rr(ctx, kx + kw * 0.1, floorY - h * 0.045, kw * 0.8, h * 0.054, 3), night ? '#a8b8b8' : '#eef4f0', 2.4, 'rgba(60,78,72,0.75)');
+  const crossX = kx + kw * 0.5;
+  const crossY = ky + h * 0.215;
+  outlined(ctx, () => rr(ctx, crossX - h * 0.009, crossY - h * 0.03, h * 0.018, h * 0.06, 2), '#d8483a', 0, null);
+  outlined(ctx, () => rr(ctx, crossX - h * 0.03, crossY - h * 0.009, h * 0.06, h * 0.018, 2), '#d8483a', 0, null);
+  // botol obat di atas lemari
+  for (let i = 0; i < 4; i++) {
+    const bx = kx + kw * (0.14 + i * 0.21);
+    const bh = h * (0.045 + (i % 2) * 0.014);
+    const cols = ['#e8a84c', '#8fc1a6', '#d97a6a', '#9fb6d6'];
+    outlined(ctx, () => rr(ctx, bx, ky - bh, kw * 0.11, bh, 3), night ? '#c6d2ce' : '#f6fbf8', 2.2, 'rgba(60,74,70,0.8)');
+    outlined(ctx, () => rr(ctx, bx + kw * 0.012, ky - bh * 0.72, kw * 0.086, bh * 0.42, 2), cols[i], 0, null);
+    outlined(ctx, () => rr(ctx, bx + kw * 0.025, ky - bh - h * 0.012, kw * 0.06, h * 0.014, 2), '#7b8b86', 1.6, 'rgba(50,62,58,0.7)');
+  }
+
+  /* --------------------- sofa periksa (bawah jendela) --------------------- */
+  const bx0 = w * 0.012;
+  const bx1 = w * 0.275;
+  const bedTop = h * 0.465;
+  // sandaran kepala (kiri)
+  outlined(ctx, () => rr(ctx, bx0, h * 0.4, w * 0.02, h * 0.115, 5), night ? '#b6c6c4' : '#f4faf6', 3, 'rgba(50,66,60,0.85)');
+  // kasur + seprai
+  outlined(ctx, () => rr(ctx, bx0, bedTop, bx1 - bx0, h * 0.055, 8), night ? '#cfd8d4' : '#fbfdfa', 3.2, 'rgba(50,66,60,0.85)');
+  ctx.save();
+  ctx.beginPath();
+  rr(ctx, bx0 + 5, bedTop + h * 0.01, bx1 - bx0 - 10, h * 0.035, 5);
+  ctx.clip();
+  ink(ctx, 1.6, night ? 'rgba(120,150,150,0.28)' : 'rgba(152,188,180,0.34)');
+  for (let x = bx0; x < bx1; x += w * 0.026) {
+    ctx.beginPath();
+    ctx.moveTo(x, bedTop);
+    ctx.lineTo(x + w * 0.006, bedTop + h * 0.06);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // bantal di ujung kiri
+  outlined(ctx, () => rr(ctx, bx0 + w * 0.012, bedTop - h * 0.022, w * 0.055, h * 0.032, 6), night ? '#e4eae6' : '#ffffff', 2.4, 'rgba(60,78,72,0.75)');
+  // selimut terlipat di ujung kanan
+  outlined(ctx, () => rr(ctx, bx1 - w * 0.062, bedTop - h * 0.008, w * 0.056, h * 0.03, 4), night ? '#7d9ba0' : '#a8d4c4', 2.4, 'rgba(46,84,74,0.75)');
+  // rangka + kaki + roda
+  outlined(ctx, () => rr(ctx, bx0, bedTop + h * 0.055, bx1 - bx0, h * 0.012, 3), night ? '#8d9c9a' : '#cfdad4', 2.2, 'rgba(50,64,60,0.8)');
+  for (const lx2 of [bx0 + w * 0.02, bx1 - w * 0.035]) {
+    outlined(ctx, () => rr(ctx, lx2, bedTop + h * 0.062, w * 0.009, h * 0.074, 2), night ? '#93a2a0' : '#d7e1dc', 2, 'rgba(50,64,60,0.7)');
+    outlined(ctx, () => ctx.arc(lx2 + w * 0.0045, bedTop + h * 0.14, h * 0.007, 0, Math.PI * 2), '#5c6a66', 1.6, 'rgba(30,40,38,0.8)');
+  }
+  // bayangan bawah sofa
+  ctx.save();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = '#20302c';
+  ctx.beginPath();
+  ctx.ellipse((bx0 + bx1) / 2, bedTop + h * 0.148, (bx1 - bx0) * 0.52, h * 0.012, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  /* --------------------------- wastafel --------------------------- */
+  const skx = w * 0.536;
+  const sky0 = h * 0.395;
+  const skw = w * 0.072;
+  // bak cuci
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(skx, sky0);
+    ctx.lineTo(skx + skw, sky0);
+    ctx.quadraticCurveTo(skx + skw * 0.94, sky0 + h * 0.05, skx + skw * 0.5, sky0 + h * 0.05);
+    ctx.quadraticCurveTo(skx + skw * 0.06, sky0 + h * 0.05, skx, sky0);
+    ctx.closePath();
+  }, night ? '#d3dcda' : '#fdfefb', 2.8, 'rgba(52,68,62,0.85)');
+  outlined(ctx, () => rr(ctx, skx + skw * 0.12, sky0 + h * 0.012, skw * 0.76, h * 0.018, 6), night ? '#8fa4a6' : '#cfe0dc', 1.8, 'rgba(60,80,76,0.6)');
+  // kran melengkung
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(skx + skw * 0.42, sky0);
+    ctx.lineTo(skx + skw * 0.42, sky0 - h * 0.032);
+    ctx.quadraticCurveTo(skx + skw * 0.42, sky0 - h * 0.046, skx + skw * 0.54, sky0 - h * 0.046);
+    ctx.lineTo(skx + skw * 0.54, sky0 - h * 0.036);
+    ctx.quadraticCurveTo(skx + skw * 0.46, sky0 - h * 0.036, skx + skw * 0.46, sky0 - h * 0.032);
+    ctx.lineTo(skx + skw * 0.46, sky0);
+    ctx.closePath();
+  }, '#adb9b7', 2, 'rgba(50,64,62,0.85)');
+  // tetes air
+  outlined(ctx, () => ctx.ellipse(skx + skw * 0.5, sky0 + h * 0.012, w * 0.0022, h * 0.004, 0, 0, Math.PI * 2), 'rgba(140,205,225,0.85)', 1, 'rgba(70,120,140,0.6)');
+  // sabun cair di sisi bak
+  outlined(ctx, () => rr(ctx, skx + skw * 0.03, sky0 + h * 0.055, skw * 0.16, h * 0.026, 3), '#e88f6a', 2, 'rgba(90,44,26,0.8)');
+  outlined(ctx, () => rr(ctx, skx + skw * 0.07, sky0 + h * 0.043, skw * 0.08, h * 0.013, 2), '#c9d2ce', 1.6, 'rgba(70,84,80,0.7)');
+  // pengering tangan bulat di kanan
+  outlined(ctx, () => rr(ctx, skx + skw * 0.86, sky0 - h * 0.012, skw * 0.3, h * 0.06, 4), night ? '#c9d3d1' : '#fbfdfb', 2.2, 'rgba(56,72,68,0.8)');
+
+  /* --------------------- troli alat + tensimeter --------------------- */
+  const trx = w * 0.632;
+  const trw = w * 0.112;
+  const trTop = h * 0.475;
+  // tiang & rak
+  outlined(ctx, () => rr(ctx, trx, trTop, trw, h * 0.013, 3), night ? '#a9b7b8' : '#e8eff0', 2.4, 'rgba(58,72,72,0.85)');
+  outlined(ctx, () => rr(ctx, trx + trw * 0.12, trTop + h * 0.013, trw * 0.76, h * 0.01, 3), night ? '#9aa8a9' : '#dae4e5', 2, 'rgba(58,72,72,0.75)');
+  for (const lx2 of [trx + trw * 0.16, trx + trw * 0.76]) {
+    outlined(ctx, () => rr(ctx, lx2, trTop + h * 0.013, w * 0.006, h * 0.155, 2), night ? '#8b9a9c' : '#c8d4d6', 2, 'rgba(50,64,64,0.8)');
+    outlined(ctx, () => ctx.arc(lx2 + w * 0.003, trTop + h * 0.173, h * 0.008, 0, Math.PI * 2), '#54625f', 1.6, 'rgba(28,38,36,0.8)');
+  }
+  // dial tensimeter di atas troli
+  const gx = trx + trw * 0.5;
+  const gy = trTop - h * 0.038;
+  outlined(ctx, () => rr(ctx, gx - w * 0.004, gy + h * 0.02, w * 0.008, h * 0.026, 2), '#7f8d8c', 1.8, 'rgba(50,62,60,0.8)');
+  outlined(ctx, () => ctx.arc(gx, gy, h * 0.038, 0, Math.PI * 2), night ? '#c6d2d4' : '#fdfefb', 2.8, 'rgba(48,60,58,0.85)');
+  ctx.save();
+  ink(ctx, 1.6, 'rgba(90,104,100,0.65)');
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI * 0.82 + (i / 7) * Math.PI * 1.36;
+    ctx.beginPath();
+    ctx.moveTo(gx + Math.cos(a) * h * 0.028, gy + Math.sin(a) * h * 0.028);
+    ctx.lineTo(gx + Math.cos(a) * h * 0.034, gy + Math.sin(a) * h * 0.034);
+    ctx.stroke();
+  }
+  ink(ctx, 2, 'rgba(196,72,58,0.9)');
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(gx + h * 0.02, gy - h * 0.014);
+  ctx.stroke();
+  ctx.restore();
+  // manset menggantung di sisi troli
+  outlined(ctx, () => rr(ctx, trx + trw * 0.02, trTop + h * 0.03, w * 0.026, h * 0.035, 4), night ? '#5c6a6e' : '#3f4a4e', 2.2, 'rgba(26,34,36,0.85)');
+
+  /* ----------------------------- lantai ----------------------------- */
+  const floor = ctx.createLinearGradient(0, floorY, 0, h);
+  floor.addColorStop(0, night ? '#43585c' : warm ? '#ded8c8' : '#eef4ef');
+  floor.addColorStop(1, night ? '#33464a' : warm ? '#c6bda8' : '#cfdcd6');
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, floorY, w, h - floorY);
+  ink(ctx, 3, 'rgba(60,72,66,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(0, floorY);
+  ctx.lineTo(w, floorY);
+  ctx.stroke();
+  // nat lantai perspektif
+  ctx.save();
+  ctx.globalAlpha = 0.4;
+  ink(ctx, 1.6, night ? 'rgba(20,32,34,0.5)' : 'rgba(150,168,160,0.6)');
+  for (let i = -3; i < 9; i++) {
+    const x0 = w * 0.5 + i * w * 0.14;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 + (x0 - w * 0.5) * 0.22, floorY);
+    ctx.lineTo(x0, h);
+    ctx.stroke();
+  }
+  for (let i = 1; i < 5; i++) {
+    const yy = floorY + (h - floorY) * (i * i) * 0.045;
+    ctx.beginPath();
+    ctx.moveTo(0, yy);
+    ctx.lineTo(w, yy);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  /* ----------------------------- dokter ----------------------------- */
+  const hx = w * 0.385;
+  const hy = h * 0.35;
+  const hr = Math.min(h * 0.052, w * 0.035);
+  // badan: jas putih
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(hx - w * 0.085, h * 0.86);
+    ctx.quadraticCurveTo(hx - w * 0.072, h * 0.5, hx - w * 0.038, h * 0.425);
+    ctx.quadraticCurveTo(hx, h * 0.4, hx + w * 0.036, h * 0.425);
+    ctx.quadraticCurveTo(hx + w * 0.07, h * 0.5, hx + w * 0.08, h * 0.86);
+    ctx.closePath();
+  }, night ? '#d5ddd8' : '#fbfdfa', 3.6, 'rgba(44,58,54,0.9)');
+  // kemeja dalam + kerah V
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(hx - w * 0.016, h * 0.418);
+    ctx.lineTo(hx, h * 0.5);
+    ctx.lineTo(hx + w * 0.016, h * 0.418);
+    ctx.closePath();
+  }, night ? '#7fa7ad' : '#a8d6d8', 2, 'rgba(44,70,70,0.8)');
+  // lipatan jas
+  ink(ctx, 1.8, night ? 'rgba(120,140,136,0.5)' : 'rgba(170,190,182,0.7)');
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(hx + side * w * 0.022, h * 0.47);
+    ctx.quadraticCurveTo(hx + side * w * 0.04, h * 0.6, hx + side * w * 0.05, h * 0.84);
+    ctx.stroke();
+  }
+  // saku + pulpen + papan nama
+  outlined(ctx, () => rr(ctx, hx + w * 0.026, h * 0.56, w * 0.028, h * 0.034, 2), null, 1.8, 'rgba(120,146,138,0.8)');
+  outlined(ctx, () => rr(ctx, hx + w * 0.03, h * 0.552, w * 0.005, h * 0.02, 1), '#c8483a', 0, null);
+  outlined(ctx, () => rr(ctx, hx - w * 0.052, h * 0.52, w * 0.026, h * 0.017, 2), '#ffffff', 1.6, 'rgba(90,110,104,0.8)');
+  // stetoskop: selang hitam melingkar leher
+  ink(ctx, 2.6, 'rgba(46,52,56,0.92)');
+  ctx.beginPath();
+  ctx.moveTo(hx - hr * 0.6, hy + hr * 0.72);
+  ctx.quadraticCurveTo(hx - w * 0.03, h * 0.47, hx - w * 0.012, h * 0.52);
+  ctx.moveTo(hx + hr * 0.62, hy + hr * 0.72);
+  ctx.quadraticCurveTo(hx + w * 0.026, h * 0.46, hx + w * 0.004, h * 0.515);
+  ctx.stroke();
+  outlined(ctx, () => ctx.arc(hx + w * 0.002, h * 0.53, hr * 0.26, 0, Math.PI * 2), '#c6ced0', 2, 'rgba(40,46,50,0.9)');
+  // leher
+  outlined(ctx, () => rr(ctx, hx - hr * 0.32, hy + hr * 0.55, hr * 0.64, hr * 0.55, 4), warm ? '#d9ae86' : '#efc7a4', 2.6, 'rgba(70,44,26,0.85)');
+  // kepala
+  outlined(ctx, () => ctx.ellipse(hx, hy, hr * 0.92, hr, 0, 0, Math.PI * 2), warm ? '#d9ae86' : '#f2cdaa', 3.2, 'rgba(66,42,26,0.9)');
+  // rambut + sanggul
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - hr * 0.34, hr * 0.96, hr * 0.72, 0, Math.PI * 0.94, Math.PI * 2.06);
+    ctx.closePath();
+  }, '#3b2b22', 2.6, 'rgba(40,26,18,0.9)');
+  outlined(ctx, () => ctx.arc(hx + hr * 0.86, hy - hr * 0.5, hr * 0.42, 0, Math.PI * 2), '#3b2b22', 2.4, 'rgba(40,26,18,0.9)');
+  // mata + senyum
+  outlined(ctx, () => ctx.ellipse(hx - hr * 0.3, hy + hr * 0.05, hr * 0.1, hr * 0.14, 0, 0, Math.PI * 2), '#2e2118', 0, null);
+  outlined(ctx, () => ctx.ellipse(hx + hr * 0.3, hy + hr * 0.05, hr * 0.1, hr * 0.14, 0, 0, Math.PI * 2), '#2e2118', 0, null);
+  ink(ctx, 2.2, 'rgba(90,52,32,0.85)');
+  ctx.beginPath();
+  ctx.arc(hx, hy + hr * 0.34, hr * 0.24, 0.16 * Math.PI, 0.84 * Math.PI);
+  ctx.stroke();
+
+  /* ------------------------------ meja ------------------------------ */
+  const desk = ctx.createLinearGradient(0, deskY, 0, h);
+  desk.addColorStop(0, night ? '#6e8481' : '#f7fbf7');
+  desk.addColorStop(0.18, night ? '#5b716e' : '#e6efe9');
+  desk.addColorStop(1, night ? '#48605e' : '#cddcd4');
+  ctx.fillStyle = desk;
+  ctx.fillRect(0, deskY, w, h - deskY);
+  ink(ctx, 3, 'rgba(46,62,58,0.75)');
+  ctx.beginPath();
+  ctx.moveTo(0, deskY);
+  ctx.lineTo(w, deskY);
+  ctx.stroke();
+  // laci meja
+  for (let i = 0; i < 2; i++) {
+    const dx = w * (0.14 + i * 0.72);
+    outlined(ctx, () => rr(ctx, dx, deskY + h * 0.055, w * 0.2, h * 0.12, 5), null, 2.4, 'rgba(90,116,108,0.55)');
+    outlined(ctx, () => rr(ctx, dx + w * 0.075, deskY + h * 0.1, w * 0.05, h * 0.016, 6), '#a8bcb6', 1.6, 'rgba(70,90,84,0.7)');
+  }
+  // papan klip + kertas
+  outlined(ctx, () => rr(ctx, w * 0.045, deskY - h * 0.055, w * 0.13, h * 0.09, 4), '#8b6a44', 3, 'rgba(50,32,18,0.85)');
+  outlined(ctx, () => rr(ctx, w * 0.055, deskY - h * 0.045, w * 0.11, h * 0.062, 2), night ? '#cfd6d2' : '#fffdf4', 2, 'rgba(70,60,44,0.7)');
+  ctx.save();
+  ink(ctx, 1.6, 'rgba(120,116,104,0.7)');
+  for (let i = 0; i < 3; i++) {
+    const yy = deskY - h * 0.028 + i * h * 0.014;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.068, yy);
+    ctx.lineTo(w * (0.148 - i * 0.012), yy);
+    ctx.stroke();
+  }
+  ctx.restore();
+  outlined(ctx, () => rr(ctx, w * 0.105, deskY - h * 0.062, w * 0.012, h * 0.016, 2), '#b9c2bc', 1.6, 'rgba(60,70,66,0.7)');
+  // gelas termometer + termometer di dalamnya
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.232, deskY - h * 0.055);
+    ctx.lineTo(w * 0.272, deskY - h * 0.055);
+    ctx.lineTo(w * 0.268, deskY + h * 0.004);
+    ctx.lineTo(w * 0.236, deskY + h * 0.004);
+    ctx.closePath();
+  }, night ? 'rgba(150,180,182,0.5)' : 'rgba(214,238,240,0.8)', 2.4, 'rgba(60,80,80,0.8)');
+  outlined(ctx, () => rr(ctx, w * 0.245, deskY - h * 0.085, w * 0.005, h * 0.05, 2), '#eef7f8', 1.4, 'rgba(70,90,90,0.7)');
+  outlined(ctx, () => ctx.arc(w * 0.2475, deskY - h * 0.036, h * 0.005, 0, Math.PI * 2), '#d8483a', 0, null);
+  // baki ginjal + spuit di kanan
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(w * 0.9, deskY + h * 0.016, w * 0.055, h * 0.022, 0, 0, Math.PI * 2);
+  }, night ? '#9fb4b2' : '#dfe9e4', 2.6, 'rgba(70,90,84,0.8)');
+  outlined(ctx, () => rr(ctx, w * 0.868, deskY + h * 0.004, w * 0.064, h * 0.008, 3), '#c8d2ce', 1.6, 'rgba(70,90,84,0.6)');
+}
+
+function clinicLive(ctx, { w, h, t, hour }) {
+  const night = hour > 18.5 || hour < 5.5;
+  // jarum detik jam dinding
+  const cx = w * 0.565;
+  const cy = h * 0.155;
+  const cr = Math.min(w * 0.034, h * 0.056);
+  const a = (t % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  ctx.save();
+  ink(ctx, 1.8, 'rgba(200,72,58,0.95)');
+  ctx.beginPath();
+  ctx.moveTo(cx - Math.cos(a) * cr * 0.14, cy - Math.sin(a) * cr * 0.14);
+  ctx.lineTo(cx + Math.cos(a) * cr * 0.76, cy + Math.sin(a) * cr * 0.76);
+  ctx.stroke();
+  ctx.restore();
+
+  // pendar lampu rontgen yang berdenyut pelan
+  const xx = w * 0.365;
+  const xy = h * 0.075;
+  const xw = w * 0.11;
+  const xh = h * 0.205;
+  ctx.save();
+  const glow = ctx.createRadialGradient(xx + xw * 0.5, xy + xh * 0.5, 4, xx + xw * 0.5, xy + xh * 0.5, xw * 0.9);
+  glow.addColorStop(0, `rgba(190,228,246,${0.12 + Math.sin(t * 1.4) * 0.05})`);
+  glow.addColorStop(1, 'rgba(150,200,230,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(xx - xw * 0.4, xy - xh * 0.2, xw * 1.8, xh * 1.4);
+  ctx.restore();
+
+  // napas dokter: garis bahu ikut naik-turun tipis
+  const hx = w * 0.385;
+  const breathe = Math.sin(t * 1.15) * h * 0.0035;
+  ctx.save();
+  ctx.globalAlpha = night ? 0.16 : 0.1;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(hx, h * 0.47 + breathe, w * 0.052, h * 0.02, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // gorden bergoyang: garis kain yang bergerak
+  const wx = w * 0.035;
+  const wy = h * 0.085;
+  const ww = w * 0.18;
+  const wh = h * 0.225;
+  ctx.save();
+  ctx.globalAlpha = 0.08;
+  ink(ctx, 5, night ? '#0f1a20' : '#ffffff');
+  for (let i = 0; i < 2; i++) {
+    const off = Math.sin(t * 0.7 + i * 1.4) * w * 0.006;
+    const cx2 = i ? wx + ww + w * 0.012 : wx - w * 0.016;
+    ctx.beginPath();
+    ctx.moveTo(cx2, wy);
+    ctx.quadraticCurveTo(cx2 + off, wy + wh * 0.5, cx2 - off, wy + wh * 0.94);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // debu berkilau di sorot lampu
+  ctx.save();
+  for (let i = 0; i < 12; i++) {
+    const px = w * (0.3 + ((i * 0.053) % 0.5)) + Math.sin(t * 0.5 + i * 2) * w * 0.02;
+    const py = h * (0.1 + ((i * 0.077 + t * 0.01) % 0.5));
+    ctx.globalAlpha = 0.1 + 0.09 * Math.sin(t * 1.3 + i);
+    ctx.fillStyle = '#fff8e2';
+    ctx.beginPath();
+    ctx.arc(px, py, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Latar ruang periksa: ubin, jendela, rontgen, lemari obat, dokter. */
+export function paintClinicScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'clinic', clinicStatic, clinicLive);
+}

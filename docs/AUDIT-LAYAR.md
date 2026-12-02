@@ -1,9 +1,9 @@
 # Audit: aktivitas mana yang layak jadi layar penuh
 
 Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, meja kerja,
-bantu masak, dan susun stok dibuat **selayar penuh bergaya kartun** (bukan dialog
-kecil), aktivitas lain mana yang bisa diperlakukan sama — dan mana yang
-sebaiknya tetap seperti sekarang.
+bantu masak, susun stok, berkebun, dan periksa dibuat **selayar penuh bergaya
+kartun** (bukan dialog kecil), aktivitas lain mana yang bisa diperlakukan sama —
+dan mana yang sebaiknya tetap seperti sekarang.
 
 Sumber kebenaran daftar aksi: `src/world/layout.js` (hotspot kota) dan
 `src/world/interiors.js` (hotspot dalam ruangan), perilakunya di `doAction()` pada
@@ -29,9 +29,13 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | `kerja` (Meja Kerja) | `kantor_desk` | `desktop.js` | `paintDeskScene()` — ruang kantor + monitor | Papan tugas + Wot/Ecel/Poin, 1 tugas = 2 jam |
 | `mancing` | `sungai_pier`, `taman_pond` | `fishing.js` | `paintWaterScene()` — dermaga & air | 20 menit/lemparan, jendela angkat 1,15 dtk |
 | `makan` | `warung_counter` | `eating.js` | `paintWarungScene()` — warung Selly | 8 suapan, 20 menit, bayar di akhir |
+| `sidejob` (Bantu Masak) | `warung_counter` | `masak.js` | `paintKitchenScene()` — dapur warung | Ingat 4 bahan, 3 pesanan, 60 menit |
+| `susun_stok` | `gudang_dock` | `susun.js` | `paintStorageScene()` — gudang | Tempel label 3 krat, 60 menit |
+| `berkebun` | `sawah_main` | `kebun.js` | `paintFarmScene()` — sawah | Siram/panen 3 petak, usir hama, 50 menit |
+| `checkup` (Periksa) | `klinik_main`, `rs_main` | `periksa.js` | `paintClinicScene()` — ruang periksa | 3 pengukuran, pulih 10–40, 40/45 menit |
 
-Ketiganya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
-stiker. Dua yang terakhir memakai `openScene()` dari `sceneShell.js`;
+Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
+stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
 `desktop.js` punya kerangka sendiri (`.overlay.desk-mode`) karena isinya jendela
 OS, tapi latarnya dari pelukis yang sama (`paintDeskScene()`), dan posisi
 desktop dihitung dari `deskFrame()` supaya pas di kaca monitor.
@@ -58,7 +62,7 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 | ~~1~~ | `sidejob` **Bantu Warung** | `warung_counter` | **SELESAI** — adegan `masak.js` + `paintKitchenScene()` | 60 mnt, energi −14, reputasi +1, upah `9000 + 5500×pesanan − 1200×salah` | ✅ dikerjakan | 5 | 5 | Selly menyebut 4 bahan, pemain mengulanginya; 3 pesanan per sesi. Latar dapur baru: ubin, rak bumbu, tungku berapi. |
 | ~~2~~ | `susun_stok` **Susun Stok** | `gudang_dock` | **SELESAI** — adegan `susun.js` + `paintStorageScene()` | 60 mnt, energi −16, performa +1, upah `12000 + 6000×krat − 1500×salah` | ✅ dikerjakan | 4 | 5 | Tiga krat, tiap krat harus dilabeli dengan menekan huruf; salah huruf memotong waktu. Latar gudang: rak besi, kardus, lampu bohlam, troli. |
 | ~~3~~ | `berkebun` **Berkebun** | `sawah_main` | **SELESAI** — adegan `kebun.js` + `paintFarmScene()` | 50 mnt, energi −12, kesehatan +2, upah `8000 + 4200×panen − 800×hama` | ✅ dikerjakan | 4 | 4 | Tiga petak; 3× siram lalu panen; hama muncul dan harus diusir. Latar sawah: petak, dangau, orang-orangan, padi. |
-| 4 | `checkup` **Periksa** | `klinik_main`, `rs_main` | toast (uang −35 rb, kesehatan +26) | 40 mnt | **Ya** | 3 | 3 | Layar ruang periksa: termometer, tensimeter, dokter. Minigame ritme napas/detak. Menambah dilema uang vs kesehatan. Dua hotspot bisa berbagi satu adegan. |
+| ~~4~~ | `checkup` **Periksa** | `klinik_main`, `rs_main` | **SELESAI** — adegan `periksa.js` + `paintClinicScene()` | 40/45 mnt, pulih 10–26 (klinik) atau 16–40 (RS) | ✅ dikerjakan | 3 | 3 | Tiga pengukuran: dial suhu, dial tensi (lebih cepat & sempit), ritme tiga detak. Dua hotspot berbagi satu adegan; bedanya harga Rp35 rb vs Rp60 rb. Keluar lebih awal = tidak dibayar. |
 | 5 | `date` **Kencan** | `alun_pendopo`, `taman_bench` | **belum ada handler** — jatuh ke "Tidak ada yang bisa dilakukan" | — | **Ya, tapi besar** | 5 | 2 | Aksi sudah terdaftar di hotspot tapi belum diimplementasi. Butuh penulisan dialog + sistem pilihan; bisa jadi adegan "meja untuk dua" seperti `eating.js` (pesan minum, pilih topik). Nilai emosional tertinggi di game ini. |
 | 6 | `santai` **Santai** | `alun_pendopo`, `taman_bench`, `sawah_main` | toast | 45 mnt, mood +9, energi +6 | Boleh | 3 | 4 | Adegan bangku taman saat senja (langit di `paintWaterScene` bisa dipakai ulang + bangku). Minigame ringan: lempar koin ke kolam / tiup dandelion. Cocok sebagai "jeda" setelah kerja. |
 | 7 | `ibadah` **Ibadah** | `masjid_main` | toast | 30 mnt, mood +7, kesehatan +2 | Boleh | 3 | 3 | Interior masjid: karpet, mihrab, lampu; adegan tenang tanpa skor (tekan tahan untuk "diam"). Risiko: terasa kosong kalau tanpa mekanik. |
@@ -77,19 +81,24 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 mini-gim ingat-urutan-bahan. Struktur yang dipakai bisa disalin untuk kandidat
 berikutnya.
 
-**#2 Susun Stok dan #3 Berkebun sudah dikerjakan** (`susun.js` +
-`paintStorageScene()`, `kebun.js` + `paintFarmScene()`). Pola "adegan + abort"
-sekarang dipakai di empat tempat: memancing, makan, bantu masak, susun stok,
-berkebun — semuanya `aborted: true` kalau pemain keluar lebih awal, sehingga
-tidak ada upah yang dibayar untuk sesi yang tidak diselesaikan.
+**#2 Susun Stok, #3 Berkebun, dan #4 Periksa sudah dikerjakan**
+(`susun.js` + `paintStorageScene()`, `kebun.js` + `paintFarmScene()`,
+`periksa.js` + `paintClinicScene()`). Pola "adegan + abort" sekarang dipakai di
+enam tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa —
+semuanya `aborted: true` kalau pemain keluar lebih awal, sehingga tidak ada upah
+(yang di periksa: biaya) yang dibayar untuk sesi yang tidak diselesaikan.
 
-**Berikutnya #4 Periksa** (`klinik_main`, `rs_main`):
+**#4 Periksa yang baru selesai** menyelesaikan satu masalah lama: dulu toast
+hanya memotong Rp35.000 lalu menaikkan kesehatan +26 tanpa apa pun terjadi di
+layar. Sekarang hasilnya bergantung pada pemain (`accuracy` 0–1 →
+`round(minHealth + (health-minHealth)*accuracy)`), dan klinik vs RS jadi pilihan
+uang-vs-pemulihan yang nyata (Rp35 rb/+10–26 vs Rp60 rb/+16–40).
 
-- Sekarang cuma toast: uang −Rp35.000, kesehatan +26, 40 menit.
-- Tempatnya sudah ada dan sering dikunjungi kalau kesehatan menurun, jadi
-  adegannya akan sering terlihat.
-- Bisa memakai pola "tekan tepat waktu" ringan: ukur tensimeter / tunggu termometer,
-  dengan hasil memengaruhi berapa kesehatan yang pulih.
+**Berikutnya #5 Kencan** (`alun_pendopo`, `taman_bench`) — tetapi sebelum
+memperbesar, tutup dulu celahnya: aksi `date` **belum punya handler** di
+`doAction()`, jadi pemain masih melihat "Tidak ada yang bisa dilakukan di sini
+sekarang." Sambungkan ke `talkToCandidate` / `doDate` dulu, baru naikkan ke
+adegan "meja untuk dua" bergaya `eating.js`.
 
 **Yang sebaiknya jangan disentuh:** `belanja`, `ngobrol_*`, `lihat_*`, `ngopi`.
 Mereka sudah bekerja baik sebagai panel/dialog; mengubahnya jadi layar penuh

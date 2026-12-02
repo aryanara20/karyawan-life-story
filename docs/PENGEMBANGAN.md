@@ -120,8 +120,9 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`; `masak` juga tidak lagi dipakai sejak dapur jadi adegan penuh di `masak.js` — keduanya masih tersedia sebagai cadangan.) |
-| `sceneShell.js` (1166) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
+| `sceneShell.js` (≈2900) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
+| `periksa.js` (≈400) | `openPeriksa(game, 'klinik'\|'rs')`: adegan **Periksa** — tiga pengukuran: dial suhu (jarum menyapu `sweep` ms, tekan di pita `target`), dial tensi (lebih cepat & lebih sempit), lalu ritme tiga denyut jantung (`beatEvery`, jendela `window`, denyut pertama baru datang setelah `lead`). Mengembalikan `{accuracy, gain, readings, aborted}`; uang/waktu/kesehatan di `game.checkup()` (`CHECKUP` di `data.js`). |
 | `kebun.js` (≈300) | `openKebun(game)`: adegan **Berkebun** di sawah — tiga petak, 3× siram lalu panen; hama muncul tiap 1,4–2,6 dtk dan hidup 2,4 dtk (kalau lolos: satu tingkat pertumbuhan hilang + satu kesalahan). Mengembalikan `{harvests, misses, aborted}`; upah di `game.sideJob('kebun')` (`FARM` di `data.js`). |
 | `susun.js` (≈330) | `openSusun(game)`: adegan **Susun Stok** di gudang — 3 krat, label diisi dengan menekan huruf (klik atau keyboard), salah huruf memotong 1,5 dtk, waktu habis = krat berantakan. Mengembalikan `{crates, misses, aborted}`; upah di `game.sideJob('susun')` (`STORAGE` di `data.js`). |
 | `masak.js` (≈300) | `openMasak(game)`: adegan **Bantu Masak** di dapur warung — Selly menyebut 4 bahan (nyala ±0,62 dtk), pemain mengulanginya; 3 pesanan per sesi; mengembalikan `{dishes, misses, aborted}`. Aturan uang/waktu tetap di `game.sideJob('masak')` (`KITCHEN` di `data.js`). |
@@ -497,6 +498,7 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
 | Latar | `sceneShell.js` | `paintWaterScene()`, `paintWarungScene()`, `paintKitchenScene()` — ikut `state.hourFloat` |
 | Sawah (petak & hama) | `data.js` `FARM` | `plots`, `waters`, `harvests`, `minutes`, `energy`, `base`, `perHarvest`, `missPenalty`, `minPay`, `pestEvery`, `pestLife` |
 | Gudang (krat & waktu) | `data.js` `STORAGE` | `rounds`, `seconds`, `wrongPenalty`, `minutes`, `energy`, `base`, `perCrate`, `missPenalty`, `minPay`, `decoys`, `crates` |
+| Klinik/RS (dial & detak) | `data.js` `CHECKUP` | `rounds`, `tiers.{klinik,rs}` (`price`, `minutes`, `health`, `minHealth`, `place`, `doctor`), `checks[]` (`key`, `low`, `high`, `target`, `sweep`, `digits`, `beats`, `beatEvery`, `window`, `lead`) |
 | Dapur (bahan & urutan) | `data.js` `KITCHEN` | `rounds`, `seq`, `flash`, `gap`, `minutes`, `energy`, `base`, `perDish`, `missPenalty`, `minPay`, `ingredients`, `orders` |
 
 **Aturan yang dipegang:**
@@ -531,6 +533,14 @@ hama (`schedulePest()` berantai lewat `setTimeout`) dan timer per hama. Hati-hat
 semua timer hama harus dibersihkan di `clearTimers()`, kalau tidak hama dari sesi
 lama bisa "mengganggu" setelah layar ditutup.
 
+**Periksa** (`periksa.js`) menambah pola **alat ukur**: satu `setInterval(16)`
+menggerakkan jarum (`u = 0.5 - 0.5*cos(2π·t/sweep)`), satu tombol/Spasi untuk
+menekan, lalu skor dihitung dari jarak ke tengah pita (`scoreGauge`). Fase ketiga
+adalah **ritme**: denyut pertama baru datang setelah `CHECKUP.checks[2].lead`
+(620 ms) — tanpa itu, menekan di detik pertama otomatis dianggap tepat. Jaga
+`clearTimers()` dipanggil di `finishCheck()`, `finish()`, `abort()`, dan lewat
+`s.onCleanup()`.
+
 **Menambah adegan baru** (mis. "mandi di sungai"): buat `src/game/mandi.js`
 dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
 → `s.close(cb)` + `resolve(...)`, lalu panggil dari `doAction()` di `game.js`.
@@ -557,8 +567,8 @@ yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
 
 - Pelukis yang ada: `paintWaterScene()` (dermaga), `paintWarungScene()` (warung
   Selly), `paintKitchenScene()` (dapur bantu masak), `paintStorageScene()`
-  (gudang susun stok), `paintFarmScene()` (sawah berkebun), `paintDeskScene()`
-  (meja kerja + monitor).
+  (gudang susun stok), `paintFarmScene()` (sawah berkebun), `paintClinicScene()`
+  (ruang periksa klinik/RS), `paintDeskScene()` (meja kerja + monitor).
 - `paintWaterScene(ctx, {w,h,t,hour})` dan `paintWarungScene(...)` dipecah jadi
   `*Static` (dilukis sekali) + `*Live` (tiap bingkai: kilau, riak, uap, cahaya
   lampu). Yang statis disimpan di `layerCache` lewat `makeLayer(key, w, h, hour)`

@@ -1145,6 +1145,131 @@ html, body {
   .kebun-plots { gap: 8px; }
 }
 
+/* -------------------------- klinik: periksa -------------------------- */
+.clinic-card {
+  width: 244px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.5deg);
+}
+.clinic-head {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .13em;
+  color: rgba(43, 26, 16, .58); font-weight: 800; margin-bottom: 7px;
+}
+.clinic-head b { color: #2b1a10; }
+.clinic-doc { display: flex; gap: 8px; align-items: flex-start; }
+.clinic-doc-face { font-size: 25px; line-height: 1; filter: drop-shadow(2px 2px 0 rgba(43, 26, 16, .16)); }
+.clinic-doc-name { font-family: var(--serif); font-size: 15px; color: #33200f; }
+.clinic-doc-line { font-size: 11.5px; line-height: 1.45; color: #5a3d27; font-weight: 600; }
+.clinic-status { margin-top: 8px; font-size: 11.5px; font-weight: 800; line-height: 1.45; color: #1e5b33; min-height: 34px; }
+.clinic-status.go { color: #1e5b33; }
+.clinic-status.warn { color: #8a5a10; }
+.clinic-status.bad { color: #9a3418; }
+
+.clinic-stage {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 12px; padding: 0 10px 18px;
+}
+.clinic-instrument { display: flex; align-items: flex-end; justify-content: center; }
+.clinic-dial {
+  position: relative; width: 198px; height: 198px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #fffdf6, #f6eeda 58%, #e3d6bc 100%);
+  border: 3.5px solid #2b1a10;
+  box-shadow: 6px 8px 0 rgba(43, 26, 16, .3), inset 0 -8px 18px rgba(120, 90, 60, .18);
+}
+.clinic-dial-ticks {
+  position: absolute; inset: 7px; border-radius: 50%;
+  background: repeating-conic-gradient(from -125deg, rgba(43, 26, 16, .5) 0 .9deg, transparent .9deg 10.4deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 63%, #000 64% 79%, transparent 80%);
+  mask: radial-gradient(circle, transparent 0 63%, #000 64% 79%, transparent 80%);
+  opacity: .85;
+}
+.clinic-dial-band {
+  position: absolute; inset: 7px; border-radius: 50%; opacity: .92;
+  -webkit-mask: radial-gradient(circle, transparent 0 67%, #000 68% 93%, transparent 94%);
+  mask: radial-gradient(circle, transparent 0 67%, #000 68% 93%, transparent 94%);
+}
+.clinic-dial.hot .clinic-dial-band { opacity: 1; filter: drop-shadow(0 0 7px rgba(96, 190, 120, .95)); }
+.clinic-dial-needle {
+  position: absolute; left: 50%; bottom: 50%; width: 5px; height: 33%; margin-left: -2.5px;
+  border-radius: 3px 3px 0 0; transform-origin: 50% 100%; transform: rotate(-125deg);
+  background: linear-gradient(180deg, #d4483a, #ee7a5c);
+  box-shadow: 1.2px 0 0 rgba(43, 26, 16, .55);
+  will-change: transform;
+}
+.clinic-dial-hub {
+  position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px;
+  border-radius: 50%; background: #fffaf0; border: 3px solid #2b1a10;
+}
+.clinic-dial-read {
+  position: absolute; left: 0; right: 0; bottom: 25%; text-align: center;
+  font-family: var(--serif); font-size: 30px; font-weight: 700; color: #2b1a10;
+  font-variant-numeric: tabular-nums; line-height: 1;
+}
+.clinic-dial-unit {
+  position: absolute; left: 0; right: 0; bottom: 17%; text-align: center;
+  font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+  color: rgba(43, 26, 16, .55); font-weight: 800;
+}
+.clinic-dial-label {
+  position: absolute; left: 0; right: 0; top: 15%; text-align: center;
+  font-size: 10px; letter-spacing: .13em; text-transform: uppercase;
+  color: rgba(43, 26, 16, .48); font-weight: 800;
+}
+
+.clinic-heart { display: flex; flex-direction: column; align-items: center; gap: 9px; padding-bottom: 6px; }
+.clinic-heart-ring {
+  width: 150px; height: 150px; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle, #fffdf8, #ffe8e1 62%, #ffcfc4 100%);
+  border: 3.5px solid #2b1a10;
+  box-shadow: 6px 8px 0 rgba(43, 26, 16, .3), inset 0 -8px 18px rgba(180, 90, 80, .16);
+}
+.clinic-heart-ring span {
+  font-size: 56px; line-height: 1; display: block;
+  transform: scale(calc(1 + var(--pulse, 0) * .3));
+  filter: drop-shadow(2px 3px 0 rgba(43, 26, 16, .2));
+}
+.clinic-heart.miss .clinic-heart-ring { animation: masakShake .26s; }
+.clinic-beats { display: flex; gap: 9px; }
+.clinic-beats i {
+  width: 14px; height: 14px; border-radius: 50%; background: #efe0be;
+  border: 2.5px solid rgba(43, 26, 16, .5);
+}
+.clinic-beats i.on { background: #e2685a; border-color: #7a1f14; }
+.clinic-heart-count {
+  font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: rgba(43, 26, 16, .6);
+}
+.clinic-press { min-width: 208px; }
+
+.clinic-side {
+  width: 218px; flex: none; align-self: stretch; margin: 10px 10px 10px 0; padding: 13px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10;
+}
+.clinic-side-name { font-family: var(--serif); font-size: 16px; color: #33200f; }
+.clinic-side-blurb { font-size: 11.5px; line-height: 1.5; color: #5a3d27; font-weight: 600; }
+.clinic-vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.clinic-vitals div {
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 8px;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .45);
+}
+.clinic-vitals span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(43, 26, 16, .55); }
+.clinic-vitals b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.clinic-note { font-size: 10.5px; line-height: 1.45; color: #6b5340; font-weight: 600; }
+.clinic-quit { width: 100%; margin-top: auto; }
+
+@media (max-width: 900px) {
+  .clinic-side { display: none; }
+  .clinic-card { width: 176px; padding: 8px 10px 10px; }
+  .clinic-dial { width: 152px; height: 152px; }
+  .clinic-dial-read { font-size: 23px; }
+  .clinic-heart-ring { width: 124px; height: 124px; }
+  .clinic-heart-ring span { font-size: 44px; }
+  .clinic-press { min-width: 170px; }
+}
+
 /* ==========================================================================
    Pass kartun: UI layar adegan (kertas + tinta + bayangan keras)
    Pasangan dari painter di sceneShell.js supaya kartu, tombol, dan piring

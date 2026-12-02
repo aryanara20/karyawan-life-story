@@ -21,9 +21,10 @@ import { openEating } from './eating.js';
 import { openMasak } from './masak.js';
 import { openSusun } from './susun.js';
 import { openKebun } from './kebun.js';
+import { openPeriksa } from './periksa.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -643,12 +644,7 @@ export class Game {
         state.changeStat('health', 2);
         return ui.toast('Hati terasa lebih lapang.', 'ok');
       }
-      case 'checkup': {
-        if (!state.spend(35000)) return ui.toast('Biaya periksa Rp35.000.', 'bad');
-        state.changeStat('health', 26, 'Periksa');
-        state.advance(40);
-        return ui.toast('Dokter bilang: kurang tidur dan kurang sayur.', 'ok');
-      }
+      case 'checkup': return this.checkup(hs);
       case 'bantu_guru': {
         state.advance(60);
         state.changeStat('reputation', 5, 'Bantu sekolah');
@@ -685,6 +681,31 @@ export class Game {
       default:
         return ui.say(hs.label, 'Tidak ada yang bisa dilakukan di sini sekarang.', hs.icon || '✦');
     }
+  }
+
+  /**
+   * Periksa di klinik (murah) atau RS (mahal, pulih lebih banyak).
+   * Adegannya di `periksa.js`: tiga pengukuran — suhu, tensi, detak —
+   * hasilnya menentukan berapa kesehatan yang pulih.
+   */
+  async checkup(hs) {
+    const state = this.state;
+    const ui = this.ui;
+    const tierId = hs && hs.place === 'rs' ? 'rs' : 'klinik';
+    const tier = CHECKUP.tiers[tierId];
+    if (state.stats.money < tier.price) {
+      return ui.toast(`Biaya periksa ${rupiah(tier.price)}. Uangmu belum cukup.`, 'bad');
+    }
+    this.player.stop();
+    const res = await openPeriksa(this, tierId);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Kamu keluar sebelum diperiksa. Tidak ada biaya.', 'bad');
+    if (!state.spend(tier.price)) return ui.toast('Uangmu tidak cukup untuk membayar.', 'bad');
+    state.changeStat('health', res.gain, 'Periksa');
+    state.advance(tier.minutes);
+    state.pushNote(`Periksa di ${tier.place}: +${res.gain} sehat (${rupiah(tier.price)}).`);
+    ui.toast(`Sehat +${res.gain}. ${rupiah(tier.price)} sudah dibayar.`, 'ok');
+    state.save();
   }
 
   /* ------------------------------ kerja ------------------------------ */
