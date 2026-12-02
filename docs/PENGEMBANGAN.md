@@ -120,7 +120,7 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`, tapi masih tersedia.) |
-| `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Word (`startWord`), Excel (`startExcel`), PowerPoint (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
+| `desktop.js` (764) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle. |
 
 ### Alat (`tools/`)
 
@@ -408,9 +408,9 @@ Game.work()                       desktop.js                    game.js
   cek clockedIn / 08–17.30 / energi ─▶ WorkDesktop.open()
     papan tugas (3 kartu) ──────────▶ startTask(i)
       jam belum masuk?  ──▶ kartu terkunci ("Menunggu 13.00")
-      Word   ─▶ startWord()      (60 dtk, akurasi + karakter benar)
-      Excel  ─▶ startExcel()     (8 baris perkalian, 90 dtk)
-      Ppt    ─▶ startPowerpoint()(6 potongan slide, 90 dtk)
+      Wot    ─▶ startWord()      (60 dtk, akurasi + karakter benar)
+      Ecel   ─▶ startExcel()     (8 baris perkalian, 90 dtk)
+      Poin   ─▶ startPowerpoint()(6 potongan slide, 90 dtk)
         ─▶ finishTask(quality) ─────────────────────────────▶ applyTask(task, i, q)
                                                                  upah, energi, performa,
                                                                  reputasi, finishJob(),
@@ -423,7 +423,7 @@ Game.work()                       desktop.js                    game.js
 | --- | --- | --- |
 | Slot & jam tugas | `data.js` `WORK_SLOTS`, `WORK_BREAK` | 08–10, 10–12, istirahat 12–13, 13–15 |
 | Daftar tugas yang mungkin | `data.js` `WORK_TASK_POOL` | tiap baris `{ id, app, slot, title, brief }` |
-| Aplikasi & warna ikon | `data.js` `WORK_APPS` | `word`, `excel`, `powerpoint` |
+| Aplikasi & warna ikon | `data.js` `WORK_APPS` | `word` (Wot), `excel` (Ecel), `powerpoint` (Poin) — nama parodi |
 | Upah per tugas | `game.js` `applyTask()` | `gaji/22/3 × (0,55 + 0,5 × mutu)` |
 | Bonus harian | `game.js` `applyTask()` | 25 % gaji harian, hanya saat ketiga tugas selesai |
 | Waktu per tugas | `game.js` `applyTask()` | `state.advance(120)` = 2 jam |

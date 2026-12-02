@@ -198,11 +198,11 @@ aplikasi, dan jendela — lalu di dalamnya ada papan tugas harian.
   `WORK_SLOTS` + `WORK_BREAK` di `data.js`.
 * Setiap tugas terikat satu aplikasi dan satu mini-gim
   (`WORK_APPS`, `WORK_TASK_POOL`):
-  * **Microsoft Word** — mengetik cepat. Halaman dokumen menyorot huruf benar
+  * **Mirosof Wot** (parodi Word) — mengetik cepat. Halaman dokumen menyorot huruf benar
     (biru) dan salah (merah), ada akurasi, kata/menit, dan batas 60 detik.
-  * **Microsoft Excel** — 8 baris lembar kerja berisi perkalian; jawaban diisi
+  * **Mirosof Ecel** (parodi Excel) — 8 baris lembar kerja berisi perkalian; jawaban diisi
     di sel C, benar/salah diwarnai, batas 90 detik.
-  * **Microsoft PowerPoint** — enam potongan slide hasil render kanvas
+  * **Mirosof Poin** (parodi PowerPoint) — enam potongan slide hasil render kanvas
     (`slideImage()`) diacak, ditukar dengan klik dua kali, batas 90 detik.
 * Satu tugas memakan **2 jam game** (`state.advance(120)`), dipotong setelah
   tugas dinyatakan selesai supaya jam di taskbar ikut bergerak.

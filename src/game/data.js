@@ -240,7 +240,8 @@ export const SCHEDULE_HINTS = [
 
 /* ==========================================================================
  * Pekerjaan kantor: 3 tugas per hari (2 pagi, 1 siang) dengan aplikasi
- * "Microsoft" tiruan. Semua datanya di sini supaya mudah ditambah.
+ * "Mirosof" tiruan (parodi Word/Excel/PowerPoint). Semua datanya di sini
+ * supaya mudah ditambah.
  *
  * Alur: pemain duduk di meja kerja → desktop terbuka → papan tugas →
  * setiap tugas membuka satu aplikasi (Word/Excel/PowerPoint) berisi mini-gim.
@@ -249,17 +250,17 @@ export const SCHEDULE_HINTS = [
 
 export const WORK_APPS = {
   word: {
-    id: 'word', name: 'Microsoft Word', short: 'Word', icon: '📄',
+    id: 'word', name: 'Mirosof Wot', short: 'Wot', icon: '📄',
     color: '#2b579a', tint: '#e8eef8', file: 'Laporan.docx',
     hint: 'Ketik dokumen dengan cepat dan teliti.',
   },
   excel: {
-    id: 'excel', name: 'Microsoft Excel', short: 'Excel', icon: '📊',
+    id: 'excel', name: 'Mirosof Ecel', short: 'Ecel', icon: '📊',
     color: '#217346', tint: '#e6f4ec', file: 'Rekap.xlsx',
     hint: 'Hitung cepat di lembar kerja.',
   },
   powerpoint: {
-    id: 'powerpoint', name: 'Microsoft PowerPoint', short: 'PowerPoint', icon: '📽️',
+    id: 'powerpoint', name: 'Mirosof Poin', short: 'Poin', icon: '📽️',
     color: '#b7472a', tint: '#f8eae5', file: 'Presentasi.pptx',
     hint: 'Susun slide yang teracak jadi urutan benar.',
   },

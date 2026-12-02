@@ -7,9 +7,11 @@
  * Isinya:
  *   1. Papan Tugas — 3 tugas hari ini (2 pagi, 1 siang setelah istirahat),
  *      masing-masing terhubung ke satu aplikasi.
- *   2. Microsoft Word   — mini-gim mengetik laporan (kecepatan + ketelitian).
- *   3. Microsoft Excel  — mini-gim perkalian cepat di lembar kerja.
- *   4. Microsoft PowerPoint — mini-gim menyusun 6 potongan slide yang teracak.
+ *   2. Mirosof Wot  — mini-gim mengetik laporan (kecepatan + ketelitian).
+ *   3. Mirosof Ecel — mini-gim perkalian cepat di lembar kerja.
+ *   4. Mirosof Poin — mini-gim menyusun 6 potongan slide yang teracak.
+ *
+ * Nama aplikasinya parodi (Wot/Ecel/Poin), bukan merek asli.
  *
  * Aturan permainan (uang, energi, performa, waktu) TIDAK ada di sini: hasil
  * tiap tugas dikirim ke `game.applyTask()` supaya tetap satu tempat.

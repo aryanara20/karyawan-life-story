@@ -68,18 +68,19 @@ Yang pertama terbuka adalah **papan tugas**:
 
 | Slot | Jam | Isi |
 | --- | --- | --- |
-| Tugas 1 | 08.00–10.00 | Laporan / notulen / surat → **Microsoft Word** |
-| Tugas 2 | 10.00–12.00 | Rekap stok / lembur / kas → **Microsoft Excel** |
+| Tugas 1 | 08.00–10.00 | Laporan / notulen / surat → **Mirosof Wot** |
+| Tugas 2 | 10.00–12.00 | Rekap stok / lembur / kas → **Mirosof Ecel** |
 | — | 12.00–13.00 | ☕ istirahat siang (energi +9, mood +5) |
-| Tugas 3 | 13.00–15.00 | Slide presentasi → **Microsoft PowerPoint** |
+| Tugas 3 | 13.00–15.00 | Slide presentasi → **Mirosof Poin** |
 
-Setiap tugas membuka aplikasinya sendiri lengkap dengan mini-gim:
+Setiap tugas membuka aplikasinya sendiri lengkap dengan mini-gim (nama
+aplikasinya parodi: Wot, Ecel, Poin — bukan merek asli):
 
-* **Word — mengetik cepat.** Kalimat laporan tampil di halaman; huruf benar jadi
+* **Wot — mengetik cepat.** Kalimat laporan tampil di halaman; huruf benar jadi
   biru, salah jadi merah. Ada akurasi, kata/menit, dan batas 60 detik.
-* **Excel — perkalian di lembar kerja.** Delapan baris `=12*7` harus diisi di
+* **Ecel — perkalian di lembar kerja.** Delapan baris `=12*7` harus diisi di
   sel C; jawaban benar hijau, salah merah. Batas 90 detik.
-* **PowerPoint — susun slide.** Enam potongan gambar slide teracak; klik dua
+* **Poin — susun slide.** Enam potongan gambar slide teracak; klik dua
   potongan untuk menukar sampai slide utuh. Batas 90 detik.
 
 Mutu tiap tugas (bintang ★) menentukan upah: **gaji harian ÷ 3 × (0,55 + 0,5 ×
@@ -261,7 +262,7 @@ src/game/minimap.js      peta kota (canvas): mini-map HUD & panel peta besar
 src/game/traffic.js      kendaraan yang lewat di Jalan Utama
 src/game/ui.js           HUD, dialog, panel, ponsel
 src/game/minigames.js    susun kata, memancing, masak
-src/game/desktop.js      layar komputer meja kerja: papan tugas + Word/Excel/PowerPoint
+src/game/desktop.js      layar komputer meja kerja: papan tugas + Wot/Ecel/Poin
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML
