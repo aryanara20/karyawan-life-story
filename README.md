@@ -236,6 +236,29 @@ lampion menggantung, tikar lesehan, gerobak jualan, meja kayu dengan dua es teh,
 piring gorengan, vas bunga, dan lilin yang menari. Pasangan digambar dari
 `DATE_LOOKS` (warna kulit, rambut, hijab/topi sesuai karakter).*
 
+**Santai** di bangku — 45 menit tanpa biaya sepeser pun. Bisa dibuka dari hotspot
+alun-alun (pendopo), taman kota (bangku), atau pematang sawah.
+
+1. **Duduk** — latar ikut jam: siang, senja, atau malam. Di ujung bangku ada
+   kucing tidur, di sebelahmu segelas teh yang masih beruap dan sebungkus camilan.
+2. **Tiga tarikan napas** — lingkaran di layar mengembang 3,1 detik lalu
+   mengempis. Tahan tombol (atau Spasi) lalu lepas **tepat saat lingkaran paling
+   besar**; tahan sampai lewat 9 detik dan napasnya lepas sendiri.
+3. Skor tiap napas = jarak lepasmu dari puncak, dengan toleransi 1,5 detik — jadi
+   tidak ada yang harus sempurna. Ketenangan rata-rata (0–100%) menentukan naiknya
+   mood: **+5 sampai +12**, ditambah energi +6 dan kesehatan +1.
+4. "Bangkit" di tengah jalan (atau Esc) = tanpa waktu dan tanpa mood.
+
+![Latar santai: bangku taman saat senja, kolam, lampu, kucing tidur dan teh hangat](docs/layar-santai.jpg)
+
+*Latar santai — `paintRestScene()`: langit senja yang berganti malam mengikuti jam,
+perbukitan tiga lapis, siluet kota dan menara masjid, kolam taman, lampu jalan,
+pagar rendah, semak, bunga liar, pohon berbingkai di kiri, bangku papan dengan
+paku dan sandaran tangan, kucing tidur, gelas teh beruap, dan bungkus camilan.
+Kunjungan ke pendopo alun-alun memakai atap joglo + lantai batu; ke pematang
+sawah memakai latar `paintFarmScene()`; kunang-kunang dan bintang hanya muncul
+setelah gelap.*
+
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
 *Latar adegan memancing — gaya **kartun bergaris tebal**: langit bergradasi,
@@ -291,6 +314,8 @@ Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
   satu kali makan 20 menit game.
 * **Masak** — ingat urutan bahan untuk warung Selly.
 * **Berkebun** di sawah, bantu sekolah untuk reputasi, periksa klinik untuk kesehatan.
+* **Santai** — adegan bangku: tiga tarikan napas berirama; mood naik sebesar ketenanganmu
+  (tidak butuh uang, cuma 45 menit).
 
 ---
 
@@ -435,6 +460,7 @@ src/game/susun.js        adegan susun stok: tempel label krat, 3 krat, 60 menit
 src/game/kebun.js        adegan berkebun: siram & panen 3 petak, usir hama
 src/game/periksa.js      adegan periksa: dial suhu & tensi, ritme detak, klinik/RS
 src/game/kencan.js       adegan kencan: tiga giliran percakapan, nada jawaban pas
+src/game/santai.js       adegan santai: tiga tarikan napas, ketenangan → mood
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

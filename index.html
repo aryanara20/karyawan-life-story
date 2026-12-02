@@ -1644,6 +1644,120 @@ html, body {
   .dialog-text { font-size: 13.5px; }
   .world-label { font-size: 9.5px; }
 }
+
+/* ------------------------------ santai: napas ------------------------------ */
+.santai-card {
+  width: 318px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(.4deg);
+}
+.santai-head {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em;
+  color: rgba(43, 26, 16, .58); font-weight: 800; margin-bottom: 5px;
+}
+.santai-head b { color: #2b1a10; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.santai-place {
+  font-family: var(--serif); font-size: 15px; line-height: 1.3; color: #33200f; margin-bottom: 3px;
+}
+.santai-line {
+  font-size: 11.5px; line-height: 1.5; font-style: italic; color: #6b5340;
+  border-left: 3px solid rgba(90, 130, 96, .5); padding-left: 8px; margin: 7px 0 8px;
+  min-height: 34px;
+}
+.santai-status {
+  font-size: 12px; font-weight: 700; color: #5a3d27;
+  padding: 6px 9px; border-radius: 9px; background: #fffaf0;
+  border: 2px dashed rgba(43, 26, 16, .3);
+}
+.santai-status.on { color: #2f5a7a; border-color: rgba(47, 90, 122, .45); background: #f2f9ff; }
+.santai-status.go { color: #1e5b33; border-color: rgba(47, 106, 69, .5); background: #f0fbf2; }
+.santai-status.warn { color: #9a3418; border-color: rgba(154, 52, 24, .45); background: #fff3ee; }
+.santai-status.soft { color: #6b5340; border-color: rgba(43, 26, 16, .22); background: #f7f2e6; }
+
+.santai-stage {
+  position: relative; flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 12px; padding-bottom: 22px;
+}
+.santai-breath {
+  position: relative; width: 172px; height: 172px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 2px;
+}
+.santai-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgba(226, 246, 232, .82), rgba(126, 190, 156, .34) 62%, rgba(66, 120, 88, .12) 100%);
+  border: 3px solid rgba(38, 84, 58, .55);
+  box-shadow: 0 0 0 0 rgba(126, 190, 156, .35), 0 8px 22px rgba(12, 30, 20, .28);
+  transform: scale(.45); transform-origin: 50% 50%;
+  transition: border-color .18s, box-shadow .18s;
+}
+.santai-fill {
+  position: absolute; width: 140px; height: 140px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, .95), rgba(180, 226, 198, .5));
+  transform: scale(.3); transform-origin: 50% 50%;
+  opacity: 0; transition: opacity .16s;
+  pointer-events: none;
+}
+.santai-breath.held .santai-fill { opacity: 1; }
+.santai-breath.full .santai-ring {
+  border-color: rgba(30, 120, 74, .9);
+  box-shadow: 0 0 0 10px rgba(126, 190, 156, .18), 0 10px 26px rgba(12, 30, 20, .34);
+}
+.santai-breath.held.full .santai-ring { border-color: #1e7a4a; }
+.santai-breath.calm .santai-ring { transform: scale(.62); border-color: rgba(38, 84, 58, .4); }
+.santai-hint {
+  position: relative; z-index: 2; font-size: 10.5px; font-weight: 900;
+  letter-spacing: .16em; text-transform: uppercase; color: rgba(30, 62, 44, .62);
+  pointer-events: none; user-select: none;
+}
+.santai-hold {
+  min-width: 268px; padding: 10px 16px; font-size: 12.5px; touch-action: none;
+  user-select: none; -webkit-user-select: none;
+}
+.santai-hold:disabled { opacity: .5; }
+
+.santai-side {
+  width: 214px; flex: none; align-self: stretch; margin: 10px 10px 10px 0; padding: 13px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10;
+}
+.santai-side-name {
+  font-size: 10.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase;
+  color: rgba(43, 26, 16, .58);
+}
+.santai-meter {
+  height: 14px; border-radius: 8px; background: #efe0be;
+  border: 2px solid rgba(43, 26, 16, .5); overflow: hidden;
+}
+.santai-meter i {
+  display: block; height: 100%; width: 0%;
+  background: linear-gradient(90deg, #9fd7b4, #4f9d74);
+  border-right: 2px solid rgba(43, 26, 16, .35);
+  transition: width .35s ease;
+}
+.santai-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.santai-stats div {
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 8px;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .45);
+}
+.santai-stats span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(43, 26, 16, .55); }
+.santai-stats b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.santai-note { font-size: 10.5px; line-height: 1.45; color: #6b5340; font-weight: 600; }
+.santai-quit { width: 100%; margin-top: auto; }
+
+@media (max-width: 900px) {
+  .santai-side { display: none; }
+  .santai-card { width: 214px; padding: 9px 10px 10px; }
+  .santai-line { font-size: 10.5px; min-height: 30px; }
+  .santai-status { font-size: 11px; }
+  .santai-breath { width: 132px; height: 132px; }
+  .santai-fill { width: 108px; height: 108px; }
+  .santai-hold { min-width: 190px; font-size: 11.5px; }
+}
+
 </style>
 </head>
 <body>

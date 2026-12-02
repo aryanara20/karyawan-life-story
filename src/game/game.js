@@ -23,9 +23,10 @@ import { openSusun } from './susun.js';
 import { openKebun } from './kebun.js';
 import { openPeriksa } from './periksa.js';
 import { openKencan } from './kencan.js';
+import { openSantai } from './santai.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -666,6 +667,30 @@ export class Game {
     return null;
   }
 
+  /**
+   * Adegan santai (`santai.js`): tiga tarikan napas di bangku. Lumayan
+   * menaikkan mood walau tanpa uang. Bangkit di tengah jalan = tanpa biaya
+   * waktu dan tanpa mood; yang dihitung hanya napas yang sempat selesai.
+   */
+  async santai(hs = {}) {
+    const state = this.state;
+    const ui = this.ui;
+    const place = REST.places[hs.place] ? hs.place : 'taman';
+    this.player.stop();
+    const res = await openSantai(this, place);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Kamu bangkit lebih dulu. Tidak ada yang hilang.', 'bad');
+    const mood = REST.moodMin + Math.round((REST.moodMax - REST.moodMin) * Math.max(0, Math.min(1, res.accuracy)));
+    state.advance(REST.minutes);
+    state.changeStat('mood', mood, 'Santai');
+    state.changeStat('energy', REST.energy);
+    state.changeStat('health', REST.health);
+    state.pushNote(`Santai di ${REST.places[place].name} (${REST.minutes} menit, mood +${mood}).`);
+    ui.toast(`Duduk ${REST.minutes} menit di ${REST.places[place].name}. Mood +${mood}.`, 'ok');
+    state.save();
+    return null;
+  }
+
   /** Kencan dari dialog dengan orangnya (jalur lama, sekarang memakai adegan). */
   async doDate(c) {
     if (this.state.stats.money < DATE_TALK.price) {
@@ -701,12 +726,7 @@ export class Game {
       case 'makan': return this.eat();
       case 'belanja': return this.openShop();
       case 'belanja_hadiah': return this.openShop(true);
-      case 'santai': {
-        state.advance(45);
-        state.changeStat('mood', 9, 'Santai');
-        state.changeStat('energy', 6);
-        return ui.toast('Kamu duduk sebentar. Pikiran lebih tenang.', 'ok');
-      }
+      case 'santai': return this.santai(hs);
       case 'ibadah': {
         state.advance(30);
         state.changeStat('mood', 7, 'Ibadah');

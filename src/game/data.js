@@ -743,3 +743,59 @@ export const DATE_TALK = {
     },
   },
 };
+
+/* ==========================================================================
+ * Santai: adegan "Duduk Sebentar" (santai.js)
+ * ========================================================================== */
+
+/**
+ * Satu sesi santai: tiga tarikan napas. Lingkaran di layar mengembang selama
+ * `inhale` ms lalu mengempis (`exhale`); pemain menahan tombol dan melepasnya
+ * saat lingkaran paling besar. Skor tiap napas = kedekatan waktu lepas dengan
+ * puncak. Mood dihitung di `game.santai()`:
+ * `moodMin + round((moodMax-moodMin) * accuracy)`.
+ */
+export const REST = {
+  rounds: 3,
+  inhale: 3100,
+  exhale: 3600,
+  grace: 1500,          // ms penyimpangan yang masih dianggap "pas"
+  timeout: 9000,        // napas yang tidak pernah dilepas tetap selesai
+  minutes: 45,
+  moodMin: 5,
+  moodMax: 12,
+  energy: 6,
+  health: 1,
+  places: {
+    alun: {
+      name: 'Pendopo Alun-Alun',
+      tone: 'alun',
+      blurb: 'Bangku kayu di bawah pohon. Lampu alun-alun menyala satu per satu.',
+      lines: [
+        'Angin dari arah sawah. Bau tanah setelah hujan.',
+        'Seorang anak mengejar layangan yang putus.',
+        'Lampu pendopo menyala. Suaranya kecil: tik, tik.',
+      ],
+    },
+    taman: {
+      name: 'Bangku Taman Kota',
+      tone: 'taman',
+      blurb: 'Menghadap kolam. Angsa sudah pulang, tinggal bunyi air.',
+      lines: [
+        'Ada kucing tidur di ujung bangku. Kamu tidak tega mengusirnya.',
+        'Ikan di kolam muncul sebentar, lalu hilang lagi.',
+        'Air mancur berhenti. Suasana jadi lebih hening.',
+      ],
+    },
+    sawah: {
+      name: 'Pematang Sawah',
+      tone: 'sawah',
+      blurb: 'Duduk di pematang. Padi bergerak seperti ada yang menyisirnya.',
+      lines: [
+        'Katak mulai bersuara. Satu, lalu ramai.',
+        'Petani terakhir pulang membawa cangkul.',
+        'Padi bergoyang. Kamu ikut bernapas lebih pelan.',
+      ],
+    },
+  },
+};
