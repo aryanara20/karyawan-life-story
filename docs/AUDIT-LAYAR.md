@@ -1,7 +1,8 @@
 # Audit: aktivitas mana yang layak jadi layar penuh
 
 Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, meja kerja,
-bantu masak, susun stok, berkebun, periksa, kencan, santai, dan ibadah dibuat **selayar penuh
+bantu masak, susun stok, berkebun, periksa, kencan, santai, ibadah, dan bantu guru dibuat
+**selayar penuh
 bergaya kartun** (bukan dialog kecil), aktivitas lain mana yang bisa
 diperlakukan sama — dan mana yang sebaiknya tetap seperti sekarang.
 
@@ -36,6 +37,7 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | `date` (Kencan) | `alun_pendopo`, `taman_bench` | `kencan.js` | `paintDateScene()` — lesehan alun-alun / taman | 3 giliran, ❤ +1…+7, Rp60.000, 90 menit |
 | `santai` (Santai) | `alun_pendopo`, `taman_bench`, `sawah_main` | `santai.js` | `paintRestScene()` — bangku taman/pendopo (sawah: `paintFarmScene()`) | 3 tarikan napas, mood +5…+12, 45 menit |
 | `ibadah` (Ibadah) | `masjid_main` | `ibadah.js` | `paintMosqueScene()` — dalam masjid | 3 tahap diam, mood +7, kesehatan +2, 30 menit |
+| `bantu_guru` (Bantu Guru) | `sekolah_main` | `sekolah.js` | `paintClassroomScene()` — ruang kelas | 3 soal, reputasi +2…+5, mood +4, 60 menit |
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
@@ -69,7 +71,7 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 | ~~5~~ | `date` **Kencan** | `alun_pendopo`, `taman_bench` | **SELESAI** — adegan `kencan.js` + `paintDateScene()` | 90 mnt, Rp60.000, ❤ +1…+7, mood +3…+15 | ✅ dikerjakan | 5 | 2 | Tiga giliran, tiga cara menjawab per giliran (dengarkan / bercanda / terus terang); tiap orang punya nada favorit dan nada yang paling salah. Latar lesehan alun-alun atau bangku taman, langit ikut jam. |
 | ~~6~~ | `santai` **Santai** | `alun_pendopo`, `taman_bench`, `sawah_main` | **SELESAI** — adegan `santai.js` + `paintRestScene()` | 45 mnt, mood +5…+12, energi +6, kesehatan +1 | ✅ dikerjakan | 3 | 4 | Tiga tarikan napas: tahan tombol, lepas saat lingkaran paling besar. Latar bangku taman/pendopo dengan kucing tidur, teh beruap, dan langit yang ikut jam. Keluar lebih awal = tanpa waktu dan tanpa mood. |
 | ~~7~~ | `ibadah` **Ibadah** | `masjid_main` | **SELESAI** — adegan `ibadah.js` + `paintMosqueScene()` | 30 mnt, mood +7, kesehatan +2 | ✅ dikerjakan | 3 | 3 | Tiga tahap diam: tahan tombol sampai lingkaran penuh; kalau dilepas lingkarannya menyusut, bukan gagal. Latar dalam masjid (mihrab, bedug, rak kitab, lampu kuningan, sajadah) dengan lampu yang makin terang selama menahan. Keluar lebih awal = tanpa waktu dan tanpa efek. |
-| 8 | `bantu_guru` **Bantu Guru** | `sekolah_main` | toast | 60 mnt, reputasi +5, mood +4, energi −8 | Boleh | 3 | 3 | Kelas dengan papan tulis; minigame ejaan/berhitung bareng anak (komponen `workTyping` bisa dipinjam). |
+| ~~8~~ | `bantu_guru` **Bantu Guru** | `sekolah_main` | **SELESAI** — adegan `sekolah.js` + `paintClassroomScene()` | 60 mnt, reputasi +2…+5, mood +4, energi −8 | ✅ dikerjakan | 3 | 3 | Tiga soal pilihan (dua ejaan, satu hitung) di ruang kelas. Salah tidak dihukum — Bu Ratna membetulkan di papan dan reputasi naik lebih sedikit. Pamit di tengah kelas = tanpa waktu dan tanpa reputasi. |
 | 9 | `belanja` / `belanja_hadiah` | `pasar_main`, `minimarket_main` | panel toko | — | **Belum** | 3 | 2 | Panel toko sudah rapi dan informatif. Layar penuh (pasar dengan lapak, atau rak minimarket) bagus untuk suasana, tapi menulis ulang seluruh alur belanja dan inventaris — mahal, manfaat mekanis kecil. |
 | 10 | `ngobrol_*`, `ngobrol_warga` | banyak | dialog `ui.say()` | 15 mnt | **Tidak** | 2 | 3 | Dialog berkarakter sudah jadi bahasa utama game; membuatnya layar penuh justru memperlambat. Cukup tambah potret/pose. |
 | 11 | `ngopi` | `kantor_pantry` | langsung (uang −6 rb, energi +12, 10 mnt) | 10 mnt | Tidak | 2 | 4 | Terlalu singkat; cukup animasi cangkir di layar kantor. |
@@ -87,8 +89,8 @@ berikutnya.
 **#2 Susun Stok, #3 Berkebun, dan #4 Periksa sudah dikerjakan**
 (`susun.js` + `paintStorageScene()`, `kebun.js` + `paintFarmScene()`,
 `periksa.js` + `paintClinicScene()`). Pola "adegan + abort" sekarang dipakai di
-sembilan tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa,
-kencan, santai, ibadah —
+sepuluh tempat: memancing, makan, bantu masak, susun stok, berkebun, periksa,
+kencan, santai, ibadah, bantu guru —
 semuanya `aborted: true` kalau pemain keluar lebih awal, sehingga tidak ada upah
 (yang di periksa: biaya) yang dibayar untuk sesi yang tidak diselesaikan.
 
@@ -121,11 +123,18 @@ hilang hanya sesi yang ditinggalkan. Kekhawatiran lama ("terasa kosong kalau
 tanpa mekanik") tertutup karena ruangan ikut menyala selama pemain bertahan,
 dan jemaah di baris depan memberi skala.
 
-**Berikutnya #8 Bantu Guru** (`sekolah_main`): 60 menit, reputasi +5, mood +4,
-energi −8, sekarang cuma toast. Ini kandidat terakhir yang "Boleh" — kelas
-dengan papan tulis, meja anak, dan mini-gim ejaan/hitung yang bisa meminjam
-`workTyping` dari meja kerja. Sesudah itu sisa daftar (§4 no. 9–14) sudah
-diputuskan **tidak** perlu layar penuh.
+**#8 Bantu Guru sudah dikerjakan** (`sekolah.js` + `paintClassroomScene()`):
+toast 60 menit yang cuma menulis "reputasi +5" sekarang jadi ruang kelas dengan
+tiga soal pilihan — dua ejaan dan satu hitung — yang dikerjakan bersama anak-anak.
+Reputasi bergerak **+2…+5** sesuai jumlah jawaban benar, jadi kegiatan ini terasa
+seperti mengajar, bukan tombol gratis; salah tidak menghukum, hanya hasilnya
+lebih kecil.
+
+Dengan ini seluruh kandidat **"Boleh"** (no. 1–8) sudah jadi layar penuh
+bergaya kartun: memancing, makan, meja kerja, bantu masak, susun stok, berkebun,
+periksa, kencan, santai, ibadah, dan bantu guru. Yang tersisa di §4 (no. 9–14:
+belanja, ngobrol, ngopi, tidur, belajar, lihat lahan) tetap diputuskan **tidak**
+perlu layar penuh — panel dan dialog yang ada sudah pas untuk pekerjaan itu.
 
 **Yang sebaiknya jangan disentuh:** `belanja`, `ngobrol_*`, `lihat_*`, `ngopi`.
 Mereka sudah bekerja baik sebagai panel/dialog; mengubahnya jadi layar penuh

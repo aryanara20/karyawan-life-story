@@ -1876,6 +1876,122 @@ html, body {
   .ibadah-core { font-size: 15px; }
 }
 
+
+/* ----------------------------- bantu guru: kelas ----------------------------- */
+.guru-card {
+  width: 300px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.5deg);
+}
+.guru-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+.guru-avatar {
+  width: 26px; height: 26px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+  background: #f6e7c2; border: 2px solid rgba(43, 26, 16, .55);
+}
+.guru-name {
+  font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+  color: #33200f;
+}
+.guru-round {
+  margin-left: auto; font-size: 10.5px; font-weight: 800; color: rgba(43, 26, 16, .55);
+  letter-spacing: .06em; text-transform: uppercase;
+}
+.guru-round b { color: #2b1a10; font-variant-numeric: tabular-nums; }
+.guru-line {
+  font-size: 12px; line-height: 1.5; font-style: italic; color: #6b5340;
+  border-left: 3px solid rgba(90, 130, 96, .5); padding-left: 8px; margin-bottom: 8px;
+  min-height: 34px;
+}
+.guru-kind {
+  display: inline-block; font-size: 9.5px; font-weight: 900; letter-spacing: .14em;
+  text-transform: uppercase; color: #2f5a7a;
+  background: #eef6fb; border: 2px solid rgba(47, 90, 122, .35);
+  padding: 2px 7px; border-radius: 999px; margin-bottom: 8px;
+}
+.guru-dots { display: flex; gap: 5px; margin-bottom: 8px; }
+.guru-dots i {
+  width: 22px; height: 6px; border-radius: 3px; background: #efe0be;
+  border: 1.5px solid rgba(43, 26, 16, .3);
+}
+.guru-dots i.now { background: #f2c25e; border-color: #8a6112; }
+.guru-dots i.done { background: #4f9d74; border-color: #2f6a45; }
+.guru-status {
+  font-size: 11.5px; font-weight: 700; color: #5a3d27;
+  padding: 6px 9px; border-radius: 9px; background: #fffaf0;
+  border: 2px dashed rgba(43, 26, 16, .3);
+}
+.guru-status.go { color: #1e5b33; border-color: rgba(47, 106, 69, .5); background: #f0fbf2; }
+.guru-status.warn { color: #9a3418; border-color: rgba(154, 52, 24, .45); background: #fff3ee; }
+
+.guru-stage {
+  position: relative; flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 14px 16px 24px;
+}
+.guru-board {
+  width: min(560px, 96%); padding: 16px 18px 15px;
+  border-radius: 16px; color: #eef4e6;
+  background:
+    radial-gradient(circle at 22% 12%, rgba(255, 255, 255, .07), transparent 55%),
+    linear-gradient(160deg, #2f5142, #24403a 60%, #223a33);
+  border: 3px solid #8a6335;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, .35), 5px 7px 0 rgba(20, 30, 24, .25);
+}
+.guru-kid {
+  font-size: 11.5px; line-height: 1.45; color: rgba(238, 244, 230, .72);
+  font-style: italic; margin-bottom: 6px;
+}
+.guru-q {
+  font-family: var(--serif); font-size: 21px; line-height: 1.25; color: #f6f8ef;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .35); margin-bottom: 12px;
+  letter-spacing: .01em;
+}
+.guru-options { display: flex; flex-direction: column; gap: 7px; }
+.guru-opt {
+  display: flex; align-items: center; gap: 9px; text-align: left; cursor: pointer;
+  padding: 8px 11px; font-family: inherit; font-size: 14px; font-weight: 700;
+  color: #f3f7ea;
+  background: rgba(255, 255, 255, .06);
+  border: 2px solid rgba(226, 240, 214, .3); border-radius: 10px;
+  transition: background .12s, border-color .12s, transform .1s;
+}
+.guru-opt:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .12); border-color: rgba(240, 250, 226, .6);
+  transform: translateY(-1px);
+}
+.guru-opt:disabled { cursor: default; }
+.guru-opt-key {
+  width: 20px; height: 20px; border-radius: 6px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 900; color: rgba(30, 46, 38, .85);
+  background: rgba(240, 248, 230, .78);
+}
+.guru-opt-text { flex: 1; }
+.guru-opt.right { background: rgba(122, 214, 154, .22); border-color: #8fe0a8; }
+.guru-opt.right .guru-opt-key { background: #b6efc7; }
+.guru-opt.wrong { background: rgba(226, 122, 104, .2); border-color: #e79280; }
+.guru-opt.wrong .guru-opt-key { background: #f2c3b8; }
+.guru-opt:not(.right):not(.wrong):disabled { opacity: .48; }
+.guru-feedback {
+  margin-top: 10px; font-size: 12px; line-height: 1.45; font-weight: 700;
+  padding: 7px 10px; border-radius: 9px;
+  border: 2px dashed rgba(230, 240, 220, .35); color: rgba(240, 246, 232, .9);
+}
+.guru-feedback.right { background: rgba(122, 214, 154, .14); border-color: rgba(143, 224, 168, .7); }
+.guru-feedback.wrong { background: rgba(226, 122, 104, .12); border-color: rgba(231, 146, 128, .7); }
+.guru-board .hidden { display: none; }
+
+@media (max-width: 900px) {
+  .guru-card { width: 200px; padding: 9px 10px 10px; }
+  .guru-line { font-size: 10.5px; min-height: 28px; }
+  .guru-status { font-size: 10.5px; }
+  .guru-q { font-size: 17px; }
+  .guru-opt { font-size: 12.5px; padding: 7px 9px; }
+  .guru-board { padding: 12px 13px 12px; }
+}
+
 </style>
 </head>
 <body>

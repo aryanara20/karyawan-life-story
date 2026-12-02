@@ -281,6 +281,30 @@ yang membawa cahaya senja ke lantai, tiga lampu kuningan, dan karpet bergaris
 sajadah yang melebar ke arah pemain. Kunang-kunang debu, pendar lampu, dan
 terang ruangan mengikuti seberapa lama kamu menahan.*
 
+**Bantu guru** di SD Saranjana — 60 menit, tanpa upah. Dibuka dari hotspot
+sekolah.
+
+1. **Masuk kelas** — papan tulis dengan coretan kapur (`7 + 8 = ?` dan huruf
+   latihan), meja guru dengan globe dan tumpukan buku, jendela bergorden,
+   jam dinding, papan tata tertib, dan barisan anak yang duduk menghadap papan.
+2. **Tiga soal** dari Bu Ratna — dua ejaan dan satu hitung, tiap soal tiga
+   pilihan (klik, atau tombol 1/2/3 di keyboard):
+   * *ejaan* — Dika menulis "sekolah" jadi "sekola"; mana yang benar?
+   * *hitung* — 7 + 8, dihitung dengan jari di bawah meja.
+   * *ejaan* — Rara menulis "praktik" jadi "praktek".
+3. Salah **tidak dihukum**: Bu Ratna membetulkan di papan dan kelas tetap
+   jalan. Reputasi naik **+2…+5** (`2 + jumlah benar`), mood +4, energi −8.
+4. "Pamit pulang" (atau Esc) = tanpa waktu dan tanpa efek.
+
+![Latar bantu guru: ruang kelas dengan papan tulis, meja guru, dan barisan anak](docs/layar-sekolah.jpg)
+
+*Latar bantu guru — `paintClassroomScene()`: dinding hijau muda dengan pita
+warna, papan tulis berbingkai kayu dengan tulisan kapur dan baki kapur, meja
+guru berisi globe dan buku bertumpuk, dua jendela bergorden yang membawa cahaya
+ke lantai, jam dinding, papan tata tertib, lampu langit-langit, dan anak-anak
+yang duduk di bangku dengan buku tulis di meja. Debu kapur melayang mengikuti
+jam game.*
+
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
 *Latar adegan memancing — gaya **kartun bergaris tebal**: langit bergradasi,
@@ -339,6 +363,7 @@ Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
 * **Santai** — adegan bangku: tiga tarikan napas berirama; mood naik sebesar ketenanganmu
   (tidak butuh uang, cuma 45 menit).
 * **Ibadah** di masjid — tiga tahap diam; mood +7, kesehatan +2 tanpa biaya.
+* **Bantu guru** di sekolah — tiga soal ejaan & hitung; reputasi +2…+5 tanpa upah.
 
 ---
 
@@ -485,6 +510,7 @@ src/game/periksa.js      adegan periksa: dial suhu & tensi, ritme detak, klinik/
 src/game/kencan.js       adegan kencan: tiga giliran percakapan, nada jawaban pas
 src/game/santai.js       adegan santai: tiga tarikan napas, ketenangan → mood
 src/game/ibadah.js       adegan ibadah: tiga tahap diam, lampu ikut terang
+src/game/sekolah.js      adegan bantu guru: tiga soal di kelas, reputasi
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

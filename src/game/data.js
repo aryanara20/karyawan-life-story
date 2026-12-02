@@ -824,3 +824,52 @@ export const WORSHIP = {
   done: 'Kamu duduk lebih lama dari yang kamu rencanakan.',
   quit: 'Bangkit sebelum selesai',
 };
+
+/**
+ * Bantu Guru (#8): tiga soal di ruang kelas. Soal ejaan dan hitung dipilih
+ * supaya anak-anak ikut menjawab — tidak ada hukuman untuk jawaban salah,
+ * hanya reputasi yang naik lebih sedikit (2 + jumlah benar).
+ */
+export const SCHOOL = {
+  minutes: 60,
+  reputationBase: 2,      // + 1 tiap jawaban benar → 2…5
+  reputationMax: 5,
+  mood: 4,
+  energy: -8,
+  place: 'SD Saranjana',
+  tone: 'sekolah',
+  teacher: 'Bu Ratna',
+  intro: 'Bu Ratna menyerahkan kapur. "Bantu saya sebentar, ya?"',
+  hint: 'Tiga soal. Salah tidak apa-apa — anak-anak justru belajar dari itu.',
+  asks: [
+    {
+      kind: 'Ejaan',
+      kid: 'Dika menulis "sekolah" jadi "sekola".',
+      prompt: 'Mana ejaan yang benar?',
+      options: ['sekola', 'sekolah', 'skolah'],
+      best: 1,
+      good: 'Tepat. Dika mengangguk, lalu menulis ulang di bukunya.',
+      bad: 'Belum. Bu Ratna menuliskan huruf yang hilang di papan.',
+    },
+    {
+      kind: 'Hitung',
+      kid: 'Anak-anak menghitung dengan jari di bawah meja.',
+      prompt: '7 + 8 = ?',
+      options: ['13', '15', '16'],
+      best: 1,
+      good: 'Benar. Semua anak ikut menghitung keras-keras.',
+      bad: 'Belum pas. Kamu menggambar delapan garis di papan.',
+    },
+    {
+      kind: 'Ejaan',
+      kid: 'Rara menulis "praktik" jadi "praktek".',
+      prompt: 'Mana tulisan yang benar?',
+      options: ['praktek', 'praktik', 'practik'],
+      best: 1,
+      good: 'Benar. Rara mencatatnya dengan huruf yang rapi.',
+      bad: 'Belum. Kamu dan Rara mengeja ulang bersama-sama.',
+    },
+  ],
+  done: 'Bel istirahat belum bunyi, tapi Bu Ratna sudah mengangguk.',
+  quit: 'Pamit pulang',
+};

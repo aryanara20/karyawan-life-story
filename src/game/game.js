@@ -25,9 +25,10 @@ import { openPeriksa } from './periksa.js';
 import { openKencan } from './kencan.js';
 import { openSantai } from './santai.js';
 import { openIbadah } from './ibadah.js';
+import { openSekolah } from './sekolah.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -669,6 +670,29 @@ export class Game {
   }
 
   /**
+   * Adegan bantu guru (`sekolah.js`): tiga soal di kelas. Reputasi naik
+   * `reputationBase + jumlah benar` (2…5); salah tidak menghukum, cuma
+   * mengurangi. Pamit di tengah kelas = tanpa waktu dan tanpa efek.
+   */
+  async bantuGuru(hs = {}) {
+    const state = this.state;
+    const ui = this.ui;
+    this.player.stop();
+    const res = await openSekolah(this);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return ui.toast('Kamu pamit lebih dulu. Tidak ada yang berubah.', 'bad');
+    const rep = Math.min(SCHOOL.reputationMax, SCHOOL.reputationBase + res.correct);
+    state.advance(SCHOOL.minutes);
+    state.changeStat('reputation', rep, 'Bantu sekolah');
+    state.changeStat('mood', SCHOOL.mood);
+    state.changeStat('energy', SCHOOL.energy);
+    state.pushNote(`Bantu guru di ${SCHOOL.place} (${res.correct}/${SCHOOL.asks.length} soal, reputasi +${rep}).`);
+    ui.toast(`Anak-anak berebut bercerita. Reputasi +${rep}.`, 'ok');
+    state.save();
+    return null;
+  }
+
+  /**
    * Adegan ibadah (`ibadah.js`): tiga tahap diam di dalam masjid. Tidak ada
    * skor — yang dihitung cuma waktu, dan hanya kalau sesinya diselesaikan.
    * Bangkit di tengah jalan = tanpa waktu dan tanpa mood (pola yang sama
@@ -753,13 +777,7 @@ export class Game {
       case 'ibadah': return this.ibadah(hs);
       case 'checkup': return this.checkup(hs);
       case 'date': return this.dateAt(hs);
-      case 'bantu_guru': {
-        state.advance(60);
-        state.changeStat('reputation', 5, 'Bantu sekolah');
-        state.changeStat('mood', 4);
-        state.changeStat('energy', -8);
-        return ui.toast('Anak-anak berebut bercerita padamu.', 'ok');
-      }
+      case 'bantu_guru': return this.bantuGuru(hs);
       case 'belajar': {
         state.advance(90);
         state.changeStat('energy', -10);
