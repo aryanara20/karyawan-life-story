@@ -38,11 +38,12 @@ import { openHarian, diarySummary } from './harian.js';
 import { openAlbum, autoMoments, takeMoment, albumSummary } from './album.js';
 import { openLencana, lencanaSummary } from './lencana.js';
 import { openEpilog } from './epilog.js';
+import { openKejadian } from './kejadian.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
   MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
   WEDDING, HOME, DATE_LOOKS, ONBOARDING, AUTOSAVE,
-  JADIAN, LAMARAN, BIRTHDAY,
+  JADIAN, LAMARAN, BIRTHDAY, WEATHER_FX, EVENTS,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -60,7 +61,7 @@ const ACTION_LABEL = {
   lihat_lahan: 'Lihat Lahan', berkebun: 'Berkebun', sidejob: 'Bantu Warung',
   ngobrol_warga: 'Ngobrol', ngobrol_selly: 'Ngobrol dengan Selly', ngobrol_pasar: 'Ngobrol dengan Pedagang',
   lihat: 'Lihat', keluar_dalam: 'Keluar', rumah: 'Pulang ke Rumah',
-  ulangtahun: 'Rayakan Ulang Tahun',
+  ulangtahun: 'Rayakan Ulang Tahun', kejadian: 'Tanggapi kabar',
 };
 
 export class Game {
@@ -541,6 +542,9 @@ export class Game {
     if (this.goals) this.goals.tick();
     if (this.joystick) this.joystick.el.classList.toggle('blocked', this.modalOpen);
 
+    // efek cuaca pada pemain (gelombang "dunia hidup")
+    this.applyWeather(wx, minutes);
+
     // HUD
     this.state.weather = { id: wx.id, name: wx.name, icon: wx.icon };
     if (this.frame % 6 === 0) this.ui.sync(state, wx);
@@ -587,6 +591,114 @@ export class Game {
     if (d > 2) return;                       // lompatan (pindah ruangan), bukan jalan
     this.walked += d;
     if (this.walked >= 25) this.goals.mark('jalan');
+  }
+
+  /**
+   * Cuaca menyentuh mekanik: kecepatan jalan, mood, dan energi.
+   *
+   * Hanya berlaku di luar ruangan (`!inside && !closeUp && !desktop &&
+   * !sceneScreen`). Efek mood/energi diterapkan **per jam game** (60 menit
+   * paparan), bukan per frame; payung menahan sebagian besar efeknya.
+   * Angkanya di `WEATHER_FX` (`data.js`).
+   */
+  applyWeather(wx, minutes) {
+    const state = this.state;
+    const fx = WEATHER_FX[wx.id] || WEATHER_FX.cerah;
+    const outdoor = !this.inside && !this.closeUp && !this.desktop && !this.sceneScreen;
+    const umbrella = state.hasUmbrella();
+    const eff = wx.id === 'hujan' && umbrella ? WEATHER_FX.hujanPayung : fx;
+    this.player.speedMul = outdoor ? eff.walk : 1;
+    // kalau payung baru dibeli (atau cuaca berganti), catatan boleh muncul lagi
+    const sig = `${wx.id}|${umbrella}`;
+    if (this.wetSig !== sig) {
+      this.wetSig = sig;
+      this.wetNoted = false;
+    }
+    if (!outdoor || (eff.mood >= 0 && eff.energy >= 0)) {
+      this.wetMinutes = 0;
+      this.wetNoted = false;
+      return;
+    }
+    this.wetMinutes = (this.wetMinutes || 0) + minutes;
+    if (this.wetMinutes < 60) return;
+    this.wetMinutes -= 60;
+    if (eff.mood) state.changeStat('mood', eff.mood);
+    if (eff.energy) state.changeStat('energy', eff.energy);
+    if (!this.wetNoted) {
+      this.wetNoted = true;
+      if (wx.id === 'hujan') {
+        state.pushNote(umbrella
+          ? 'Payungmu menahan sebagian hujan, tapi kakimu tetap basah.'
+          : 'Kamu kehujanan di jalan. Tidak ada payung di tas.');
+      }
+    }
+  }
+
+  /* --------------------------- kejadian harian --------------------------- */
+
+  /**
+   * Layar **kejadian** (`kejadian.js`) untuk kabar hari ini.
+   * Efeknya baru dihitung setelah adegan ditutup (`state.applyEvent`).
+   */
+  async kejadian() {
+    const state = this.state;
+    const ev = state.eventToday();
+    if (!ev) {
+      return this.ui.say('Kabar', 'Hari ini tidak ada kabar dari tetangga. Kadang begitu — dan itu bagus.', '📨');
+    }
+    if (ev.done) {
+      return this.ui.say('Kabar', `Kabar “${ev.title}” sudah kamu tangani hari ini. Besok mungkin ada lagi.`, ev.icon || '📨');
+    }
+    this.player.stop();
+    const res = await openKejadian(this, ev);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return this.ui.toast('Kabar itu kamu biarkan. Tidak apa-apa — mungkin besok.', 'bad');
+    const r = state.applyEvent(res.choice);
+    if (!r.ok) return this.ui.toast(r.msg, 'bad');
+    this.ui.toast(r.choice.line.slice(0, 90), 'ok');
+    state.checkAchievements();
+    this.openKabar();
+    return r;
+  }
+
+  /** Panel 📨 Kabar: kabar hari ini + riwayat singkat. */
+  openKabar() {
+    if (this.desktop || this.sceneScreen) return undefined;
+    const state = this.state;
+    const ev = state.eventToday();
+    const log = (state.flags.eventLog || []).slice(0, EVENTS.maxLog);
+    const today = ev
+      ? `<div class="kabar-today${ev.done ? ' done' : ''}">
+           <div class="kabar-head"><span class="kabar-icon">${ev.icon}</span>
+             <span class="kabar-title">${ev.title}</span>
+             <span class="kabar-badge">${ev.done ? 'selesai' : 'baru'}</span></div>
+           <div class="kabar-text">${ev.text}</div>
+           ${ev.done
+    ? '<div class="dim">Sudah ditangani hari ini.</div>'
+    : '<button class="btn primary" id="kabar-go" type="button">Hadapi kabar ini</button>'}
+         </div>`
+      : '<div class="kabar-today empty">Tidak ada kabar hari ini. Jalanan tenang, warung buka seperti biasa.</div>';
+    const rows = log.length
+      ? log.map((x) => `
+          <div class="kabar-row">
+            <span class="kabar-icon">${x.icon || '📨'}</span>
+            <span class="kabar-row-title">${x.title}</span>
+            <span class="kabar-row-day">Hari ${x.day}</span>
+          </div>`).join('')
+      : '<div class="dim">Belum ada riwayat.</div>';
+
+    const body = this.ui.panel('Kabar', `
+      <div class="panel-money">📨 Kabar warga · peluang muncul ${Math.round(EVENTS.chance * 100)}% per hari
+        · ${log.length} tercatat</div>
+      ${today}
+      <div class="album-head">Riwayat</div>
+      <div class="kabar-log">${rows}</div>
+      <div class="panel-foot"><span class="dim">Kabar datang saat hari berganti. Bisa juga
+        ditemui sebagai hotspot <b>📨 Kabar</b> di kamar, atau dari aplikasi ini di mana pun.</span></div>`);
+    const go = body.querySelector('#kabar-go');
+    if (go) go.onclick = () => this.kejadian();
+    this.pause(true);
+    return body;
   }
 
   currentHint() {
@@ -1147,6 +1259,7 @@ export class Game {
       case 'date': return this.dateAt(hs);
       case 'rumah': return this.pulang();
       case 'ulangtahun': return this.ulangTahun();
+      case 'kejadian': return this.kejadian();
       case 'bantu_guru': return this.bantuGuru(hs);
       case 'belajar': {
         state.bump('study');
@@ -1539,22 +1652,50 @@ export class Game {
       const it = ITEMS[k];
       if (!it) continue;
       const row = document.createElement('div');
-      row.className = 'inv-row';
-      row.innerHTML = `<span class="si">${it.icon}</span><span class="sn">${it.name}</span><span class="sx">×${q}</span>`;
-      if (it.energy || it.mood || it.health) {
+      row.className = 'inv-row' + (it.passive ? ' passive' : '');
+      row.innerHTML = `<span class="si">${it.icon}</span><span class="sn">${it.name}`
+        + `${it.useHint ? `<span class="inv-hint">${it.useHint}</span>` : ''}</span>`
+        + `<span class="sx">×${q}</span>`;
+      const canUse = !!it.use || !!(it.energy || it.mood || it.health);
+      if (canUse) {
         const b = document.createElement('button');
         b.className = 'btn small';
-        b.textContent = 'Pakai';
-        b.onclick = () => {
-          const r = state.consume(k);
-          this.ui.toast(r.ok ? `${it.name} dipakai.` : r.msg, r.ok ? 'ok' : 'bad');
-          this.openInventory();
-        };
+        b.textContent = it.use ? (it.useLabel || 'Pakai') : 'Pakai';
+        if (it.passive) {
+          b.disabled = true;               // payung: otomatis, tidak perlu diklik
+          b.title = it.useHint || '';
+        }
+        b.onclick = () => this.useItem(k);
         row.appendChild(b);
       }
       list.appendChild(row);
     }
     this.pause(true);
+  }
+
+  /**
+   * Pakai satu barang dari tas: buku dibaca, rokok disulut, tanaman ditata,
+   * payung cuma keterangan (dipakai otomatis), sisanya `state.consume()`.
+   */
+  useItem(id) {
+    const state = this.state;
+    const it = ITEMS[id];
+    if (!it) return null;
+    let r = null;
+    if (it.use === 'baca') r = state.readBook();
+    else if (it.use === 'merokok') r = state.smoke();
+    else if (it.use === 'tanam') r = state.placePlant();
+    else if (it.use === 'payung') {
+      this.ui.toast('Payung dipakai otomatis saat kamu di luar dan hujan turun.', 'ok');
+      return null;
+    } else r = state.consume(id);
+    if (!r) return null;
+    this.ui.toast(r.ok ? (r.msg || `${it.name}: beres.`) : r.msg, r.ok ? 'ok' : 'bad');
+    if (r.ok) {
+      state.save();
+      this.openInventory();
+    }
+    return r;
   }
 
   openRelations() {
@@ -1744,6 +1885,9 @@ export class Game {
       { id: 'album', icon: '📷', label: 'Album', hint: albumSummary(state).hint },
       { id: 'lencana', icon: '🏅', label: 'Lencana',
         hint: `${lencanaSummary(state).got}/${lencanaSummary(state).total} terkumpul` },
+      { id: 'kabar', icon: '📨', label: 'Kabar',
+        hint: (() => { const e = state.eventToday(); return e ? (e.done ? 'Kabar hari ini selesai' : e.title) : 'Belum ada kabar'; })(),
+        badge: (() => { const e = state.eventToday(); return e && !e.done ? 1 : 0; })() },
       { id: 'help', icon: '❔', label: 'Bantuan', hint: 'Cara bermain (H)' },
       { id: 'menu', icon: '⚙️', label: 'Menu', hint: 'Simpan, kecepatan waktu, kualitas' },
     ];
@@ -1776,6 +1920,7 @@ export class Game {
       case 'diary': return this.openDiary();
       case 'album': return this.openGallery();
       case 'lencana': return this.openBadges();
+      case 'kabar': return this.openKabar();
       case 'help': return this.openHelp();
       case 'menu': return this.toggleMenu();
       default: return undefined;
@@ -2160,22 +2305,30 @@ export class Game {
   hotspotList() {
     const room = this.inside && this.rooms && this.rooms[this.inside];
     if (!(room && room.enterable)) return this.city.hotspots;
-    // Ulang tahun anak bukan hotspot tetap: ia muncul di kamar hanya ketika
-    // ada anak yang jatuh tempo, lalu hilang lagi sesudah dirayakan.
+    // Hotspot dinamis di kamar: ulang tahun anak dan kabar harian. Keduanya
+    // hanya muncul saat jatuh tempo, lalu hilang sesudah ditangani.
     const list = room.hotspots;
     if (this.inside !== 'kos') return list;
-    const key = `${this.state.day}|${this.state.flags.birthdayDone ? this.state.flags.birthdayDone.join(',') : ''}`;
+    const st = this.state;
+    const ev = st.eventToday();
+    const evKey = ev && !ev.done ? ev.id : '';
+    const key = `${st.day}|${st.flags.birthdayDone ? st.flags.birthdayDone.join(',') : ''}|${evKey}`;
     if (this._bdKey === key) return this._bdList || list;
     this._bdKey = key;
-    const due = this.state.birthdayDue();
-    if (!due.length) {
-      this._bdList = list;
-      return list;
+    const due = st.birthdayDue();
+    let extra = null;
+    if (due.length) {
+      extra = {
+        id: 'kos_ulangtahun', x: 2.15, z: 1.85, radius: 1.35,
+        label: `Ulang tahun ${due[0].name}`, icon: '🎂', actions: ['ulangtahun'],
+      };
+    } else if (ev && !ev.done) {
+      extra = {
+        id: 'kos_kabar', x: 2.15, z: 1.85, radius: 1.35,
+        label: ev.title, icon: '📨', actions: ['kejadian'],
+      };
     }
-    this._bdList = list.concat([{
-      id: 'kos_ulangtahun', x: 2.15, z: 1.85, radius: 1.35,
-      label: `Ulang tahun ${due[0].name}`, icon: '🎂', actions: ['ulangtahun'],
-    }]);
+    this._bdList = extra ? list.concat([extra]) : list;
     return this._bdList;
   }
 

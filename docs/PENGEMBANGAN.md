@@ -111,16 +111,16 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 
 | Berkas | Isi |
 | --- | --- |
-| `game.js` (1652) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
-| `state.js` (993) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`, `counts` (penghitung lencana); `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`, plus gelombang C: `bump/diaryPage/writeDiary/closeDiaryPage/addPhoto/addShot/hasPhoto/lencanaList/checkAchievements/storyEndDay/endingDue/finishStory/epilogue`. |
-| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `SCHOOL`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`, `JADIAN`, `LAMARAN`, `BIRTHDAY`, `DIARY`, `ALBUM`, `LENCANA` (22 lencana + `test(st)`), `EPILOG`. **Semua penyeimbangan angka ada di sini.** |
+| `game.js` (1652) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia, gelombang D: `applyWeather/kejadian/openKabar/useItem`. |
+| `state.js` (993) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`, `counts` (penghitung lencana); `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`, gelombang C: `bump/diaryPage/writeDiary/closeDiaryPage/addPhoto/addShot/hasPhoto/lencanaList/checkAchievements/storyEndDay/endingDue/finishStory/epilogue`, gelombang D: `hasUmbrella/readBook/smoke/placePlant/rollEvent/eventToday/applyEvent`. |
+| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `SCHOOL`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`, `JADIAN`, `LAMARAN`, `BIRTHDAY`, `DIARY`, `ALBUM`, `LENCANA` (24 lencana + `test(st)`), `EPILOG`, `WEATHER_FX` (efek cuaca per jam), `EVENTS` (12 kejadian harian + `chance/gapDays/maxLog`). **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
 | `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`; `masak` juga tidak lagi dipakai sejak dapur jadi adegan penuh di `masak.js` — keduanya masih tersedia sebagai cadangan.) |
-| `sceneShell.js` (7281) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), shot(), takeShot(), start(), setClock, toast, onCleanup, close}` — tombol 📷 di kepala layar memotret latar yang sedang tampil. Pelukis latar kartun prosedural: `paintWaterScene`, `paintWarungScene`, `paintDeskScene`, `paintKitchenScene`, `paintStorageScene`, `paintFarmScene`, `paintClinicScene`, `paintDateScene`, `paintRestScene`, `paintMosqueScene`, `paintClassroomScene`, `paintWeddingScene`, `paintHomeScene`, `paintOnboardingScene`, `paintLamaranScene`, `paintBirthdayScene`, `paintDiaryScene`, `paintEndingScene` (lihat §6.6c). |
+| `sceneShell.js` (7300) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), shot(), takeShot(), start(), setClock, toast, onCleanup, close}` — tombol 📷 di kepala layar memotret latar yang sedang tampil. Pelukis latar kartun prosedural: `paintWaterScene`, `paintWarungScene`, `paintDeskScene`, `paintKitchenScene`, `paintStorageScene`, `paintFarmScene`, `paintClinicScene`, `paintDateScene`, `paintRestScene`, `paintMosqueScene`, `paintClassroomScene`, `paintWeddingScene`, `paintHomeScene`, `paintOnboardingScene`, `paintLamaranScene`, `paintBirthdayScene`, `paintDiaryScene`, `paintEndingScene` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
 | `kencan.js` (≈250) | `openKencan(game, c, 'alun'\|'taman')`: adegan **Kencan** — tiga giliran, tiap giliran tiga cara menjawab (nada `hangat`/`ringan`/`serius`). Nada `best` kandidat = ❤ +2/mood +4, nada `avoid` = 0. Mengembalikan `{hearts, mood, good, aborted}` (sudah termasuk `baseHeart`/`baseMood`); uang/waktu di `game.runDate()` (`DATE_TALK` di `data.js`). |
 | `santai.js` (≈265) | `openSantai(game, 'alun'\|'taman'\|'sawah')`: adegan **Santai** — tiga tarikan napas; lingkaran mengembang `REST.inhale` ms lalu mengempis `REST.exhale` ms, pemain menahan tombol lalu melepas; skor = `1 - |lepas - puncak| / REST.grace` (lepas sendiri setelah `REST.timeout` = 0,1). Mengembalikan `{accuracy, breaths, aborted}`; waktu/mood/energi di `game.santai()` (`REST` di `data.js`). |
@@ -133,8 +133,9 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
 | `harian.js` (149) | `openHarian(game)` + `diarySummary()`: panel **buku harian** — daftar 60 halaman terakhir di kiri, halaman terpilih di kanan dengan ilustrasi `paintDiaryScene()` (cuaca hari itu), baris jurnal, dan satu kalimat tangan (`state.writeDiary`). |
 | `album.js` (268) | `paintShot()`, `takeMoment(game, id)`, `autoMoments(game)`, `openAlbum(game)`: **album foto** — sembilan momen wajib dilukis ulang dari pelukis adegan (`MOMENT_RECIPES`), plus 8 jepretan manual dari tombol 📷. Semua jalur gagal lembut tanpa Canvas 2D. |
-| `lencana.js` (50) | `openLencana(game)` + `lencanaSummary()`: panel 22 **lencana** (dapat = berwarna, belum = petunjuk abu-abu) dengan bilah progres. |
+| `lencana.js` (50) | `openLencana(game)` + `lencanaSummary()`: panel 24 **lencana** (dapat = berwarna, belum = petunjuk abu-abu) dengan bilah progres. |
 | `epilog.js` (190) | `openEpilog(game)` → `{choice:'lanjut'|'baru', aborted}`: **ending 10 tahun** — `openScene` bertema senja + `paintEndingScene()`, empat bab dibuka satu per satu, lalu *lanjut main* / *mulai cerita baru* (konfirmasi dua kali). Probe `s.epilogProbe()`. |
+| `kejadian.js` (≈300) | `openKejadian(game, ev)` → `{choice, aborted}`: **layar kejadian harian** — `openScene` dengan `painter: ev.painter` (meminjam pelukis yang sudah ada), kartu `.ev-card` berisi judul/tempat/teks dan 2–3 pilihan (klik, tombol **1–3**, Spasi/Enter), lalu kartu hasil `.ev-result` + `[data-finish]`. Probe `s.eventProbe()`. Efek & riwayat tetap di `state.applyEvent()`. |
 | `desktop.js` (≈830) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle, dan `paintRoom()`/`startRoom()` yang melukis latar meja (`paintDeskScene`) di kanvas `.desk-room`. |
 
 ### Alat (`tools/`)
@@ -386,6 +387,16 @@ es_teh: { name: 'Es Teh Manis', price: 4000, icon: '🧊', energy: 8, mood: 5 },
 // HOUSING — `cost` = biaya pindah, bukan sewa bulanan
 { id: 'kontrakan2', name: 'Kontrakan Dua Kamar', cost: 1800000, energy: 6, mood: 8, note: '…' },
 ```
+
+Barang yang punya aksi cukup menambah `use`, dan panel Tas akan merendernya
+sendiri (`useLabel` = teks tombol, `useHint` = keterangan kecil di bawah nama):
+
+```js
+buku:    { …, use: 'baca',    useLabel: 'Baca (30 mnt)', useHint: '+1,5 performa, sekali sehari' },
+payung:  { …, use: 'payung',  useLabel: 'Dipakai otomatis', passive: true },
+```
+
+`use` dikenali `game.useItem(id)` — lihat §6.6h.
 
 Panel toko (`openShop`), tas, dan dompet membaca `ITEMS` langsung, jadi item
 baru muncul otomatis. Kandidat baru juga otomatis jadi NPC — cukup pastikan
@@ -901,6 +912,76 @@ dalamnya — `checkAchievements()` hanya menambah `flags.lencana` dan memanggil
 `pushNote`/`emit('lencana', …)`. Lencana tidak pernah dicabut, walaupun `test()`
 kemudian bernilai `false` (mis. tabungan habis lagi).
 
+### 6.6h Dunia hidup: cuaca berefek, barang berfungsi, kabar harian
+
+Tiga lapis yang semuanya dideklarasikan di `data.js`, jadi menambah isi tidak
+menyentuh UI:
+
+```
+WEATHER_FX    efek cuaca per jam: { walk, mood, energy, wet }
+ITEMS[].use   barang mati jadi tombol: baca / merokok / tanam / payung
+EVENTS        12 kejadian harian: { id, icon, title, painter, place, text, when, choices }
+kejadian.js   openKejadian(game, ev) → Promise<{ choice, aborted }>
+```
+
+**Cuaca menyentuh mekanik.** `game.applyWeather(wx, minutes)` dipanggil tiap
+frame dari `update()`. Aturannya:
+
+- efek hanya berlaku saat pemain **di luar**
+  (`!this.inside && !this.closeUp && !this.sceneScreen`) — di dalam ruangan
+  `player.speedMul = 1` dan tidak ada tagihan apa pun;
+- `player.speedMul` (0,84 hujan; 0,96 gerimis/berawan) mengalikan kecepatan di
+  `wantSpeed()`. Jangan mengubah `speed` mentah — nilai itu juga dipakai animasi;
+- mood/energi ditagih **per jam** lewat akumulator `wetMinutes`, bukan per
+  frame; 60 detik hujan tidak boleh menguras 3.600 kali;
+- `state.hasUmbrella()` memilih `WEATHER_FX.hujanPayung`; payung tidak
+  dikonsumsi, cukup ada di `state.inventory`;
+- `pushNote` hanya sekali per perubahan cuaca. `wetSig` (`'hujan|true'`) membuang
+  penanda itu saat payung dibeli, jadi catatannya ikut berubah.
+
+**Barang yang bisa dipakai.** `game.useItem(id)` satu-satunya router:
+`baca → state.readBook()`, `merokok → state.smoke()`, `tanam →
+state.placePlant()`, sisanya `state.consume(id)`. Panel Tas merender tombol dari
+data (`passive: true` tampil mati dengan label "Dipakai otomatis"), dan semua
+metode state mengembalikan `{ ok, msg }` supaya `useItem` bisa langsung
+`ui.toast` tanpa menerjemahkan hasil.
+
+Batas yang disengaja (semua di `state.js`, jangan diduplikasi di UI):
+
+| Aksi | Batas | Efek |
+| --- | --- | --- |
+| baca buku | sekali per hari (`flags.readDay`) | performa +1,5, mood +2, 30 menit |
+| merokok | satu batang per hari; `smokeStreak` | mood +5, kesehatan −8; streak ≥ 3 hari menagih −2 kesehatan tiap hari baru |
+| tanam | maks 3 pot, **ditolak di kos** | +1 mood tiap hari baru |
+| payung | pasif | hujan jadi `hujanPayung` |
+
+**Kabar harian.** `state.rollEvent(force)` dipanggil `onNewDay()`:
+
+- peluang `EVENTS.chance` (0,55) dan jeda `EVENTS.gapDays` (1 hari);
+- bibit rng `makeRng(day * 7919 + career.shiftsWorked + 13)` → hari yang sama
+  selalu memberi kejadian yang sama (murah diuji, tidak "acak karena frame");
+- sebisa mungkin memilih `id` yang belum pernah muncul (`flags.eventLog`);
+- syarat per kejadian ada di `when(st)`. **Hati-hati:** `when: () => true` membuat
+  kejadian itu selalu terpilih — beri syarat hari minimal (`st.day > 2`) atau
+  status (`flags.married`, `flags.childBorn`);
+- `state.event = { id, day, done, choice }`; `applyEvent(choiceId)` menjalankan
+  `fx` (`money, mood, energy, health, reputation, harmony, minutes, item, cat`),
+  mencatat ke `flags.eventLog` (maks `EVENTS.maxLog`) dan menaikkan
+  `counts.event` — dipakai lencana "Warga yang Hadir".
+
+Layarnya `kejadian.js`: `openScene` dengan `painter: ev.painter` (semua pelukis
+sudah ada di `sceneShell.js`), kartu `.ev-card`, tombol angka 1–3 + Space/Enter,
+lalu `.ev-result` dengan `[data-finish]`. `s.eventProbe()` untuk uji.
+Pintu masuknya dua: aplikasi 📨 Kabar (`game.openKabar()`, panel ringkasan hari
+ini + riwayat) dan hotspot `kos_kabar` di kamar — muncul hanya kalau ada kabar
+dan tidak ada ulang tahun yang jatuh tempo (`hotspotList()` memakai satu kunci
+cache `day|birthdayDone|event`).
+
+**Pot di rumah.** `homeStatic`/`paintHomeScene` menerima `plants` (0–3) dan
+menggambar pot di kiri ruangan. Nilai itu **wajib** ikut kunci cache lapisan
+(`home-${tier}-${lookKey}-${kidKey}-${hb}-${plants}`); kalau lupa, pot baru tidak
+muncul sampai cache dibuang.
+
 ### 6.7 Menambah aplikasi ponsel
 
 Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi
@@ -928,6 +1009,11 @@ Aturan lama tetap: **semua fitur harus bisa dicapai dari HP**.
   `preview.mjs` dan `check.mjs` memuat modul ini tanpa DOM.
 
 ### 6.9 Menambah cuaca atau mengubah suasana jam
+
+Efek mekaniknya terpisah di `WEATHER_FX` (`data.js`) — `weather.js` hanya
+mengurus visual, `WEATHER_FX` mengurus `walk/mood/energy/wet` per jam. Kalau
+menambah jenis cuaca baru, isi **keduanya**; kalau tidak, `applyWeather()` akan
+jatuh ke nilai default `cerah` (pemain tidak merasa apa-apa).
 
 `weather.js`: tambah kunci di `WEATHER` dengan bentuk yang sama
 (`{ id, name, icon, hint, sunMul, ambMul, fogMul, rain, cloud, tint, expoMul }`),
@@ -973,6 +1059,10 @@ langsung di `stage.js`.
 | Buku harian kehilangan halaman lama | `state.notes` hanya 40 catatan terakhir. Halaman **wajib** dirangkum di `onNewDay()` → `closeDiaryPage(prevDay)`; jangan menyusun riwayat dengan membaca `notes` setelahnya. |
 | Epilog muncul dua kali / berulang tiap bangun | `state.endingDue()` = `day >= storyEndDay && !flags.endingSeen`. `sleep()` hanya memanggil `epilog()` saat `endingDue()`; `finishStory()` menulis `endingSeen`. Menu memakai `epilog()` tanpa `force` untuk membaca ulang. |
 | Lencana muncul berulang-ulang | `checkAchievements()` hanya menambah id yang belum ada di `flags.lencana`; `test()` jangan memanggil `checkAchievements()` lagi (rekursi lewat `bump()`). |
+| Hujan tidak terasa / mood terkuras terlalu cepat | Efek cuaca hanya untuk pemain di luar dan ditagih per **jam** lewat `wetMinutes`. Jangan memanggil `state.addStat` tiap frame — 60 detik hujan = 1 jam permainan, bukan 3.600. |
+| Kejadian yang sama muncul tiap hari | `when: () => true` membuat kejadian itu selalu memenuhi syarat. Beri syarat minimal (`st.day > 2`) dan biarkan `rollEvent()` memilih yang belum pernah muncul. |
+| Pot tanaman tidak muncul di ruangan | `plants` harus ikut kunci cache lapisan `home-…-${plants}`; tanpa itu `paintWithLayer()` mengembalikan lapisan lama. |
+| Tombol barang di Tas tidak melakukan apa-apa | Panel memakai `game.useItem(id)`; kalau hanya `state.consume(id)` yang dipanggil, barang ber-`use` (buku/rokok/tanaman) tidak punya efek. |
 | `state.counts` hilang setelah memuat simpanan lama | `counts` disimpan terpisah dari `stats` dan di-`Object.assign` saat `load()`; pembacanya wajib memakai `st.counts?.fish ?? 0`, bukan `st.counts.fish`. |
 
 ---
@@ -1040,7 +1130,7 @@ Angka acuan (diukur di mesin pengembangan):
 | Segitiga statis kota | ±508 ribu |
 | Scene game @ 09.30 dengan 23 warga + 6 kendaraan | ±360 ribu |
 | Satu ruangan close-up | ±73 ribu |
-| Bundel tunggal | ±1,83 MB (skrip ±1,77 MB) |
+| Bundel tunggal | ±2,53 MB (skrip ±2,45 MB) |
 
 ---
 

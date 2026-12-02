@@ -524,13 +524,56 @@ tahun anak, rumah baru, promosi, dan epilog. Kalau Canvas 2D tidak ada
 (jsdom, peramban kuno), semua jalur foto gagal dengan tenang — tidak ada
 tombol yang melempar galat.
 
-**🏅 Lencana (`lencana.js`)** — 22 target pendek: gaji pertama, rajin masuk,
+**🏅 Lencana (`lencana.js`)** — 24 target pendek: gaji pertama, rajin masuk,
 staf tetap, supervisor, manajer operasional, kolektor ikan (15 & 40 ekor),
 rajin ibadah, tangan dapur, kencan perdana, resmi jadian, lamaran diterima,
 menikah, jadi orang tua, tiga anak, rumah hangat, naik kelas, rumah sendiri,
-uang sepuluh juta, setengah ratus juta, dikenal kota, sepuluh tahun. Lencana
+uang sepuluh juta, setengah ratus juta, dikenal kota, sepuluh tahun, kucing
+kos, dan sepuluh kabar yang kau tangani. Lencana
 diperiksa tiap pergantian hari dan setiap kali sesuatu penting terjadi, lalu
 diumumkan lewat toast + catatan jurnal. Sekali didapat, tidak pernah dicabut.
+
+### Cuaca yang menusuk, barang yang hidup, kabar dari tetangga
+
+Tiga lapis kecil yang membuat dunia terasa berjalan walau kau diam.
+
+**Hujan sekarang ada harganya.** `WEATHER_FX` (di `data.js`) memberi tiap cuaca
+efek mekanik: jalan jadi lebih lambat, mood dan energi terkikis **per jam**
+selama kau di luar. Kalau tasmu berisi **Payung Lipat** (Rp 45.000 di toko),
+hujan hanya membuatmu berjalan 0,96× — bukan 0,84× — dan tagihan moodnya
+turun dari −3 ke −1. Ikon cuaca di taskbar menampilkan 🌂 saat payung bekerja,
+dan buku harian mencatat "Kamu kehujanan di jalan" sekali setiap cuaca
+berubah. Di dalam ruangan tidak ada tagihan apa pun.
+
+**Barang mati jadi hidup.** Panel Tas sekarang punya tombol per barang:
+
+| Barang | Tombol | Efek |
+| --- | --- | --- |
+| 📖 Buku Bacaan | **Baca (30 mnt)** | performa +1,5, mood +2, sekali sehari |
+| 🚬 Bungkus Rokok | **Merokok** | mood +5, kesehatan −8; tiga hari berturut lalu −2 kesehatan tiap hari |
+| 🪴 Tanaman Kecil | **Taruh di rumah** | pot di ruangan +1 mood tiap hari (maks 3, tidak muat di kos) |
+| ☂️ Payung Lipat | *Dipakai otomatis* | menahan hujan di jalan |
+
+**📨 Kabar harian.** Sekitar separuh hari ada satu kejadian kecil yang menunggu:
+kembalian lebih di warung, kucing di depan pintu kos, listrik mati, air PAM
+mati, hajatan tetangga, tawaran lembur, ikan besar di sungai, anak demam,
+kerja bakti kerukunan, wasiat buku, sumbangan, atau jemuran yang ditinggal
+hujan. Masing-masing punya 2–3 pilihan dengan konsekuensi berbeda (uang, mood,
+energi, kesehatan, reputasi, kerukunan, waktu) dan sebagian mengubah keadaan:
+mengadopsi kucing menambah `flags.cat` dan lencana "Penghuni Kedua".
+
+Pintu masuknya dua: aplikasi **📨 Kabar** di ponsel (ringkasan hari ini +
+riwayat 12 kabar terakhir) dan hotspot **📨 Kabar dari tetangga** di kamar kos.
+Layarnya adegan penuh dengan kartu kertas; pilih dengan klik, angka **1–3**,
+atau Spasi/Enter. Hari yang sama selalu memberi kejadian yang sama (bibit
+`makeRng(day * 7919 + shift + 13)`), dan game mengusahakan kabar yang belum
+pernah kau lihat.
+
+![Layar kejadian: kartu kertas "Listrik mati" di atas ruangan malam dengan pot tanaman](docs/layar-kejadian.jpg)
+
+*Layar kejadian — `kejadian.js` meminjam pelukis ruangan dari `sceneShell.js`,
+jadi kabar terasa terjadi di rumahmu sendiri; kartu `.ev-card` berisi judul,
+tempat, tiga pilihan, lalu kartu hasil dengan satu tombol `Lanjut`.*
 
 ### Ending: sepuluh tahun kemudian
 
@@ -703,14 +746,17 @@ Cuaca berganti sendiri tiap **2–5 jam game** di antara empat keadaan:
 
 | Cuaca | Matahari | Kabut | Hujan | Efek bermain |
 | --- | --- | --- | --- | --- |
-| ☀️ Cerah | 100% | tipis | — | cuaca terbaik untuk memancing |
-| ⛅ Berawan | 78% | sedang | — | netral |
-| ☁️ Mendung | 50% | tebal | — | suasana murung, mood turun sedikit |
-| 🌧️ Hujan | 33% | tebal + kelabu | deras | warga berlindung, jalan lengang |
+| ☀️ Cerah | 100% | tipis | — | cuaca terbaik untuk memancing; jalan 1,0× |
+| ⛅ Berawan | 78% | sedang | — | netral; jalan 0,98× |
+| ☁️ Mendung | 50% | tebal | — | suasana murung, mood −1/jam; jalan 0,96× |
+| 🌧️ Hujan | 33% | tebal + kelabu | deras | mood −3 & energi −2 per jam di luar; jalan 0,84× (0,96× dengan payung) |
 
 Transisi antar cuaca memakan ±0,55 jam game, jadi langit menggelap dan hujan
 turun perlahan (bukan lompatan). Setiap perubahan memunculkan notifikasi dan
-tercatat di jurnal; HUD menampilkan ikon cuaca di samping jam.
+tercatat di jurnal; HUD menampilkan ikon cuaca di samping jam. Efek mekaniknya
+berasal dari `WEATHER_FX` dan hanya berlaku di luar ruangan — di dalam kos,
+kantor, atau layar adegan, cuaca cuma pemandangan (lihat bagian *Cuaca yang
+menusuk, barang yang hidup, kabar dari tetangga*).
 
 ![Hujan di Jalan Utama: cahaya redup, kabut kelabu](docs/game-rain.jpg)
 
@@ -766,8 +812,9 @@ src/game/rumah.js        adegan rumah tangga: sambutan, makan malam, anak
 src/game/ulangtahun.js   adegan ulang tahun anak: kue + cara merayakan
 src/game/harian.js       buku harian otomatis: halaman per hari + ilustrasi
 src/game/album.js        album foto: potret momen & tombol kamera di adegan
-src/game/lencana.js      panel 22 lencana pencapaian
+src/game/lencana.js      panel 24 lencana pencapaian
 src/game/epilog.js       ending sepuluh tahun: empat bab + dua pilihan akhir
+src/game/kejadian.js     layar kejadian harian (kabar dari tetangga)
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

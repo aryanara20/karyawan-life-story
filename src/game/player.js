@@ -90,6 +90,7 @@ export class Player {
     this.vel = new THREE.Vector3();
     this.facing = Math.PI;
     this.speed = 0;
+    this.speedMul = 1;        // pengali kecepatan (cuaca, nanti kendaraan)
     this.target = null;        // klik-untuk-jalan
     this.state = 'idle';
     this.busy = false;         // sedang duduk/bekerja
@@ -164,7 +165,8 @@ export class Player {
 
     const run = (input && input.run) || (input && input.axis && input.axis.run);
     const speedScale = manual ? mag : 1;
-    const wantSpeed = (mx || mz) ? (run ? 4.6 : 2.55) * speedScale : 0;
+    // speedMul dipakai cuaca (hujan membuat jalan lambat) — diisi game.js
+    const wantSpeed = (mx || mz) ? (run ? 4.6 : 2.55) * speedScale * (this.speedMul || 1) : 0;
     const accel = wantSpeed > 0 ? 12 : 16;
     this.speed += (wantSpeed - this.speed) * Math.min(1, accel * dt);
     if (this.speed < 0.02) this.speed = 0;

@@ -5,7 +5,7 @@ benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termas
 gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
 butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
 
-Status sekarang: 51 modul, satu berkas `dist/` ±2,5 MB, seluruh sistem inti
+Status sekarang: 52 modul, satu berkas `dist/` ±2,5 MB, seluruh sistem inti
 (waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 18 adegan
 layar penuh, buku harian, album foto, 22 lencana, epilog 10 tahun) jalan dan
 lolos `tools/check.mjs`.
@@ -28,9 +28,9 @@ lolos `tools/check.mjs`.
 | --- | --- | --- | --- |
 | P1-1 | **Romansa berhenti di kata "menikah"** | `state.marry()` hanya menulis catatan + mood; tidak ada adegan, pasangan tidak pernah muncul, anak hanya angka `flags.children` | Ini justru bagian yang paling ditunggu dari judul "*Life Story*". |
 | P1-2 | **Rumah tidak bisa ditinggali** | `HOUSING` punya 3 tingkat, tetapi tidur tetap di hotspot `kos_bed`; `kontrakan` cuma close-up, bukan ruangan yang dimasuki | Beli "Rumah Kecil" Rp2,6 jt/bulan tapi tetap tidur di kos = dunia tidak konsisten. |
-| P1-3 | **Cuaca tidak menyentuh mekanik** | `weather.js` hanya mengubah cahaya/langit | Barang `payung` ada di `ITEMS` tapi **tidak dipakai kode mana pun**. |
-| P1-4 | **Dunia tanpa kejadian** | Tidak ada `Math.random()` di `state.onNewDay()` selain energi tidur | Setiap hari sama: absen, 3 tugas, pulang. Tidak ada yang diceritakan besok. |
-| P1-5 | **Barang tanpa fungsi** | `payung`, `buku`, `kain`, `tanaman`, `rokok` hanya dipakai sistem hadiah | Tas penuh benda yang tidak bisa dilakukan apa-apa. |
+| ~~P1-3~~ | ~~**Cuaca tidak menyentuh mekanik**~~ | **SELESAI** — `WEATHER_FX` (`data.js`) + `game.applyWeather()` | Hujan: jalan 0,84× (0,96× dengan payung), mood −3 & energi −2 per jam di luar ruangan. HUD menampilkan 🌂 saat payung bekerja. |
+| ~~P1-4~~ | ~~**Dunia tanpa kejadian**~~ | **SELESAI** — `EVENTS` (`data.js`) + `state.rollEvent()` + `kejadian.js` | 12 kabar harian dengan 2–3 pilihan berakibat; muncul ±separuh hari, dicatat di panel 📨 Kabar dan lencana *Warga yang Hadir*. |
+| ~~P1-5~~ | ~~**Barang tanpa fungsi**~~ | **SELESAI** — `ITEMS[].use` + `game.useItem()` | Buku bisa dibaca (+1,5 performa/hari), rokok punya kebiasaan, tanaman ditanam (pot muncul di ruangan, +1 mood/hari), payung bekerja otomatis. |
 | P1-6 | **Ekonomi lurus** | Tidak ada utang/cicilan, tidak ada transport (selalu jalan kaki), tidak ada pasar yang berubah harga | Tidak ada tekanan jangka panjang setelah gaji stabil. |
 
 ---
@@ -46,10 +46,12 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
    dirangkum `state.closeDiaryPage()` saat hari berganti (tidak bergantung pada
    jurnal 40 catatan), ilustrasi `paintDiaryScene()` mengikuti cuaca, satu
    kalimat tangan per hari, 60 halaman terakhir disimpan.
-2. **Payung saat hujan** — kalau `weather.id === 'hujan'` dan `payung` di tas,
-   kecepatan jalan naik + mood tidak turun. Sekali pakai di `advance()`.
-3. **Kucing kos** — kucing dari adegan Santai (`paintRestScene`) diadopsi,
-   duduk di kamar kos, bisa diberi makan (item `makan`), mood +2/hari.
+2. ~~**Payung saat hujan**~~ — **SELESAI** — `WEATHER_FX.hujanPayung`
+   (jalan 0,96× bukan 0,84×, mood −1 bukan −3), dipakai otomatis selama payung
+   ada di tas; tagihan ditagih per jam lewat `wetMinutes`.
+3. ~~**Kucing kos**~~ — **SELESAI** (jalur kejadian harian): kabar *Kucing di
+   depan pintu* → `flags.cat` + lencana **Penghuni Kedua**. Memberi makan
+   harian belum ada — kandidat berikutnya.
 4. **Pesan singkat ke pasangan** — aplikasi "Pesan" sudah ada; tambah tombol
    "kirim pesan" ke kandidat (sekali/hari, +1 hati, 5 menit).
 5. **Hadiah ulang tahun** — tiap 30 hari ada ulang tahun pemain; kandidat yang
@@ -137,8 +139,13 @@ Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
    10 tahun + pencapaian (P0-2, gimmick 1, 6, 11, 12).~~ **Selesai** — empat
    aplikasi ponsel (`harian.js`, `album.js`, `lencana.js`) + `epilog.js`;
    lihat README "Buku harian, album, dan lencana" dan `docs/PENGEMBANGAN.md`
-   §6.6g. Sisa yang belum disentuh dari daftar ini: payung hujan, kucing kos,
-   pasar malam, lomba 17-an, utang & KPR, transport.
+   §6.6g. Sisa yang belum disentuh dari daftar ini: pasar malam, lomba 17-an,
+   utang & KPR, transport.
+4. ~~**Gelombang D — "dunia hidup"**: payung hujan (P1-3) + barang berfungsi
+   (P1-5) + kejadian harian & kucing kos (P1-4, gimmick 2–3).~~ **Selesai** —
+   `WEATHER_FX`, `ITEMS[].use`, `EVENTS` + `kejadian.js`, pot tanaman di
+   ruangan; lihat README "Cuaca yang menusuk, barang yang hidup, kabar dari
+   tetangga" dan `docs/PENGEMBANGAN.md` §6.6h.
 
 Gelombang B dan C saling menguatkan: adegan nikah & anak jadi halaman buku
 harian dan foto album, dan semuanya bermuara di epilog 10 tahun.

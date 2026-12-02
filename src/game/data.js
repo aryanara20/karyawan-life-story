@@ -21,6 +21,25 @@ export const CONFIG = {
   totalYears: 10,
 };
 
+/**
+ * **Efek cuaca pada pemain** (gelombang "dunia hidup").
+ *
+ * Cuaca dulu hanya mengubah cahaya. Sekarang `hujan` dan `mendung` menyentuh
+ * mekanik: jalan melambat dan — kalau kamu berada di luar ruangan — mood &
+ * energi terkikis tiap jam game. Payung di tas menahan sebagian besar efeknya.
+ *
+ * Angka `mood`/`energy` di sini adalah **per jam game** (60 menit), diterapkan
+ * `game.applyWeather()`; `walk` mengalikan kecepatan jalan (2,55 / 4,6 m/s).
+ */
+export const WEATHER_FX = {
+  cerah: { walk: 1, mood: 0, energy: 0, wet: false },
+  berawan: { walk: 1, mood: 0, energy: 0, wet: false },
+  mendung: { walk: 0.96, mood: -1, energy: 0, wet: false },
+  hujan: { walk: 0.84, mood: -3, energy: -2, wet: true },
+  // dipakai saat `hujan` + payung ada di tas
+  hujanPayung: { walk: 0.96, mood: -1, energy: 0, wet: true },
+};
+
 /* ==========================================================================
  * Karier
  * ========================================================================== */
@@ -38,14 +57,18 @@ export const CAREER = [
 export const ITEMS = {
   makan: { name: 'Nasi + Lauk Warung', price: 15000, icon: '🍛', energy: 26, mood: 6, health: 3 },
   kopi: { name: 'Kopi Sachet', price: 6000, icon: '☕', energy: 14, mood: 3 },
-  rokok: { name: 'Bungkus Rokok', price: 25000, icon: '🚬', energy: 0, mood: 5, health: -8 },
+  rokok: { name: 'Bungkus Rokok', price: 25000, icon: '🚬', energy: 0, mood: 5, health: -8,
+    use: 'merokok', useLabel: 'Merokok', useHint: 'Mood naik, kesehatan turun, bisa jadi kebiasaan' },
   obat: { name: 'Obat Warung', price: 18000, icon: '💊', health: 22 },
   bunga: { name: 'Buket Bunga', price: 45000, icon: '💐', gift: 2 },
   cokelat: { name: 'Cokelat Kotak', price: 32000, icon: '🍫', gift: 2 },
-  buku: { name: 'Buku Bacaan', price: 55000, icon: '📚', gift: 1, study: 1 },
+  buku: { name: 'Buku Bacaan', price: 55000, icon: '📚', gift: 1, study: 1,
+    use: 'baca', useLabel: 'Baca (30 mnt)', useHint: '+1,5 performa, sekali sehari' },
   kain: { name: 'Kain Batik Lipat', price: 70000, icon: '🧣', gift: 3 },
-  tanaman: { name: 'Tanaman Kecil', price: 40000, icon: '🪴', gift: 2 },
-  payung: { name: 'Payung Lipat', price: 35000, icon: '🌂', gift: 1 },
+  tanaman: { name: 'Tanaman Kecil', price: 40000, icon: '🪴', gift: 2,
+    use: 'tanam', useLabel: 'Taruh di rumah', useHint: '+1 mood tiap hari (maks 3 pot)' },
+  payung: { name: 'Payung Lipat', price: 35000, icon: '🌂', gift: 1,
+    use: 'payung', passive: true, useLabel: 'Dipakai otomatis', useHint: 'Menahan hujan saat di jalan' },
 };
 
 export const HOUSING = [
@@ -1231,7 +1254,7 @@ export const ALBUM = {
 };
 
 /**
- * **Lencana** — 22 target pendek yang menandai kemajuan.
+ * **Lencana** — 24 target pendek yang menandai kemajuan.
  *
  * `test(st)` menerima `GameState`; lencana yang lolos disimpan di
  * `state.flags.lencana` dan tidak pernah hilang lagi walau kondisi mundur.
@@ -1285,6 +1308,11 @@ export const LENCANA = {
       hint: 'Ibadah, kerja rapi, hadiah kecil.', test: (st) => st.stats.reputation >= 80 },
     { id: 'sepuluh', icon: '🌅', name: 'Sepuluh Tahun', desc: 'Sampai ke akhir cerita.',
       hint: 'Hari ke-3600.', test: (st) => !!st.flags.endingSeen },
+    { id: 'kucing', icon: '🐈', name: 'Penghuni Kedua', desc: 'Kucing kos tinggal bersamamu.',
+      hint: 'Suatu hari ada kucing di depan pintu.', test: (st) => !!st.flags.cat },
+    { id: 'kabar', icon: '📨', name: 'Warga yang Hadir', desc: 'Tangani 10 kabar harian.',
+      hint: 'Buka 📨 Kabar tiap hari, jangan diabaikan.',
+      test: (st) => ((st.counts && st.counts.event) || 0) >= 10 },
   ],
 };
 
@@ -1309,4 +1337,219 @@ export const EPILOG = {
     keluarga: 'Keluarga',
     kota: 'Saranjana',
   },
+};
+
+/* ==========================================================================
+ * Kejadian harian (gelombang "dunia hidup")
+ * ========================================================================== */
+
+/**
+ * **Kejadian kecil harian** — P1-4 di RENCANA-GIMMICK: dunia yang sama tiap hari.
+ *
+ * `state.rollEvent()` memilih satu kejadian saat hari berganti (peluang
+ * `chance`, jeda minimal `gapDays`), dengan bobot ke kejadian yang belum pernah
+ * dialami. Pemain menemukannya di aplikasi **📨 Kabar** atau hotspot di kamar,
+ * lalu membuka layar `kejadian.js` dan memilih satu dari 2–3 tanggapan.
+ *
+ * Bentuk satu kejadian:
+ *   { id, icon, title, text, painter, place, when?, choices: [
+ *       { id, label, note, line, fx: { money, mood, energy, health,
+ *         reputation, harmony, minutes, cat, item, plants } } ] }
+ *
+ * `painter` memilih latar dari pelukis yang sudah ada (`home`, `warung`,
+ * `water`, `rest`, `mosque`, `clinic`, `farm`, `kitchen`) — tidak ada seni baru
+ * selain pot tanaman di ruang tamu.
+ */
+export const EVENTS = {
+  icon: '📨',
+  title: 'Kabar hari ini',
+  chance: 0.55,        // peluang kejadian per hari
+  gapDays: 1,          // minimal satu hari tanpa kejadian di antaranya
+  maxLog: 12,          // riwayat di aplikasi Kabar
+  tone: 'kabar',
+  items: [
+    {
+      id: 'jemuran', icon: '🧺', title: 'Tetangga minta tolong',
+      painter: 'home', place: 'Gang depan kos',
+      text: 'Bu Ratna mengetuk pintu. “Le, jemuranku masih di luar, hujan mau turun. Bisa bantu angkat?”',
+      when: (st) => st.day > 2,
+      choices: [
+        { id: 'bantu', label: 'Bantu angkat jemuran', note: '40 menit, basah sedikit',
+          line: 'Kalian berdua berlari di gang. Bu Ratna menyebut namamu ke semua orang di pos ronda.',
+          fx: { minutes: 40, mood: 4, reputation: 4, energy: -4 } },
+        { id: 'tolak', label: '“Maaf, saya sedang buru-buru.”', note: 'Tidak ada biaya',
+          line: 'Ia mengangguk dan pergi sendiri. Hujan turun lima menit kemudian.',
+          fx: { mood: -2, reputation: -1 } },
+      ],
+    },
+    {
+      id: 'kembalian', icon: '🧾', title: 'Kembalian lebih',
+      painter: 'warung', place: 'Warung Selly',
+      text: 'Selly menyerahkan kembalian, lalu buru-buru melayani pembeli lain. Kamu menghitung: lebih sepuluh ribu.',
+      when: (st) => st.day > 1,
+      choices: [
+        { id: 'balikin', label: 'Kembalikan uangnya', note: 'Reputasi naik',
+          line: '“Lho, kamu jujur ya.” Ia menambahkan sebungkus kopi ke kantongmu.',
+          fx: { reputation: 3, mood: 5, item: 'kopi' } },
+        { id: 'simpan', label: 'Diamkan saja', note: '+Rp10.000, mood turun',
+          line: 'Uangnya masuk kantong. Sepanjang jalan pulang kamu menghitung ulang, dan tetap merasa kurang.',
+          fx: { money: 10000, mood: -4 } },
+      ],
+    },
+    {
+      id: 'kucing', icon: '🐈', title: 'Kucing di depan pintu',
+      painter: 'home', place: 'Teras kos',
+      text: 'Seekor kucing kampung duduk di depan pintu, basah, dan menatapmu seperti sudah kenal lama.',
+      when: (st) => !st.flags.cat,
+      choices: [
+        { id: 'adopsi', label: 'Beri makan, biarkan tinggal', note: '+1 mood tiap hari',
+          line: 'Ia masuk, memutar tiga kali di lantai, lalu tidur. Rumah ini sekarang punya penghuni kedua.',
+          fx: { mood: 8, item: 'makan', cat: true, minutes: 15 } },
+        { id: 'usir', label: 'Tutup pintu pelan-pelan', note: 'Mood turun',
+          line: 'Ia tidak pergi. Ia cuma duduk lebih jauh, di bawah pohon.',
+          fx: { mood: -3 } },
+      ],
+    },
+    {
+      id: 'listrik', icon: '🔌', title: 'Listrik mati',
+      painter: 'home', place: 'Kamar',
+      text: 'Lampu berkedip dua kali, lalu gelap. Dari rumah sebelah terdengar suara genset dan tawa anak-anak.',
+      when: (st) => st.day > 2,
+      choices: [
+        { id: 'lilin', label: 'Nyalakan lilin, tidur lebih awal', note: 'Energi pulih',
+          line: 'Kamu tidur dengan lilin di meja. Matanya kecil, tapi cukup untuk membaca dua halaman.',
+          fx: { mood: 2, energy: +6, minutes: 20 } },
+        { id: 'nongkrong', label: 'Ikut duduk di depan rumah tetangga', note: 'Reputasi & mood',
+          line: 'Kamu duduk di tikar, mendengar cerita lama Pak RT sampai listrik menyala lagi.',
+          fx: { minutes: 45, mood: 6, reputation: 2 } },
+        { id: 'betulkan', label: 'Coba betulkan sekring sendiri', note: 'Risiko',
+          line: 'Sekringnya memang putus. Kamu menggantinya dengan tangan gemetar — dan lampu menyala.',
+          fx: { minutes: 30, mood: 3, energy: -8, reputation: 3, health: -3 } },
+      ],
+    },
+    {
+      id: 'air', icon: '🚰', title: 'Air tidak mengalir',
+      painter: 'home', place: 'Kamar mandi',
+      text: 'Keran berbunyi kosong. Di luar, tukang air sedang mengisi jeriken dengan harga dua kali lipat.',
+      when: (st) => st.day > 4,
+      choices: [
+        { id: 'beli', label: 'Beli dua jeriken', note: 'Rp12.000',
+          line: 'Kamu mandi cepat dan menghemat sisanya untuk malam.',
+          fx: { money: -12000, mood: 1, minutes: 20 } },
+        { id: 'tampung', label: 'Tampung air hujan', note: 'Gratis, kurang nyaman',
+          line: 'Airnya dingin dan berbau atap. Kamu mandi sambil mengumpat pelan.',
+          fx: { mood: -3, health: -2, minutes: 25 } },
+      ],
+    },
+    {
+      id: 'hajatan', icon: '💌', title: 'Undangan hajatan',
+      painter: 'home', place: 'Pintu kamar',
+      text: 'Anak Pak RT menyerahkan undangan pernikahan tetangga. Ada amplop yang harus diisi.',
+      when: (st) => st.day > 6,
+      choices: [
+        { id: 'isi', label: 'Isi Rp50.000', note: 'Reputasi naik',
+          line: 'Kamu datang sebentar, makan satu piring, dan pulang. Namamu tercatat di buku tamu.',
+          fx: { money: -50000, reputation: 4, mood: 4, minutes: 60 } },
+        { id: 'kecil', label: 'Isi Rp10.000, datang sebentar', note: 'Netral',
+          line: 'Amplopnya tipis, tapi kamu datang. Itu tetap dihitung.',
+          fx: { money: -10000, reputation: 1, mood: 2, minutes: 30 } },
+        { id: 'lewat', label: 'Bilang tidak bisa datang', note: 'Reputasi turun',
+          line: 'Kamu mengembalikan undangannya. Ia tersenyum, tapi tidak seperti biasanya.',
+          fx: { reputation: -3, mood: -1 } },
+      ],
+    },
+    {
+      id: 'lembur', icon: '📞', title: 'Telepon dari kantor',
+      painter: 'home', place: 'Kamar',
+      text: 'Bos Zukerbek menelepon: ada laporan yang harus masuk malam ini. “Satu jam saja,” katanya.',
+      when: (st) => st.career.shiftsWorked >= 2,
+      choices: [
+        { id: 'kerjakan', label: 'Kerjakan sekarang', note: 'Upah + performa',
+          line: 'Kamu mengerjakannya di meja lipat, dengan kipas dan kopi sachet terakhir.',
+          fx: { minutes: 90, money: 120000, energy: -14, reputation: 3 } },
+        { id: 'tolak', label: '“Besok pagi saja, Pak.”', note: 'Performa turun',
+          line: 'Ada jeda panjang sebelum ia menjawab “ya”. Kamu tidur, tapi tidak nyenyak.',
+          fx: { mood: -2, reputation: -2 } },
+      ],
+    },
+    {
+      id: 'ikan', icon: '🐟', title: 'Kabar dari sungai',
+      painter: 'water', place: 'Pinggir sungai',
+      text: 'Seorang pemancing bilang ikannya sedang naik ke hilir hari ini. “Sore ini paling ramai.”',
+      when: (st) => st.day > 3,
+      choices: [
+        { id: 'percaya', label: 'Percaya dan siapkan pancing', note: 'Mood & energi',
+          line: 'Kamu memeriksa senar dan kail sampai matahari turun. Besok kamu akan datang lebih pagi.',
+          fx: { mood: 5, energy: -3, minutes: 25 } },
+        { id: 'abaikan', label: '“Ah, mitos.”', note: '—',
+          line: 'Sore itu kamu lewat jembatan dan melihat empat orang mengangkat ikan besar.',
+          fx: { mood: -1 } },
+      ],
+    },
+    {
+      id: 'anak_demam', icon: '🌡️', title: 'Anak demam',
+      painter: 'home', place: 'Kamar',
+      text: 'Tengah malam, anakmu terbangun dan menangis. Kepalanya hangat, kamar terasa lebih dingin dari biasanya.',
+      when: (st) => (st.flags.childBorn || []).length > 0,
+      choices: [
+        { id: 'klinik', label: 'Bawa ke klinik sekarang', note: 'Rp40.000',
+          line: 'Perawat jaga memberinya obat dan satu sendok sirup. Demamnya turun sebelum subuh.',
+          fx: { money: -40000, health: 0, mood: 3, harmony: 6, minutes: 60 } },
+        { id: 'kompres', label: 'Kompres sendiri sampai pagi', note: 'Tidak tidur',
+          line: 'Kamu bergantian dengan pasanganmu sampai matahari terbit. Demamnya turun pelan-pelan.',
+          fx: { energy: -18, mood: 1, harmony: 4, minutes: 120 } },
+        { id: 'biarkan', label: 'Peluk saja, tunggu pagi', note: 'Kerukunan turun',
+          line: 'Ia menangis lebih lama. Paginya pasanganmu tidak bicara banyak.',
+          fx: { mood: -4, harmony: -8 } },
+      ],
+    },
+    {
+      id: 'kerukunan', icon: '🍽️', title: 'Pasanganmu diam saja',
+      painter: 'home', place: 'Meja makan',
+      text: 'Ia duduk di ujung meja, piringnya penuh, tapi tidak disentuh. Sudah tiga hari kamu pulang lewat tengah malam.',
+      when: (st) => st.flags.married && (st.flags.harmony ?? 100) < 70,
+      choices: [
+        { id: 'dengar', label: 'Letakkan ponsel, dengarkan', note: 'Kerukunan naik',
+          line: 'Ia bercerita satu jam. Tidak semuanya tentangmu, tapi cukup.',
+          fx: { minutes: 60, harmony: 12, mood: 4 } },
+        { id: 'beli', label: 'Beli makanan kesukaannya', note: 'Rp35.000',
+          line: 'Kalian makan tanpa banyak kata, tapi piringnya habis. Malam itu lebih hangat.',
+          fx: { money: -35000, harmony: 7, mood: 3, minutes: 40 } },
+        { id: 'tidur', label: '“Aku capek. Besok, ya.”', note: 'Kerukunan turun',
+          line: 'Ia menutup pintu lebih pelan dari biasanya — dan itu justru terdengar.',
+          fx: { harmony: -6, mood: -3 } },
+      ],
+    },
+    {
+      id: 'wasiat_buku', icon: '📚', title: 'Buku di bangku taman',
+      painter: 'rest', place: 'Taman kota',
+      text: 'Ada buku tertinggal di bangku, halaman terakhirnya ditandai. Tidak ada nama di dalamnya.',
+      when: (st) => st.day > 5,
+      choices: [
+        { id: 'baca', label: 'Duduk dan baca sampai bab itu', note: 'Mood & performa',
+          line: 'Kamu membaca tiga puluh halaman, lalu menaruhnya kembali di tempat yang sama.',
+          fx: { minutes: 45, mood: 4, } },
+        { id: 'simpan', label: 'Simpan, siapa tahu ada yang mencari', note: 'Reputasi',
+          line: 'Dua hari kemudian seseorang menyebutnya di warung. Kamu mengembalikannya.',
+          fx: { reputation: 2, mood: 2 } },
+      ],
+    },
+    {
+      id: 'sumbangan', icon: '🛠️', title: 'Kerja bakti mendadak',
+      painter: 'home', place: 'Jalan depan',
+      text: 'Pak RT memegang pengeras suara: “Semua warga, saluran air tersumbat!” Tiga orang sudah membawa cangkul.',
+      when: (st) => st.day > 3,
+      choices: [
+        { id: 'ikut', label: 'Ikut turun ke saluran', note: 'Reputasi naik, badan pegal',
+          line: 'Dua jam berlumpur. Warga menyebut namamu saat makan bersama di pinggir jalan.',
+          fx: { minutes: 120, energy: -20, health: -3, reputation: 6, mood: 3 } },
+        { id: 'uang', label: 'Titip Rp20.000 untuk konsumsi', note: 'Reputasi kecil',
+          line: 'Pak RT mencatat namamu. Kamu pulang lebih cepat dari yang lain.',
+          fx: { money: -20000, reputation: 2, mood: 1 } },
+        { id: 'lewat', label: 'Pura-pura tidak dengar', note: 'Reputasi turun',
+          line: 'Kamu masuk dan menutup pintu. Suara cangkul terdengar sampai malam.',
+          fx: { reputation: -3, mood: -2 } },
+      ],
+    },
+  ],
 };

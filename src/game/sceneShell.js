@@ -5484,7 +5484,7 @@ function drawChild(ctx, { x, y, s, tier, night, shirt }) {
   ctx.stroke();
 }
 
-function homeStatic(ctx, { w, h, hour, tier = 'kontrakan', look = null, kids = [], harmony = 80 }) {
+function homeStatic(ctx, { w, h, hour, tier = 'kontrakan', look = null, kids = [], harmony = 80, plants = 0 }) {
   const night = hour > 18.3 || hour < 5.4;
   const dusk = !night && hour > 16.3;
   const floorY = h * 0.6;
@@ -5750,6 +5750,39 @@ function homeStatic(ctx, { w, h, hour, tier = 'kontrakan', look = null, kids = [
     }
   }
 
+  /* ------------------------------- tanaman -------------------------------- */
+  // Pot dari barang `tanaman` (gelombang "dunia hidup"): maksimal tiga,
+  // ditaruh di sudut kanan ruang tamu, ikut malam/hangat seperti perabot lain.
+  const pots = Math.max(0, Math.min(3, plants | 0));
+  for (let i = 0; i < pots; i++) {
+    const px = w * (0.032 + i * 0.045);
+    const py = h * 0.905;
+    const ps = h * (0.062 - i * 0.005);
+    // pot
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(px - ps * 0.5, py - ps * 0.9);
+      ctx.lineTo(px + ps * 0.5, py - ps * 0.9);
+      ctx.lineTo(px + ps * 0.36, py);
+      ctx.lineTo(px - ps * 0.36, py);
+      ctx.closePath();
+    }, night ? '#7a4a3c' : '#b8674a', 2, night ? 'rgba(14,10,6,0.8)' : 'rgba(90,48,32,0.75)');
+    // bibir pot
+    outlined(ctx, () => rr(ctx, px - ps * 0.56, py - ps * 1.02, ps * 1.12, ps * 0.16, ps * 0.05),
+      night ? '#8b5646' : '#cf7a57', 1.8, night ? 'rgba(14,10,6,0.8)' : 'rgba(90,48,32,0.7)');
+    // daun
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI * (0.2 + k * 0.15);
+      const len = ps * (0.55 + (k % 2) * 0.22);
+      outlined(ctx, () => {
+        ctx.beginPath();
+        ctx.ellipse(px + Math.cos(a) * len * 0.55, py - ps * 1.05 + Math.sin(a) * len * 0.6,
+          ps * 0.16, ps * 0.28, a + Math.PI / 2, 0, Math.PI * 2);
+      }, k % 2 ? (night ? '#2f4a3a' : '#4d8256') : (night ? '#3a5c46' : '#63a06a'),
+      1.4, night ? 'rgba(12,22,14,0.75)' : 'rgba(34,64,38,0.7)');
+    }
+  }
+
   /* ------------------------------- pasangan ------------------------------- */
   if (look) {
     const px = cozy ? w * 0.47 : w * 0.5;
@@ -5826,10 +5859,11 @@ export function paintHomeScene(ctx, opts = {}) {
   const kidKey = kids.map((k) => k.id).join('') || 'x';
   const lookKey = opts.lookId || 'x';
   const hb = Math.round((opts.harmony ?? 80) / 20);   // postur pasangan ikut kerukunan
+  const plants = Math.max(0, Math.min(3, opts.plants | 0));
   paintWithLayer(
-    ctx, opts, `home-${tier}-${lookKey}-${kidKey}-${hb}`,
+    ctx, opts, `home-${tier}-${lookKey}-${kidKey}-${hb}-${plants}`,
     (c, size) => homeStatic(c, {
-      ...size, hour: size.hour, tier, look: opts.look, kids, harmony: opts.harmony ?? 80,
+      ...size, hour: size.hour, tier, look: opts.look, kids, harmony: opts.harmony ?? 80, plants,
     }),
     homeLive,
   );

@@ -169,7 +169,14 @@ export class UI {
       const icon = this.$('hud-weather-icon');
       const name = this.$('hud-weather-name');
       if (icon && icon.textContent !== weather.icon) icon.textContent = weather.icon;
-      if (name && name.textContent !== weather.name) name.textContent = weather.name;
+      // hujan + payung di tas: penanda kecil supaya pemain tahu payungnya bekerja
+      const wet = weather.id === 'hujan';
+      const umbrella = wet && typeof state.hasUmbrella === 'function' && state.hasUmbrella();
+      const label = wet ? `${weather.name}${umbrella ? ' 🌂' : ''}` : weather.name;
+      if (name && name.textContent !== label) name.textContent = label;
+      if (name) name.title = umbrella
+        ? 'Payungmu dipakai otomatis: jalan lebih cepat, mood & energi tidak terkikis.'
+        : wet ? 'Tanpa payung: jalan melambat, mood & energi terkikis tiap jam di luar.' : '';
     }
   }
 

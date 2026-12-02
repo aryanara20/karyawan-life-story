@@ -4,7 +4,7 @@
  */
 import {
   CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks, WEDDING, HOME,
-  JADIAN, LAMARAN, BIRTHDAY, DIARY, LENCANA, EPILOG,
+  JADIAN, LAMARAN, BIRTHDAY, DIARY, LENCANA, EPILOG, EVENTS,
 } from './data.js';
 import { makeRng } from '../core/util.js';
 
@@ -58,6 +58,14 @@ export class GameState {
       album: [],              // foto wajib (sekali seumur cerita)
       shots: [],              // foto manual dari tombol 📷
       lencana: [],            // id lencana yang sudah didapat
+      readDay: 0,             // hari terakhir membaca buku
+      smokeDay: 0,            // hari terakhir merokok
+      smokeStreak: 0,         // berapa hari berturut merokok
+      plants: 0,              // pot tanaman di rumah (maks 3)
+      cat: false,             // kucing kos sudah diadopsi
+      event: null,            // kejadian hari ini { id, day, done, choice }
+      eventDay: 0,            // hari kejadian terakhir (untuk jeda)
+      eventLog: [],           // riwayat kejadian terbaru
     };
     this.relationships = {};
     for (const c of CANDIDATES) {
@@ -75,6 +83,7 @@ export class GameState {
       date: 0,        // kencan yang dijalani sampai selesai
       cheer: 0,       // ulang tahun anak yang dirayakan
       shot: 0,        // foto manual (hanya dipakai untuk id unik)
+      event: 0,       // kejadian harian yang sudah ditangani
     };
     // tugas kantor harian: 3 tugas (2 pagi, 1 siang), diacak per hari
     this.jobs = { day: 0, tasks: [] };
@@ -150,6 +159,21 @@ export class GameState {
         this.pushNote(`${c.name} pindah dari Saranjana. Kamu tidak sempat mengenalnya.`);
       }
     }
+    // "dunia hidup": tanaman menyejukkan kamar, rokok menagih badannya
+    if (this.flags.plants > 0) {
+      this.stats.mood = clamp(this.stats.mood + Math.min(3, this.flags.plants));
+    }
+    if (this.flags.smokeStreak > 0 && this.day - (this.flags.smokeDay || 0) > 1) {
+      this.flags.smokeStreak = 0;          // sehari tanpa rokok memutus rantai
+    }
+    if (this.flags.smokeStreak >= 3) {
+      this.changeStat('health', -2);
+      if (this.flags.smokeStreak === 5) {
+        this.pushNote('Batukmu tidak berhenti semalaman. Mungkin sudah waktunya berhenti merokok.');
+      }
+    }
+    // satu kabar per hari (maks), dengan jeda minimal satu hari
+    this.rollEvent();
     // gelombang C: tutup halaman harian hari yang baru lewat, lalu cek lencana
     this.closeDiaryPage(prevDay);
     this.checkAchievements();
@@ -328,6 +352,149 @@ export class GameState {
 
   hasPhoto(id) {
     return (this.flags.album || []).some((p) => p.id === id);
+  }
+
+  /* ==================================================================== */
+  /*  "Dunia hidup": barang yang punya fungsi, cuaca, kejadian harian      */
+  /* ==================================================================== */
+
+  /** Ada payung di tas? Dipakai `game.applyWeather()` tiap frame. */
+  hasUmbrella() {
+    return (this.inventory.payung || 0) > 0;
+  }
+
+  /** Baca buku: sekali sehari, +1,5 performa, 30 menit. Buku tidak habis. */
+  readBook() {
+    if (!this.inventory.buku) return { ok: false, msg: 'Tidak ada buku di tasmu.' };
+    if (this.flags.readDay === this.day) return { ok: false, msg: 'Sudah membaca hari ini. Cukup untuk hari ini.' };
+    this.flags.readDay = this.day;
+    this.advance(30);
+    this.changeStat('energy', -4);
+    this.changeStat('mood', 2, 'Baca buku');
+    this.career.performance = Math.min(100, this.career.performance + 1.5);
+    this.bump('study');
+    this.pushNote('Baca buku 30 menit: performa +1,5.');
+    return { ok: true, perf: 1.5, day: this.day, msg: 'Baca buku 30 menit: performa +1,5, mood +2.' };
+  }
+
+  /**
+   * Merokok: mood naik, kesehatan turun, dan kalau tiga hari berturut-turut
+   * jadi kebiasaan — `onNewDay()` mulai menagih dengan −2 kesehatan/hari.
+   */
+  smoke() {
+    if (!this.inventory.rokok) return { ok: false, msg: 'Tidak ada rokok di tasmu.' };
+    const item = ITEMS.rokok;
+    this.inventory.rokok -= 1;
+    const streak = this.flags.smokeDay === this.day - 1 ? (this.flags.smokeStreak || 0) + 1 : 1;
+    this.flags.smokeDay = this.day;
+    this.flags.smokeStreak = streak;
+    this.stats.mood = clamp(this.stats.mood + (item.mood || 5));
+    this.stats.energy = clamp(this.stats.energy + 3);
+    this.changeStat('health', item.health || -8, streak >= 3 ? 'Merokok (kebiasaan)' : 'Merokok');
+    this.advance(10);
+    if (streak >= 3) {
+      this.pushNote(`Rokok ke-${streak} hari berturut. Batukmu makin sering.`);
+    }
+    return {
+      ok: true, streak, health: item.health || -8,
+      msg: streak >= 3
+        ? `${streak} hari berturut merokok. Kesehatan −8, batukmu makin sering.`
+        : 'Merokok sebatang. Mood +5, kesehatan −8.',
+    };
+  }
+
+  /** Taruh tanaman di rumah: butuh kontrakan/rumah, maks 3 pot, +1 mood/hari. */
+  placePlant() {
+    if (!this.inventory.tanaman) return { ok: false, msg: 'Tidak ada tanaman di tasmu.' };
+    if (this.flags.home === 'kos') {
+      return { ok: false, msg: 'Kos ini terlalu sempit untuk pot. Pindah ke kontrakan atau rumah dulu.' };
+    }
+    if ((this.flags.plants || 0) >= 3) return { ok: false, msg: 'Sudah tiga pot. Cukup rimbun.' };
+    this.inventory.tanaman -= 1;
+    this.flags.plants = (this.flags.plants || 0) + 1;
+    this.advance(15);
+    this.changeStat('mood', 3, 'Menata tanaman');
+    this.pushNote(`Tanaman ditaruh di ${this.homeInfo.name} (${this.flags.plants}/3 pot).`);
+    this.checkAchievements();
+    return {
+      ok: true, plants: this.flags.plants,
+      msg: `Tanaman ditaruh (${this.flags.plants}/3). Mood +1 tiap hari.`,
+    };
+  }
+
+  /* -------------------------- kejadian harian -------------------------- */
+
+  /**
+   * Pilih satu kejadian untuk hari ini. Deterministik untuk (hari, shift),
+   * jadi bisa diuji; bobot mengutamakan kejadian yang belum pernah dialami.
+   * @param {boolean} force abaikan peluang & jeda (dipakai uji)
+   * @returns {object|null} kejadian terpilih
+   */
+  rollEvent(force = false) {
+    const pool = EVENTS.items.filter((e) => (typeof e.when === 'function' ? e.when(this) : true));
+    if (!pool.length) {
+      this.flags.event = null;
+      return null;
+    }
+    const rng = makeRng(this.day * 7919 + (this.career.shiftsWorked || 0) + 13);
+    const gapOk = this.day - (this.flags.eventDay || 0) > EVENTS.gapDays;
+    const hit = force || (gapOk && rng() < EVENTS.chance);
+    if (!hit) {
+      this.flags.event = null;
+      return null;
+    }
+    const seen = new Set((this.flags.eventLog || []).map((x) => x.id));
+    const fresh = pool.filter((e) => !seen.has(e.id));
+    const list = fresh.length ? fresh : pool;
+    const pick = list[Math.floor(rng() * list.length) % list.length];
+    this.flags.eventDay = this.day;
+    this.flags.event = { id: pick.id, day: this.day, done: false, choice: '' };
+    this.pushNote(`${EVENTS.icon} ${pick.title}`);
+    this.emit('event', pick);
+    return pick;
+  }
+
+  /** Kejadian hari ini (beserta status selesai), atau `null`. */
+  eventToday() {
+    const e = this.flags.event;
+    if (!e || e.day !== this.day) return null;
+    const meta = EVENTS.items.find((x) => x.id === e.id);
+    return meta ? { ...meta, done: !!e.done, choice: e.choice || '' } : null;
+  }
+
+  /**
+   * Terapkan tanggapan pemain atas kejadian hari ini.
+   * @param {string} choiceId
+   * @returns {{ok:boolean, msg?:string, choice?:object, fx?:object}}
+   */
+  applyEvent(choiceId) {
+    const meta = this.eventToday();
+    if (!meta) return { ok: false, msg: 'Tidak ada kabar hari ini.' };
+    if (meta.done) return { ok: false, msg: 'Kabar ini sudah kamu tangani.' };
+    const c = meta.choices.find((x) => x.id === choiceId) || meta.choices[0];
+    const fx = c.fx || {};
+    if (fx.minutes) this.advance(fx.minutes);
+    if (fx.money) {
+      this.stats.money = Math.max(0, this.stats.money + fx.money);
+      this.emit('money', fx.money);
+    }
+    if (fx.mood) this.changeStat('mood', fx.mood);
+    if (fx.energy) this.changeStat('energy', fx.energy);
+    if (fx.health) this.changeStat('health', fx.health);
+    if (fx.reputation) this.changeStat('reputation', fx.reputation);
+    if (fx.harmony) this.flags.harmony = clamp((this.flags.harmony || 0) + fx.harmony);
+    if (fx.cat) this.flags.cat = true;
+    if (fx.item) this.inventory[fx.item] = (this.inventory[fx.item] || 0) + 1;
+    this.flags.event.done = true;
+    this.flags.event.choice = c.id;
+    if (!Array.isArray(this.flags.eventLog)) this.flags.eventLog = [];
+    this.flags.eventLog.unshift({ id: meta.id, day: this.day, choice: c.id, title: meta.title, icon: meta.icon });
+    if (this.flags.eventLog.length > EVENTS.maxLog) this.flags.eventLog.length = EVENTS.maxLog;
+    this.counts.event = (this.counts.event || 0) + 1;
+    this.pushNote(`${meta.icon} ${c.line}`);
+    this.checkAchievements();
+    this.save();
+    return { ok: true, choice: c, fx, event: meta };
   }
 
   /* ------------------------------- lencana ------------------------------- */

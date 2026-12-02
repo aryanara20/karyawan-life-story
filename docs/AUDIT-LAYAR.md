@@ -45,11 +45,18 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | lamaran | Lamaran → `lamaran.js` | `lamaran.js` | `paintLamaranScene()` — senja, lampion, cincin | Tempat (3, Rp2–3 jt) → satu kalimat (nada pas = bonus, nada salah = minta waktu 2 hari) |
 | ulang tahun anak | hotspot 🎂 di kamar saat jatuh tempo | `ulangtahun.js` | `paintBirthdayScene()` — ruang tamu, kue, lilin | Kue (3) → cara merayakan (3); mood/kerukunan/reputasi, `flags.birthdayDone` |
 | epilog 10 tahun | otomatis setelah tidur di hari ke-3.600, atau menu | `epilog.js` | `paintEndingScene()` — atap kos saat senja, siluet kota | Empat bab dibuka satu per satu (kerja, rumah, keluarga, kota) → penutup + 6 angka → *lanjut main* / *mulai cerita baru* |
+| kabar harian (12 kejadian) | hotspot 📨 di kamar (saat ada kabar), app HP 📨 Kabar | `kejadian.js` | pelukis yang sudah ada sesuai `EVENTS.painter` (ruang tamu, warung, sungai, taman, masjid, klinik, sawah, dapur) | Kartu `.ev-card`: judul + tempat + teks + 2–3 pilihan (klik / **1–3** / Spasi-Enter) → kartu hasil `Lanjut`; `state.applyEvent()` menulis efek & riwayat |
 
 Empat panel (bukan layar penuh) melengkapi catatan: **📔 Harian** (`harian.js`,
 halaman per hari + ilustrasi `paintDiaryScene()`), **📷 Album** (`album.js`, foto
-wajib + jepretan), **🏅 Lencana** (`lencana.js`, 22 pencapaian), dan tombol **📷**
+wajib + jepretan), **🏅 Lencana** (`lencana.js`, 24 pencapaian), dan tombol **📷**
 di kepala setiap layar adegan di atas (memotret latar yang sedang tampil).
+
+Kabar harian sengaja **meminjam pelukis ruangan** (`homeStatic`,
+`paintWarungScene`, `paintWaterScene`, …) alih-alih punya latar sendiri: kabar
+terasa terjadi di tempat yang memang kau kenal, dan tidak ada aset baru yang
+harus dijaga. Kartunya lebih ramping daripada adegan mini-gim karena tidak ada
+giliran — satu keputusan, satu akibat.
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;

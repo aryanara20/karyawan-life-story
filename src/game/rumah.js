@@ -54,6 +54,7 @@ export function openRumah(game, spouse) {
     s.paint(({ ctx, w, h, t }) => paintHomeScene(ctx, {
       w, h, t, hour: state.hourFloat, tier: tierId,
       look: spouse.look, lookId: spouse.lookId, kids, harmony,
+      plants: state.flags.plants || 0,
     }));
     s.start();
 
