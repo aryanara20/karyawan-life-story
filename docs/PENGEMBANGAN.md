@@ -119,9 +119,10 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
-| `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`, tapi masih tersedia.) |
+| `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`; `masak` juga tidak lagi dipakai sejak dapur jadi adegan penuh di `masak.js` — keduanya masih tersedia sebagai cadangan.) |
 | `sceneShell.js` (1166) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
+| `masak.js` (≈300) | `openMasak(game)`: adegan **Bantu Masak** di dapur warung — Selly menyebut 4 bahan (nyala ±0,62 dtk), pemain mengulanginya; 3 pesanan per sesi; mengembalikan `{dishes, misses, aborted}`. Aturan uang/waktu tetap di `game.sideJob('masak')` (`KITCHEN` di `data.js`). |
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
 | `desktop.js` (≈830) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle, dan `paintRoom()`/`startRoom()` yang melukis latar meja (`paintDeskScene`) di kanvas `.desk-room`. |
 
@@ -491,7 +492,8 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
 | Jeda gigit & jendela angkat | `data.js` `FISH_BITE` | `waitMin/waitMax` ms, `window` ms |
 | Daftar ikan & harga | `data.js` `FISH_TABLE` | berat & harga diacak di `fishing.js` |
 | Menu & harga makan | `data.js` `MEAL_MENU` | `price`, `energy`, `mood`, `minutes`, `bites`, `plate` |
-| Latar | `sceneShell.js` | `paintWaterScene()`, `paintWarungScene()` — ikut `state.hourFloat` |
+| Latar | `sceneShell.js` | `paintWaterScene()`, `paintWarungScene()`, `paintKitchenScene()` — ikut `state.hourFloat` |
+| Dapur (bahan & urutan) | `data.js` `KITCHEN` | `rounds`, `seq`, `flash`, `gap`, `minutes`, `energy`, `base`, `perDish`, `missPenalty`, `minPay`, `ingredients`, `orders` |
 
 **Aturan yang dipegang:**
 
@@ -506,6 +508,13 @@ Game.eat()      ──▶ openEating(game, MEAL_MENU[0])
   di `onClose`, kalau tidak keyboard tetap "nyangkut" setelah layar ditutup.
 - Latar `<canvas>` boleh gagal (jsdom tanpa Canvas 2D): adegan tetap jalan
   dengan latar polos, jadi jangan menaruh logika permainan di dalam pelukis.
+
+Contoh paling baru: **Bantu Masak** (`masak.js`). Alurnya `openScene()` →
+`paintKitchenScene()` → kartu pesanan + wajan + 6 tombol bahan → hasil
+`{dishes, misses, aborted}` → `game.sideJob('masak')` menghitung upah
+`base + dishes*perDish - misses*missPenalty` (minimum `minPay`) dan memajukan
+**60 menit**. Dewan bahan menyala bergiliran (`KITCHEN.flash` + `gap`); selama
+fase tayang, klik diabaikan supaya pemain tidak bisa menebak sambil menonton.
 
 **Menambah adegan baru** (mis. "mandi di sungai"): buat `src/game/mandi.js`
 dengan pola `openMandi(game)` → `openScene(...)` → isi `s.body` → `s.onCleanup`
@@ -531,6 +540,9 @@ yang bikin betah. Cara menggambarnya konsisten, jadi adegan baru tinggal ikut.
 
 **Trik teknis**
 
+- Pelukis yang ada: `paintWaterScene()` (dermaga), `paintWarungScene()` (warung
+  Selly), `paintKitchenScene()` (dapur bantu masak), `paintDeskScene()` (meja
+  kerja + monitor).
 - `paintWaterScene(ctx, {w,h,t,hour})` dan `paintWarungScene(...)` dipecah jadi
   `*Static` (dilukis sekali) + `*Live` (tiap bingkai: kilau, riak, uap, cahaya
   lampu). Yang statis disimpan di `layerCache` lewat `makeLayer(key, w, h, hour)`
@@ -578,6 +590,12 @@ adegan" yang menimpa `.scene-top`, `.scene-foot`, `.kail-card`, `.fish-card`,
 tinta `2,5px`, bayangan keras `4px 5px 0`, dan rotasi kecil (`-0,5deg`) supaya
 terasa seperti stiker tempel di atas lukisan. Kalau mengganti warna latar,
 cek kontras teks kartu — teks kartu sekarang **gelap** (bukan putih).
+
+**Satu-satunya raster di proyek ini** adalah wallpaper desktop meja kerja:
+`src/game/wallpaper.js` (data URI JPEG 1280×720, ±80 KB) dibuat oleh
+`tools/make-wallpaper.mjs` dari gambar acuan pengguna `assets/bliss-desk.jpg`.
+Sisanya tetap prosedural. Kalau ingin wallpaper lain: ganti gambar acuan, jalankan
+`node tools/make-wallpaper.mjs`, lalu `node tools/build-single.mjs`.
 
 Lihat `docs/AUDIT-LAYAR.md` untuk daftar aktivitas lain yang bisa dibuat
 selayar penuh dengan resep yang sama.

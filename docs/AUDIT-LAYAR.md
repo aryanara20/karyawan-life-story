@@ -54,7 +54,7 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 
 | # | Aksi | Hotspot | Sekarang | Waktu & efek | Layak? | Nilai | Mudah | Catatan |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `sidejob` **Bantu Warung** | `warung_counter` | minigame `masak()` (popup overlay) | 60 mnt, energi −14, reputasi +1, upah dari skor | **Ya, paling kuat** | 5 | 5 | Latar warung sudah ada; tinggal varian "dapur" (wajan, kompor) + minigame aduk/susun di layar penuh. Ini juga yang paling sering dipakai pemain awal. |
+| ~~1~~ | `sidejob` **Bantu Warung** | `warung_counter` | **SELESAI** — adegan `masak.js` + `paintKitchenScene()` | 60 mnt, energi −14, reputasi +1, upah `9000 + 5500×pesanan − 1200×salah` | ✅ dikerjakan | 5 | 5 | Selly menyebut 4 bahan, pemain mengulanginya; 3 pesanan per sesi. Latar dapur baru: ubin, rak bumbu, tungku berapi. |
 | 2 | `susun_stok` **Susun Stok** | `gudang_dock` | minigame `susunKata()` (popup) | 60 mnt, energi −16, performa +1, upah 15 rb + skor×9 rb | **Ya** | 4 | 5 | Rak dan peti di warung bisa dipinjam; adegan gudang = rak tinggi, kardus, lampu bohlam, papan klip. Minigame susun kata jadi "tempel label stok". |
 | 3 | `berkebun` **Berkebun** | `sawah_main` | **tidak ada interaksi** — cuma toast + uang acak | 50 mnt, energi −12, kesehatan +2, upah 12–21 rb | **Ya** | 4 | 4 | Satu-satunya hotspot kota yang sama sekali tanpa mekanik. Latar sawah (petak hijau, scarecrow, dangau) jelas beda dari dermaga. Minigame: tanam → siram → panen dengan ritme. |
 | 4 | `checkup` **Periksa** | `klinik_main`, `rs_main` | toast (uang −35 rb, kesehatan +26) | 40 mnt | **Ya** | 3 | 3 | Layar ruang periksa: termometer, tensimeter, dokter. Minigame ritme napas/detak. Menambah dilema uang vs kesehatan. Dua hotspot bisa berbagi satu adegan. |
@@ -71,21 +71,19 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 
 ## 5. Rekomendasi
 
-**Kerjakan #1 Bantu Warung lebih dulu.** Alasannya:
+**#1 Bantu Warung sudah dikerjakan** (adegan `masak.js`, latar
+`paintKitchenScene()`): popup abu-abu berganti dapur kartun penuh, dengan
+mini-gim ingat-urutan-bahan. Struktur yang dipakai bisa disalin untuk kandidat
+berikutnya.
 
-- Biayanya paling murah: latar warung (`paintWarungScene`) sudah ada, tinggal
-  varian dapur (wajan, kompor, asap) — bisa memakai helper `outlined()`,
-  `blobs()`, dan `layerCache` yang sudah dipakai.
-- Nilainya paling tinggi untuk pemain baru: ini sumber uang pertama sebelum
-  absen kerja, dan sekarang masih berupa popup yang menutupi seluruh layar
-  dengan kotak abu-abu.
-- Polanya sudah ada: `sideJob('masak')` hanya perlu memanggil
-  `openMasak(game)` (adegan) alih-alih `masak(ui)` (popup), dan aturan ekonomi
-  tetap di `game.js`.
+**Berikutnya #2 Susun Stok** (`gudang_dock`). Alasannya:
 
-**Setelah itu #2 Susun Stok**, karena gudang saat ini satu-satunya tempat kerja
-sampingan yang tidak pernah dilihat pemain dari dalam. Dua-duanya memakai
-kerangka `openScene()` yang sama, jadi adegan ketiga dan keempat makin cepat.
+- Gudang satu-satunya tempat kerja sampingan yang belum pernah dilihat pemain
+  dari dalam; sekarang masih popup susun kata.
+- Asetnya bisa dipinjam: rak dan peti dari warung/dapur, ditambah kardus dan
+  lampu bohlam. Mini-gim susun kata tinggal dipindah ke "tempel label stok".
+- Polanya identik dengan dapur: `susunStok()` → `openSusun(game)` →
+  `{crates, score, aborted}` → upah di `game.js`.
 
 **Yang sebaiknya jangan disentuh:** `belanja`, `ngobrol_*`, `lihat_*`, `ngopi`.
 Mereka sudah bekerja baik sebagai panel/dialog; mengubahnya jadi layar penuh

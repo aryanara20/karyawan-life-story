@@ -16,10 +16,12 @@
  * Aturan permainan (uang, energi, performa, waktu) TIDAK ada di sini: hasil
  * tiap tugas dikirim ke `game.applyTask()` supaya tetap satu tempat.
  *
- * Semua grafis dibuat dari CSS/kanvas — tidak ada aset luar.
+ * Grafis dibuat dari CSS/kanvas; satu-satunya raster adalah wallpaper desktop
+ * (wallpaper.js, data URI dari gambar acuan pengguna).
  */
 import { WORK_APPS, WORK_SLOTS, WORK_TEXTS, WORK_BREAK } from './data.js';
 import { paintDeskScene } from './sceneShell.js';
+import { DESK_WALLPAPER } from './wallpaper.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -100,6 +102,9 @@ export class WorkDesktop {
     this.closed = false;
     this.roomLoop = 0;
     this.roomT = 0;
+    this.powered = false;     // menyala setelah layar boot selesai
+    this.booted = false;
+    this.bootTimer = 0;
     this.state.ensureJobs();
     game.desktop = this;      // untuk debugging & uji jsdom
   }
@@ -114,6 +119,9 @@ export class WorkDesktop {
       this.desk = this.root.querySelector('.desk');
       this.room = this.root.querySelector('.desk-room');
       this.roomT = 0;
+      this.powered = false;
+      this.booted = false;
+      this.applyWallpaper();
       this.paintRoom();
       this.roomLoop = 0;
       this.body = this.root.querySelector('.desk-windows');
@@ -121,6 +129,7 @@ export class WorkDesktop {
       this.barTasks = this.root.querySelector('.desk-bar-task');
       this.bindShell();
       this.startRoom();
+      this.runBoot();
       this.tick();
       this.showBoard();
     });
@@ -134,6 +143,39 @@ export class WorkDesktop {
     this.ui.closeOverlay();
     const { tasks, quality, pay } = this.session;
     this.resolve({ closed: reason, tasks, quality: tasks ? quality / tasks : 0, pay });
+  }
+
+  /** Wallpaper desktop: bukit hijau + langit biru (data URI dari wallpaper.js). */
+  applyWallpaper() {
+    if (!this.desk || !DESK_WALLPAPER) return;
+    this.desk.style.backgroundImage = `url("${DESK_WALLPAPER}")`;
+    this.desk.style.backgroundSize = 'cover';
+    this.desk.style.backgroundPosition = 'center 58%';
+    this.desk.style.backgroundRepeat = 'no-repeat';
+  }
+
+  /**
+   * "Menghidupkan komputer": layar boot singkat di dalam monitor, lalu desktop
+   * menyala (LED monitor hijau, wallpaper muncul). Bisa dilewati dengan klik
+   * atau tombol apa pun — tidak ada yang dipaksa menunggu.
+   */
+  runBoot() {
+    const el = this.desk && this.desk.querySelector('.desk-boot');
+    if (!el) return;
+    const finish = () => {
+      if (this.booted) return;
+      this.booted = true;
+      this.powered = true;
+      this.paintRoom(this.roomT / 1000);
+      el.classList.add('off');
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 440);
+    };
+    const skip = () => finish();
+    // jangan taruh di stopFns: setWindow() memanggil cleanup() dan akan
+    // mematikan timer ini sebelum layar boot sempat selesai.
+    this.bootTimer = setTimeout(finish, 1150);
+    el.addEventListener('click', skip);
+    if (this.root) this.root.addEventListener('keydown', skip);
   }
 
   /** Ukuran kanvas latar mengikuti ukuran panggung. */
@@ -157,7 +199,7 @@ export class WorkDesktop {
     if (!size) return;
     const ctx = this.room.getContext && this.room.getContext('2d');
     if (!ctx) return;
-    paintDeskScene(ctx, { w: size.w, h: size.h, t, hour: this.state.hourFloat });
+    paintDeskScene(ctx, { w: size.w, h: size.h, t, hour: this.state.hourFloat, powered: this.powered !== false });
   }
 
   /** Uap mug & kedip LED: 20 bingkai/detik, lapisan statis sudah di-cache. */
@@ -192,6 +234,10 @@ export class WorkDesktop {
       try { fn(); } catch (e) { /* abaikan */ }
     }
     this.stopFns = [];
+    if (this.closed && this.bootTimer) {
+      clearTimeout(this.bootTimer);
+      this.bootTimer = 0;
+    }
     // setWindow() memanggil cleanup() untuk menghentikan timer mini-gim; latar
     // meja bukan mini-gim, jadi hidupkan lagi selama desktop masih terbuka.
     if (!this.closed) this.startRoom();
@@ -227,6 +273,11 @@ export class WorkDesktop {
           ${icons}
         </div>
         <div class="desk-windows"><div class="desk-hint">Membuka papan tugas…</div></div>
+        <div class="desk-boot" role="status" aria-live="polite">
+          <div class="boot-mark"><span class="boot-k">KLS</span><span class="boot-w">Workstation</span></div>
+          <div class="boot-bar"><i></i></div>
+          <div class="boot-note">Menyalakan komputer… · klik untuk lewati</div>
+        </div>
         <div class="desk-bar">
           <span class="desk-start">⊞</span>
           <span class="desk-bar-task">Papan Tugas</span>

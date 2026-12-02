@@ -15,13 +15,14 @@ import { GameState } from './state.js';
 import { Weather } from '../world/weather.js';
 import { Traffic } from './traffic.js';
 import { MiniMap, drawCityMap, fitScale, bearing, nearestPlace } from './minimap.js';
-import { susunKata, masak } from './minigames.js';
+import { susunKata } from './minigames.js';
 import { openWorkDesktop } from './desktop.js';
 import { openFishing } from './fishing.js';
 import { openEating } from './eating.js';
+import { openMasak } from './masak.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST,
+  MEAL_MENU, FISH_CAST, KITCHEN,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -810,12 +811,25 @@ export class Game {
     const state = this.state;
     if (state.stats.energy < 15) return this.ui.toast('Energi tidak cukup.', 'bad');
     if (kind === 'masak') {
-      const res = await masak(this.ui, { rounds: 2 });
-      if (res.aborted || !res.reward) return;
-      state.earn(res.reward, 'Bantu masak');
-      state.advance(60);
-      state.changeStat('energy', -14);
+      this.player.stop();
+      const res = await openMasak(this);
+      this.lastScene = res;                    // untuk debugging & uji jsdom
+      if (res.aborted) return;
+      const pay = Math.max(
+        KITCHEN.minPay,
+        KITCHEN.base + res.dishes * KITCHEN.perDish - res.misses * KITCHEN.missPenalty,
+      );
+      state.earn(pay, 'Bantu masak');
+      state.advance(KITCHEN.minutes);
+      state.changeStat('energy', -KITCHEN.energy);
       state.changeStat('reputation', 1);
+      state.changeStat('mood', res.misses === 0 ? 3 : 1);
+      this.ui.toast(
+        res.misses === 0
+          ? `Dapur beres tanpa salah. ${rupiah(pay)}`
+          : `Dapur beres. ${rupiah(pay)}`,
+        'ok',
+      );
       return;
     }
     if (kind === 'susun') {

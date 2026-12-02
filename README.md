@@ -135,7 +135,25 @@ piring berisi 8 suapan di depanmu.
 3. Uang kurang? Piring tetap boleh dihabiskan, tapi pulangnya harus **mengakui
    ke Selly**: reputasi −2 dan utang tercatat di jurnal.
 
-Kedua latar digambar dengan aturan kartun yang sama — garis tinta tebal,
+**Bantu masak** di dapur Warung Selly — sesi 3 pesanan. Selly menyebut bahan
+satu per satu (setiap bahan menyala ±0,6 detik), lalu kamu mengulangi urutannya
+dengan menekan bahan di dapur (klik atau tombol angka 1–6).
+
+1. **Perhatikan** — bahan menyala bergiliran: bawang → telur → mie → kecap.
+2. **Ulangi urutannya** — benar semua = satu pesanan selesai dan wajan
+   mengeluarkan cahaya. Salah tekan = tercatat sebagai kesalahan.
+3. Upah: **Rp9.000 + Rp5.500 per pesanan − Rp1.200 per salah** (minimum
+   Rp3.000). Satu sesi = **60 menit game**, energi −14, reputasi +1.
+   Tinggalkan dapur di tengah jalan (Esc) = tidak dibayar, tidak memakan waktu.
+
+![Latar dapur warung: ubin, jendela, rak bumbu, tungku berapi, lemari kayu](docs/layar-dapur.jpg)
+
+*Latar dapur — `paintKitchenScene()`: ubin krem, jendela dengan tirai, rel
+menggantung berisi wajan dan centong, rak bumbu berstoples, tungku dengan api
+yang menari, serbet, lemari bawah, dan keranjang anyaman. Kartu pesanan, wajan
+DOM, dan tombol bahan dipasang di atasnya.*
+
+Ketiga latar digambar dengan aturan kartun yang sama — garis tinta tebal,
 bentuk gembul, dua nada per bidang — dan UI-nya ikut digayakan jadi kertas
 stiker. Resep gambarnya ada di `docs/PENGEMBANGAN.md` §6.6c.
 
@@ -327,11 +345,13 @@ src/game/npcs.js         warga: jadwal, mengembara, menoleh ke pemain
 src/game/minimap.js      peta kota (canvas): mini-map HUD & panel peta besar
 src/game/traffic.js      kendaraan yang lewat di Jalan Utama
 src/game/ui.js           HUD, dialog, panel, ponsel
-src/game/minigames.js    susun kata, memancing (lama), masak
-src/game/desktop.js      layar komputer meja kerja: papan tugas + Wot/Ecel/Poin
-src/game/sceneShell.js   kerangka layar adegan + pelukis latar prosedural
+src/game/minigames.js    susun kata, memancing (lama), masak (lama)
+src/game/desktop.js      layar komputer meja kerja: boot, wallpaper, Wot/Ecel/Poin
+src/game/wallpaper.js    wallpaper desktop (data URI) — hasil tools/make-wallpaper.mjs
+src/game/sceneShell.js   kerangka layar adegan + pelukis latar kartun
 src/game/fishing.js      adegan memancing: lembar kail, tanda seru, 20 menit
 src/game/eating.js       adegan makan: piring, geser untuk menyuap, bayar
+src/game/masak.js        adegan bantu masak: urutan bahan, 3 pesanan, 60 menit
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

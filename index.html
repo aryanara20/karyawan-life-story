@@ -420,6 +420,26 @@ html, body {
 .win-btn:hover { background: rgba(255, 90, 80, .75); }
 .win-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; }
 
+.desk-boot {
+  position: absolute; inset: 0; z-index: 20; display: grid; place-content: center; gap: 16px;
+  justify-items: center; background: radial-gradient(120% 100% at 50% 30%, #14263a 0%, #0a1119 70%, #060a0f 100%);
+  color: #cfe0ee; font-family: var(--ui); cursor: pointer;
+  transition: opacity .34s ease, transform .34s ease;
+}
+.desk-boot.off { opacity: 0; transform: scale(1.015); pointer-events: none; }
+.boot-mark { display: flex; align-items: baseline; gap: 8px; }
+.boot-k { font-family: var(--serif); font-size: 40px; letter-spacing: .16em; color: #eaf3fb; }
+.boot-w { font-size: 12.5px; letter-spacing: .3em; text-transform: uppercase; color: #6fa8c8; }
+.boot-bar { width: 210px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.boot-bar > i {
+  display: block; height: 100%; width: 0; border-radius: 99px;
+  background: linear-gradient(90deg, #58b0d8, #9fe6c2);
+  animation: bootFill 1.05s cubic-bezier(.4, .05, .2, 1) forwards;
+}
+@keyframes bootFill { 0% { width: 4%; } 55% { width: 66%; } 100% { width: 100%; } }
+.boot-note { font-size: 11.5px; color: #7f97ab; letter-spacing: .04em; }
+@media (max-width: 760px) { .boot-k { font-size: 30px; } .boot-bar { width: 160px; } }
+
 /* --- papan tugas --- */
 .board-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
 .board-title { font-family: var(--serif); font-size: 19px; color: #1d2a36; }
@@ -826,6 +846,109 @@ html, body {
   .meal-plate { width: min(52vw, 260px); }
   .meal-tip { font-size: 10.5px; }
   .fish-card { width: 88%; }
+}
+
+/* ------------------------- dapur: bantu masak ------------------------- */
+.masak-card {
+  width: 232px; flex: none; margin: 10px 0 0 10px; padding: 11px 13px 13px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10; align-self: flex-start;
+  transform: rotate(-.5deg);
+}
+.masak-head {
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .13em;
+  color: rgba(43, 26, 16, .58); font-weight: 800; margin-bottom: 5px;
+}
+.masak-head b { color: #2b1a10; }
+.masak-order { font-family: var(--serif); font-size: 17px; line-height: 1.2; color: #33200f; }
+.masak-steps { display: flex; gap: 6px; list-style: none; margin: 9px 0 8px; padding: 0; }
+.masak-step {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; color: #7a5a3a;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .45);
+}
+.masak-step.now { background: #ffd76a; border-color: #2b1a10; color: #2b1a10; transform: scale(1.06); }
+.masak-step.done { background: #a9dcb2; border-color: #2f6a45; color: #1e4a2f; }
+.masak-status { font-size: 11.5px; font-weight: 700; line-height: 1.45; color: #5a3d27; min-height: 32px; }
+.masak-status.show { color: #1f5f74; }
+.masak-status.go { color: #1e5b33; }
+.masak-status.bad { color: #9a3418; }
+.masak-status.done { color: #7a4a12; }
+
+.masak-stage {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 12px; padding: 0 10px 18px;
+}
+.masak-wok {
+  position: relative; width: 148px; height: 148px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; gap: 0;
+  background: radial-gradient(circle at 42% 34%, #5c626b 0%, #3b3f46 58%, #23262b 100%);
+  border: 3.5px solid #1a1c20; box-shadow: 8px 10px 0 rgba(20, 14, 8, .3), inset 0 0 22px rgba(0, 0, 0, .55);
+  transition: transform .16s ease, box-shadow .2s ease;
+}
+.masak-wok::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, .14);
+}
+.masak-wok.cook { transform: translateY(-4px) scale(1.03); }
+.masak-wok.done { box-shadow: 8px 10px 0 rgba(20, 14, 8, .3), 0 0 26px rgba(255, 190, 90, .75), inset 0 0 22px rgba(0, 0, 0, .5); }
+.masak-wok-icon { font-size: 54px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .5)); }
+.masak-wok-count {
+  position: absolute; bottom: 10px; right: 10px; font-size: 11px; font-weight: 800;
+  background: var(--paper, #fdf4e0); color: #2b1a10; border: 2px solid #2b1a10;
+  border-radius: 99px; padding: 1px 8px;
+}
+.masak-grid { display: grid; grid-template-columns: repeat(3, minmax(74px, 96px)); gap: 8px; }
+.masak-chip {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 6px 7px; cursor: pointer; font-family: inherit;
+  background: var(--paper, #fdf4e0); color: #2b1a10; border: 2.5px solid #2b1a10;
+  border-radius: 13px; box-shadow: 3px 4px 0 rgba(43, 26, 16, .28);
+  transition: transform .1s, box-shadow .1s, background .12s;
+}
+.masak-chip:hover { transform: translate(-1px, -2px); box-shadow: 4px 6px 0 rgba(43, 26, 16, .3); }
+.masak-chip:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(43, 26, 16, .3); }
+.masak-chip-icon { font-size: 21px; line-height: 1; }
+.masak-chip-name { font-size: 11px; font-weight: 800; }
+.masak-chip-key {
+  position: absolute; top: -8px; left: -7px; width: 19px; height: 19px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 10px; font-weight: 800;
+  background: #ffd76a; border: 2px solid #2b1a10;
+}
+.masak-chip.lit { background: #ffe9a8; transform: translateY(-4px) scale(1.05); box-shadow: 0 0 0 4px rgba(255, 214, 106, .45), 4px 6px 0 rgba(43, 26, 16, .3); }
+.masak-chip.ok { background: #c8efd3; border-color: #2f6a45; }
+.masak-chip.bad { background: #ffd3c7; border-color: #9a3418; animation: masakShake .32s; }
+@keyframes masakShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.masak-side {
+  width: 218px; flex: none; align-self: stretch; margin: 10px 10px 10px 0; padding: 13px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--paper, #fdf4e0); border: 2.5px solid #2b1a10; border-radius: 16px;
+  box-shadow: 4px 5px 0 rgba(43, 26, 16, .3); color: #2b1a10;
+}
+.masak-side-name { font-family: var(--serif); font-size: 16px; color: #33200f; }
+.masak-side-blurb { font-size: 11.5px; line-height: 1.5; color: #5a3d27; font-weight: 600; }
+.masak-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.masak-stats div {
+  display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border-radius: 8px;
+  background: #fffaf0; border: 2px solid rgba(43, 26, 16, .45);
+}
+.masak-stats span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: rgba(43, 26, 16, .55); }
+.masak-stats b { font-size: 13px; }
+.masak-quit { width: 100%; margin-top: auto; }
+
+@media (max-width: 900px) {
+  .masak-side { display: none; }
+  .masak-card { width: 176px; padding: 8px 10px 10px; }
+  .masak-order { font-size: 14px; }
+  .masak-grid { grid-template-columns: repeat(3, minmax(58px, 76px)); gap: 6px; }
+  .masak-wok { width: 116px; height: 116px; }
+  .masak-wok-icon { font-size: 40px; }
+  .masak-chip-name { font-size: 10px; }
 }
 
 /* ==========================================================================

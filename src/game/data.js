@@ -340,3 +340,39 @@ export const MEAL_MENU = [
     blurb: 'Porsi warung: nasi hangat, ayam goreng, sambal terasi.',
   },
 ];
+
+/* ==========================================================================
+ * Dapur: adegan "Bantu Masak" (masak.js)
+ * ========================================================================== */
+
+/**
+ * Satu sesi bantu masak: Selly menyebut `seq` bahan selama `flash` ms tiap
+ * bahan, pemain mengulanginya. Upah dihitung di `game.sideJob('masak')`:
+ * `base + dishes*perDish - misses*missPenalty` (minimum `minPay`).
+ */
+export const KITCHEN = {
+  rounds: 3,
+  seq: 4,
+  flash: 620,
+  gap: 190,
+  minutes: 60,
+  energy: 14,
+  base: 9000,
+  perDish: 5500,
+  missPenalty: 1200,
+  minPay: 3000,
+  ingredients: [
+    { id: 'bawang', icon: '🧄', name: 'Bawang' },
+    { id: 'telur', icon: '🥚', name: 'Telur' },
+    { id: 'mie', icon: '🍜', name: 'Mie' },
+    { id: 'sayur', icon: '🥬', name: 'Sayur' },
+    { id: 'cabai', icon: '🌶️', name: 'Cabai' },
+    { id: 'kecap', icon: '🧂', name: 'Kecap' },
+  ],
+  orders: [
+    { name: 'Mie Goreng Spesial', seq: ['bawang', 'telur', 'mie', 'kecap'] },
+    { name: 'Nasi Goreng Kampung', seq: ['bawang', 'cabai', 'telur', 'sayur'] },
+    { name: 'Tumis Sayur Bawang', seq: ['sayur', 'bawang', 'cabai', 'kecap'] },
+  ],
+};
+
