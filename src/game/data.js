@@ -1174,3 +1174,139 @@ export const BIRTHDAY = {
   done: 'Kue habis, lilin dipadamkan, dan rumah terasa lebih hangat dari tadi.',
   quit: 'Nanti saja',
 };
+
+/* ==========================================================================
+ * Gelombang C — buku harian, album foto, lencana, epilog
+ * ========================================================================== */
+
+/**
+ * **Buku harian** — satu halaman per hari game, dirangkum dari `state.notes`.
+ *
+ * Jurnal HUD cuma menyimpan 40 catatan terakhir, jadi halaman harian disusun
+ * *saat hari berganti* (`onNewDay`), bukan dibaca ulang dari jurnal di akhir.
+ * Setiap halaman menyimpan cuaca, uang, mood, dan reputasi hari itu supaya
+ * ilustrasinya bisa digambar ulang kapan saja.
+ */
+export const DIARY = {
+  icon: '📔',
+  title: 'Harian',
+  tone: 'kertas',
+  maxDays: 60,       // halaman tersimpan; yang paling lama dibuang
+  maxLines: 6,       // catatan jurnal yang dirangkum per hari
+  maxWrite: 160,     // panjang catatan tangan pemain
+  placeholders: [
+    'Hari ini…',
+    'Yang paling kuingat hari ini…',
+    'Kalau boleh mengulang, aku akan…',
+  ],
+  empty: 'Belum ada halaman. Tidur sekali, dan buku ini menulis dirinya sendiri.',
+  hint: 'Halaman ditulis otomatis tiap pergantian hari. Kamu tinggal menambahkan satu kalimat.',
+};
+
+/**
+ * **Album foto** — gambar diambil dari pelukis latar yang sama dengan adegannya
+ * (`sceneShell.js`), lalu disimpan sebagai JPEG kecil di `state.flags.album`.
+ *
+ * `id` yang tetap = foto wajib (sekali seumur cerita). Foto manual dari tombol
+ * 📷 di tiap adegan masuk `state.flags.shots` dengan batas sendiri.
+ */
+export const ALBUM = {
+  icon: '📷',
+  title: 'Album',
+  maxShots: 8,        // foto manual yang disimpan
+  shotW: 480,         // lebar foto (px) — cukup tajam di ponsel
+  shotQuality: 0.62,  // JPEG, supaya simpanan tidak bengkak
+  empty: 'Album masih kosong. Tekan 📷 di adegan mana pun untuk memotret.',
+  moments: [
+    { id: 'kencan', name: 'Kencan pertama', icon: '💞' },
+    { id: 'jadian', name: 'Jadian', icon: '❤️' },
+    { id: 'lamaran', name: 'Lamaran', icon: '💍' },
+    { id: 'nikah', name: 'Pernikahan', icon: '💒' },
+    { id: 'anak', name: 'Anak pertama', icon: '🍼' },
+    { id: 'ulangtahun', name: 'Ulang tahun anak', icon: '🎂' },
+    { id: 'rumah', name: 'Rumah baru', icon: '🏡' },
+    { id: 'promosi', name: 'Naik jabatan', icon: '📈' },
+    { id: 'epilog', name: 'Sepuluh tahun', icon: '🌅' },
+  ],
+};
+
+/**
+ * **Lencana** — 22 target pendek yang menandai kemajuan.
+ *
+ * `test(st)` menerima `GameState`; lencana yang lolos disimpan di
+ * `state.flags.lencana` dan tidak pernah hilang lagi walau kondisi mundur.
+ */
+export const LENCANA = {
+  icon: '🏅',
+  title: 'Lencana',
+  tone: 'lencana',
+  items: [
+    { id: 'gaji', icon: '💼', name: 'Gaji Pertama', desc: 'Selesaikan satu shift kerja.',
+      hint: 'Absen, lalu kerja di meja kantor.', test: (st) => st.career.shiftsWorked >= 1 },
+    { id: 'rajin', icon: '🗓️', name: 'Rajin Masuk', desc: '20 shift kerja tanpa berhenti.',
+      hint: 'Kerja 20 kali.', test: (st) => st.career.shiftsWorked >= 20 },
+    { id: 'staf', icon: '📄', name: 'Staf Tetap', desc: 'Naik dari karyawan harian.',
+      hint: 'Kejar performa 62.', test: (st) => st.career.level >= 1 },
+    { id: 'supervisor', icon: '🧑‍💼', name: 'Supervisor', desc: 'Memimpin satu tim kecil.',
+      hint: 'Performa 84.', test: (st) => st.career.level >= 3 },
+    { id: 'manajer', icon: '🏢', name: 'Manajer Operasional', desc: 'Kursi dekat jendela.',
+      hint: 'Performa 92.', test: (st) => st.career.level >= 4 },
+    { id: 'kolektor', icon: '🐟', name: 'Kolektor Ikan', desc: 'Tangkap 15 ikan.',
+      hint: 'Mancing di sungai atau taman.', test: (st) => st.counts.fish >= 15 },
+    { id: 'pemancing', icon: '🎣', name: 'Sabar Seperti Pancing', desc: 'Tangkap 40 ikan.',
+      hint: 'Sungai tidak pernah buru-buru.', test: (st) => st.counts.fish >= 40 },
+    { id: 'ibadah', icon: '🕌', name: 'Rajin Ibadah', desc: 'Ibadah 10 kali.',
+      hint: 'Mampir ke masjid saat sempat.', test: (st) => st.counts.worship >= 10 },
+    { id: 'masak', icon: '🍳', name: 'Tangan Dapur', desc: 'Bantu masak 10 kali.',
+      hint: 'Kerja sampingan di dapur warung.', test: (st) => st.counts.cook >= 10 },
+    { id: 'kencan', icon: '💞', name: 'Kencan Perdana', desc: 'Kencan pertama dengan seseorang.',
+      hint: 'Ajak warga jalan saat hati cukup.', test: (st) => Object.values(st.relationships).some((r) => r.dates > 0) },
+    { id: 'jadian', icon: '❤️', name: 'Resmi Jadian', desc: 'Punya pacar di Saranjana.',
+      hint: 'Hati 6, lalu tanya dengan tenang.', test: (st) => !!st.flags.couple },
+    { id: 'lamar', icon: '💍', name: 'Lamaran Diterima', desc: 'Ia bilang ya.',
+      hint: 'Jadian dulu, kumpulkan hati 10.', test: (st) => !!st.flags.engaged },
+    { id: 'nikah', icon: '💒', name: 'Menikah', desc: 'Akad dan resepsi di Saranjana.',
+      hint: 'Lamaran diterima, uang cukup.', test: (st) => !!st.flags.married },
+    { id: 'anak', icon: '🍼', name: 'Jadi Orang Tua', desc: 'Anak pertama lahir.',
+      hint: 'Menikah, lalu tunggu kabarnya.', test: (st) => (st.flags.childBorn || []).length >= 1 },
+    { id: 'tiga', icon: '👨‍👩‍👧‍👦', name: 'Tiga Anak', desc: 'Rumah penuh suara.',
+      hint: 'Rawat kerukunan, tambah anak sampai tiga.', test: (st) => (st.flags.childBorn || []).length >= 3 },
+    { id: 'hangat', icon: '🔥', name: 'Rumah Hangat', desc: 'Kerukunan 85 ke atas.',
+      hint: 'Pulang, ulang tahun, dan perhatian kecil.', test: (st) => (st.flags.harmony ?? 0) >= 85 },
+    { id: 'kontrakan', icon: '🏘️', name: 'Naik Kelas', desc: 'Keluar dari kos sempit.',
+      hint: 'Pindah ke kontrakan.', test: (st) => st.flags.home === 'kontrakan' || st.flags.home === 'rumah' },
+    { id: 'rumah', icon: '🏡', name: 'Rumah Sendiri', desc: 'Punya rumah, bukan menyewa.',
+      hint: 'Kumpulkan uang, pindah ke rumah.', test: (st) => st.flags.home === 'rumah' },
+    { id: 'hemat', icon: '💰', name: 'Uang Sepuluh Juta', desc: 'Saldo Rp10.000.000.',
+      hint: 'Jual ikan, kerja, jangan lupa makan.', test: (st) => st.stats.money >= 10e6 },
+    { id: 'mapan', icon: '🏦', name: 'Setengah Ratus Juta', desc: 'Saldo Rp50.000.000.',
+      hint: 'Butuh tahun, bukan hari.', test: (st) => st.stats.money >= 50e6 },
+    { id: 'dikenal', icon: '⭐', name: 'Dikenal Kota', desc: 'Reputasi 80 ke atas.',
+      hint: 'Ibadah, kerja rapi, hadiah kecil.', test: (st) => st.stats.reputation >= 80 },
+    { id: 'sepuluh', icon: '🌅', name: 'Sepuluh Tahun', desc: 'Sampai ke akhir cerita.',
+      hint: 'Hari ke-3600.', test: (st) => !!st.flags.endingSeen },
+  ],
+};
+
+/**
+ * **Epilog sepuluh tahun** — kerangka teks yang diisi dari keadaan akhir.
+ * Tidak ada gambar atau suara berkas: semuanya kalimat + satu lukisan kanvas.
+ */
+export const EPILOG = {
+  icon: '🌅',
+  title: 'Sepuluh tahun kemudian',
+  tone: 'senja',
+  place: 'Atap kos lama · Saranjana',
+  minutes: 30,
+  quit: 'Lihat nanti',
+  next: 'Lanjut',
+  keep: 'Lanjut main',
+  restart: 'Mulai cerita baru',
+  restartNote: 'Simpanan dihapus, cerita dimulai dari hari pertama.',
+  chapters: {
+    kerja: 'Pekerjaan',
+    rumah: 'Tempat tinggal',
+    keluarga: 'Keluarga',
+    kota: 'Saranjana',
+  },
+};

@@ -5,9 +5,10 @@ benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termas
 gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
 butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
 
-Status sekarang: 47 modul, satu berkas `dist/` ±2,5 MB, seluruh sistem inti
-(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 17 adegan
-layar penuh) jalan dan lolos `tools/check.mjs`.
+Status sekarang: 51 modul, satu berkas `dist/` ±2,5 MB, seluruh sistem inti
+(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 18 adegan
+layar penuh, buku harian, album foto, 22 lencana, epilog 10 tahun) jalan dan
+lolos `tools/check.mjs`.
 
 ---
 
@@ -16,7 +17,7 @@ layar penuh) jalan dan lolos `tools/check.mjs`.
 | # | Kekurangan | Bukti di kode | Dampak |
 | --- | --- | --- | --- |
 | ~~P0-1~~ | ~~Tidak ada suara sama sekali~~ | **SELESAI** — `src/game/audio.js` (WebAudio, tanpa aset) | SFX untuk uang/tugas/hari baru, 4 bed ambient (`pagi`/`kerja`/`malam`/`hujan`), tema 8 detik per hari. Tombol nyala/mati di menu. |
-| P0-2 | **Tidak ada tujuan/ending** | `CONFIG.totalYears: 10` di `data.js` **tidak dipakai**; `flags.endingSeen` di `state.js` **tidak dibaca siapa pun** | Pemain tidak punya garis akhir. Setelah promosi + nikah, tidak ada yang ditunggu. |
+| ~~P0-2~~ | ~~Tidak ada tujuan/ending~~ | **SELESAI** — `src/game/epilog.js` + `state.epilogue()`/`endingDue()`/`finishStory()` | `CONFIG.totalYears` (10 × 360 hari) dipakai sebagai `state.storyEndDay`; hari ke-3.600 membuka epilog empat bab dari keadaan akhir, plus pilihan **lanjut main** atau **mulai cerita baru**; `flags.endingSeen` sekarang dibaca menu (epilog bisa dibaca ulang) dan lencana *Sepuluh Tahun*. |
 | ~~P0-3~~ | ~~Ponsel tidak bisa berjalan~~ | **SELESAI** — `src/game/joystick.js` + seret kamera di `bindInput()` | Tongkat analog (menyentuh pinggir = lari), seret layar memutar kamera, ketuk tetap jalan ke titik. Gerak relatif kamera. |
 | ~~P0-4~~ | ~~Onboarding tipis~~ | **SELESAI** — `src/game/onboarding.js` | Adegan 3 halaman (jalan/kamera → absen → pulang & tidur) + 3 chip tujuan yang mencentang sendiri; hilang setelah selesai atau hari ke-3. |
 | ~~P0-5~~ | ~~Autosave hanya per aksi~~ | **SELESAI** — `bindAutosave()` + `tickAutosave()` | Tiap 30 detik, saat tab disembunyikan, dan saat halaman ditinggalkan. Menu menyebut jumlah & jam simpanan terakhir. |
@@ -41,9 +42,10 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
 
 ### 3.1 Murah (≤ 1 sesi kerja)
 
-1. **Buku harian otomatis** — `state.notes` sudah merekam semua kejadian
-   (`pushNote`). Tinggal dirangkum per hari + satu ilustrasi kanvas → aplikasi
-   "Harian" di ponsel. Ini identitas judulnya: *Karyawan **Life Story***.
+1. ~~**Buku harian otomatis**~~ — **SELESAI** (`harian.js`): halaman harian
+   dirangkum `state.closeDiaryPage()` saat hari berganti (tidak bergantung pada
+   jurnal 40 catatan), ilustrasi `paintDiaryScene()` mengikuti cuaca, satu
+   kalimat tangan per hari, 60 halaman terakhir disimpan.
 2. **Payung saat hujan** — kalau `weather.id === 'hujan'` dan `payung` di tas,
    kecepatan jalan naik + mood tidak turun. Sekali pakai di `advance()`.
 3. **Kucing kos** — kucing dari adegan Santai (`paintRestScene`) diadopsi,
@@ -55,9 +57,11 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
 
 ### 3.2 Sedang (2–3 sesi)
 
-6. **Album foto** — setiap adegan layar penuh bisa "difoto" (`canvas.toDataURL`
-   dari pelukis yang sama) → galeri di ponsel, dengan momen wajib: kencan
-   pertama, lamaran, nikah, anak pertama, promosi.
+6. ~~**Album foto**~~ — **SELESAI** (`album.js`): tombol 📷 di setiap layar
+   adegan (`openScene()` → `ui.onShot` → `state.addShot`, 8 jepretan) **dan**
+   sembilan momen wajib yang dipotret sendiri game (`takeMoment`/`autoMoments`):
+   kencan pertama, jadian, lamaran, nikah, anak pertama, ulang tahun, rumah,
+   promosi, epilog.
 7. **Pasar malam bulanan** — satu malam tiap 30 hari di alun-alun: 3 stan
    mini-gim lama (lempar cincin, tarik tambang, tebak kartu) + jajanan.
 8. **Lomba 17 Agustus** — tiap 12 bulan: lomba balap karung (tap cepat),
@@ -70,12 +74,13 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
 
 ### 3.3 Besar (satu gelombang penuh)
 
-11. **Ending 10 tahun** — memakai `CONFIG.totalYears` dan `flags.endingSeen`
-    yang sudah ada: di hari ke-3600 tampil epilog ("Sepuluh tahun kemudian…")
-    yang disusun dari karier, rumah, pasangan, jumlah anak, dan reputasi, lalu
-    bisa "lanjut main" atau "mulai cerita baru".
-12. **Pencapaian** — 20 lencana (Manajer Operasional, Tiga Anak, Kolektor Ikan,
-    Rajin Ibadah, …) sebagai aplikasi ponsel; memberi target jangka pendek.
+11. ~~**Ending 10 tahun**~~ — **SELESAI** (`epilog.js`): hari ke-3.600
+    (`state.storyEndDay`) membuka adegan senja di atap kos lama; epilog disusun
+    dari karier, rumah, keluarga, dan kota dalam empat bab, lalu "lanjut main"
+    (tahun ke-11) atau "mulai cerita baru" (simpanan dihapus).
+12. ~~**Pencapaian**~~ — **SELESAI** (`lencana.js`): 22 lencana (Gaji Pertama,
+    Manajer Operasional, Tiga Anak, Kolektor Ikan, Rajin Ibadah, Sepuluh Tahun,
+    …) sebagai aplikasi ponsel, diperiksa tiap pergantian hari.
 13. ~~**Suara prosedural**~~ — **sudah ada** (`audio.js`): satu pad ambient per
     (pagi/kerja/malam/hujan), klik & koin untuk UI, dan tema 8 detik yang
     berganti tiap pergantian hari.
@@ -128,8 +133,12 @@ Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
    anak, sekaligus membereskan P1-1 dan P1-2.~~ **Selesai** — ditutup dengan
    jadian + adegan lamaran (lapis 1–2) dan ulang tahun anak sebagai aksi
    sendiri, jadi kelima lapis benar-benar jadi adegan.
-3. **Gelombang C — "alasan kembali"**: buku harian + album foto + ending
-   10 tahun + pencapaian (P0-2, gimmick 1, 6, 11, 12).
+3. ~~**Gelombang C — "alasan kembali"**: buku harian + album foto + ending
+   10 tahun + pencapaian (P0-2, gimmick 1, 6, 11, 12).~~ **Selesai** — empat
+   aplikasi ponsel (`harian.js`, `album.js`, `lencana.js`) + `epilog.js`;
+   lihat README "Buku harian, album, dan lencana" dan `docs/PENGEMBANGAN.md`
+   §6.6g. Sisa yang belum disentuh dari daftar ini: payung hujan, kucing kos,
+   pasar malam, lomba 17-an, utang & KPR, transport.
 
 Gelombang B dan C saling menguatkan: adegan nikah & anak jadi halaman buku
 harian dan foto album, dan semuanya bermuara di epilog 10 tahun.

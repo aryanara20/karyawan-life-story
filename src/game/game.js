@@ -34,6 +34,10 @@ import { openOnboarding, createGoalTracker } from './onboarding.js';
 import { openJadian } from './jadian.js';
 import { openLamaran } from './lamaran.js';
 import { openUlangTahun } from './ulangtahun.js';
+import { openHarian, diarySummary } from './harian.js';
+import { openAlbum, autoMoments, takeMoment, albumSummary } from './album.js';
+import { openLencana, lencanaSummary } from './lencana.js';
+import { openEpilog } from './epilog.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
   MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
@@ -94,6 +98,11 @@ export class Game {
   async boot() {
     const ui = this.ui;
     window.__KLS = this;
+    // pintu sempit ke modul album: dipakai tombol 📷 & uji jsdom
+    this.album = {
+      takeMoment: (id) => takeMoment(this, id),
+      autoMoments: () => autoMoments(this),
+    };
     ui.setLoading(0.08, 'Menyiapkan tanah & jalan…');
     await raf();
 
@@ -438,8 +447,29 @@ export class Game {
   }
 
   bindHud() {
+    // tombol 📷 di setiap layar adegan menyerahkan fotonya ke sini
+    this.ui.onShot = (url, info = {}) => {
+      const shot = this.state.addShot({
+        title: info.title || 'Adegan',
+        place: info.place || '',
+        day: this.state.day,
+        data: url,
+      });
+      return { msg: shot ? 'Foto masuk album 📷' : 'Album penuh. Hapus dulu yang lama.' };
+    };
     this.state.on((type, payload) => {
       if (type === 'note') this.ui.syncNotes(this.state.notes);
+      if (type === 'lencana' && payload && payload.length) {
+        this.ui.toast(`🏅 Lencana: ${payload.map((l) => l.name).join(', ')}`, 'ok');
+      }
+      if (type === 'newday') {
+        // momen yang layak dipotret + lencana yang baru lolos (jangan saat layar adegan)
+        if (!this.sceneScreen) autoMoments(this);
+        this.state.checkAchievements();
+        if (this.state.endingDue() && !this.sceneScreen) {
+          this.ui.toast('Sepuluh tahun sudah lewat. Tidur untuk menutup cerita.', 'ok');
+        }
+      }
       if (type === 'stat' && payload.key === 'health' && payload.value < 25) {
         this.ui.toast('Kesehatanmu rendah. Cari klinik atau istirahat.', 'bad');
       }
@@ -713,6 +743,7 @@ export class Game {
       const key = giftables[gi];
       if (key) {
         const r = this.state.talkTo(c.id, key);
+        if (r && r.ok !== false) this.state.bump('gift');
         await this.ui.dialog({
           name: c.name,
           sub: `❤ ${Math.min(10, r.hearts)}/10`,
@@ -826,6 +857,7 @@ export class Game {
     state.advance(DATE_TALK.minutes);
     const r = state.dateWith(c.id, { heart: res.hearts, mood: res.mood });
     if (!r.ok) return ui.toast(r.msg, 'bad');
+    state.bump('date');
     state.pushNote(
       `Kencan dengan ${c.name} di ${place === 'taman' ? 'taman kota' : 'alun-alun'} (${rupiah(DATE_TALK.price)}).`,
     );
@@ -851,6 +883,7 @@ export class Game {
     state.changeStat('reputation', rep, 'Bantu sekolah');
     state.changeStat('mood', SCHOOL.mood);
     state.changeStat('energy', SCHOOL.energy);
+    state.bump('study');
     state.pushNote(`Bantu guru di ${SCHOOL.place} (${res.correct}/${SCHOOL.asks.length} soal, reputasi +${rep}).`);
     ui.toast(`Anak-anak berebut bercerita. Reputasi +${rep}.`, 'ok');
     state.save();
@@ -873,6 +906,7 @@ export class Game {
     state.advance(WORSHIP.minutes);
     state.changeStat('mood', WORSHIP.mood, 'Ibadah');
     state.changeStat('health', WORSHIP.health);
+    state.bump('worship');
     state.pushNote(`Ibadah di ${WORSHIP.place} (${WORSHIP.minutes} menit).`);
     ui.toast(`Ibadah ${WORSHIP.minutes} menit. Hati terasa lebih lapang.`, 'ok');
     state.save();
@@ -1115,6 +1149,7 @@ export class Game {
       case 'ulangtahun': return this.ulangTahun();
       case 'bantu_guru': return this.bantuGuru(hs);
       case 'belajar': {
+        state.bump('study');
         state.advance(90);
         state.changeStat('energy', -10);
         state.changeStat('reputation', 2, 'Belajar');
@@ -1289,6 +1324,55 @@ export class Game {
     this.state.save();
     if (this.goals) this.goals.mark('tidur');
     this.ui.toast(`Hari ${state.day}. Bangun dengan energi ${Math.round(state.stats.energy)}.`, 'ok');
+    autoMoments(this);
+    // ending: hari ke-3600 (CONFIG.totalYears × 360) menutup cerita sekali saja
+    if (state.endingDue()) return this.epilog(true);
+    return null;
+  }
+
+  /* --------------------- buku harian, album, lencana -------------------- */
+
+  /** Panel buku harian (gelombang C). */
+  openDiary() { return openHarian(this); }
+
+  /** Panel album foto. */
+  openGallery() { return openAlbum(this); }
+
+  /** Panel lencana/pencapaian. */
+  openBadges() { return openLencana(this); }
+
+  /* ------------------------------ epilog ------------------------------ */
+
+  /**
+   * Adegan **epilog** (gelombang C): dipanggil otomatis setelah tidur saat
+   * `state.endingDue()`, atau dari menu kalau ingin membacanya lagi.
+   * Pilihan akhir: `lanjut` (tetap main) atau `baru` (hapus simpanan).
+   * @param {boolean} force lanjutkan walau belum jatuh tempo (dipakai menu)
+   */
+  async epilog(force = false) {
+    const state = this.state;
+    if (this.sceneScreen || this.desktop) return null;
+    if (!force && !state.flags.endingSeen) {
+      return this.ui.say('Epilog', `Cerita ini belum selesai. Epilog jatuh pada hari ke-${state.storyEndDay}.`, '🌅');
+    }
+    this.player.stop();
+    state.checkAchievements();     // angka lencana di naskah harus yang terbaru
+    const res = await openEpilog(this);
+    this.lastScene = res;                    // untuk debugging & uji jsdom
+    if (res.aborted) return res;
+    state.finishStory(res.choice);
+    takeMoment(this, 'epilog');
+    autoMoments(this);
+    state.save();
+    if (res.choice === 'baru') {
+      GameState.clearSave();
+      try {
+        if (typeof location !== 'undefined' && location.reload) location.reload();
+      } catch (e) { /* jsdom: navigasi tidak diimplementasikan */ }
+    } else {
+      this.ui.toast('Kamu memilih tinggal. Saranjana masih di sini.', 'ok');
+    }
+    return res;
   }
 
   /* ------------------------------ side job ------------------------------ */
@@ -1304,6 +1388,7 @@ export class Game {
         KITCHEN.minPay,
         KITCHEN.base + res.dishes * KITCHEN.perDish - res.misses * KITCHEN.missPenalty,
       );
+      state.bump('cook');
       state.earn(pay, 'Bantu masak');
       state.advance(KITCHEN.minutes);
       state.changeStat('energy', -KITCHEN.energy);
@@ -1364,6 +1449,7 @@ export class Game {
     this.lastScene = res;                      // untuk debugging & uji jsdom
     if (!res.casts) return;
     if (res.catches.length) {
+      state.bump('fish', res.catches.length);
       state.changeStat('mood', 3);
       this.ui.toast(`${res.catches.length} ikan, terjual ${rupiah(res.reward)}.`, 'ok');
     } else {
@@ -1654,6 +1740,10 @@ export class Game {
         id: 'family', icon: '🏡', label: 'Keluarga',
         hint: `Kerukunan ${Math.round(state.flags.harmony ?? 0)} · pulang ke rumah`,
       }] : []),
+      { id: 'diary', icon: '📔', label: 'Harian', hint: diarySummary(state).hint },
+      { id: 'album', icon: '📷', label: 'Album', hint: albumSummary(state).hint },
+      { id: 'lencana', icon: '🏅', label: 'Lencana',
+        hint: `${lencanaSummary(state).got}/${lencanaSummary(state).total} terkumpul` },
       { id: 'help', icon: '❔', label: 'Bantuan', hint: 'Cara bermain (H)' },
       { id: 'menu', icon: '⚙️', label: 'Menu', hint: 'Simpan, kecepatan waktu, kualitas' },
     ];
@@ -1683,6 +1773,9 @@ export class Game {
       case 'housing': return this.openHousing();
       case 'chat': return this.openChat();
       case 'family': return this.pulang();
+      case 'diary': return this.openDiary();
+      case 'album': return this.openGallery();
+      case 'lencana': return this.openBadges();
       case 'help': return this.openHelp();
       case 'menu': return this.toggleMenu();
       default: return undefined;
@@ -1837,6 +1930,10 @@ export class Game {
             <button class="btn small" data-speed="4">×4</button>
           </span>
         </div>
+        <button class="btn" id="m-diary">📔 Buku harian · ${diarySummary(this.state).pages} halaman</button>
+        <button class="btn" id="m-album">📷 Album · ${albumSummary(this.state).moments}/${albumSummary(this.state).total} momen</button>
+        <button class="btn" id="m-lencana">🏅 Lencana · ${lencanaSummary(this.state).got}/${lencanaSummary(this.state).total}</button>
+        ${this.state.flags.endingSeen ? '<button class="btn" id="m-epilog">🌅 Baca epilog lagi</button>' : ''}
         <button class="btn" id="m-save">Simpan permainan</button>
         <button class="btn" id="m-load">Muat simpanan</button>
         <button class="btn" id="m-audio">Suara: <span id="m-a">${this.audio.enabled ? 'nyala' : 'mati'}</span></button>
@@ -1855,6 +1952,11 @@ export class Game {
         b.classList.add('primary');
       };
     });
+    body.querySelector('#m-diary').onclick = () => this.openDiary();
+    body.querySelector('#m-album').onclick = () => this.openGallery();
+    body.querySelector('#m-lencana').onclick = () => this.openBadges();
+    const epilogBtn = body.querySelector('#m-epilog');
+    if (epilogBtn) epilogBtn.onclick = () => this.epilog();
     body.querySelector('#m-save').onclick = () => {
       this.state.save();
       this.ui.toast('Permainan disimpan.', 'ok');

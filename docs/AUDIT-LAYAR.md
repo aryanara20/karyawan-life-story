@@ -44,6 +44,12 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | panduan hari pertama | — (otomatis sekali) | `onboarding.js` | `paintOnboardingScene()` — subuh dari jendela kos | 3 halaman: jalan & kamera, absen, pulang & tidur. Sesudahnya 3 chip tujuan di HUD mencentang sendiri |
 | lamaran | Lamaran → `lamaran.js` | `lamaran.js` | `paintLamaranScene()` — senja, lampion, cincin | Tempat (3, Rp2–3 jt) → satu kalimat (nada pas = bonus, nada salah = minta waktu 2 hari) |
 | ulang tahun anak | hotspot 🎂 di kamar saat jatuh tempo | `ulangtahun.js` | `paintBirthdayScene()` — ruang tamu, kue, lilin | Kue (3) → cara merayakan (3); mood/kerukunan/reputasi, `flags.birthdayDone` |
+| epilog 10 tahun | otomatis setelah tidur di hari ke-3.600, atau menu | `epilog.js` | `paintEndingScene()` — atap kos saat senja, siluet kota | Empat bab dibuka satu per satu (kerja, rumah, keluarga, kota) → penutup + 6 angka → *lanjut main* / *mulai cerita baru* |
+
+Empat panel (bukan layar penuh) melengkapi catatan: **📔 Harian** (`harian.js`,
+halaman per hari + ilustrasi `paintDiaryScene()`), **📷 Album** (`album.js`, foto
+wajib + jepretan), **🏅 Lencana** (`lencana.js`, 22 pencapaian), dan tombol **📷**
+di kepala setiap layar adegan di atas (memotret latar yang sedang tampil).
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
@@ -153,6 +159,14 @@ pulang, +2 mood tiap hari selama ≥ 70, ulang tahun tiap 30 hari +8/+10), dan
 `state.childAges()` membuat anak tumbuh sendiri (bayi → anak → remaja) sehingga
 ruang tamu berubah tanpa perlu adegan baru. Tidur di rumah dengan kerukunan
 hangat menambah +4 mood.
+
+**Gelombang C ("alasan kembali") juga sudah dikerjakan.** Epilog 10 tahun jadi
+adegan ke-18, dan setiap adegan di tabel atas sekarang punya tombol kamera:
+latar yang sedang tampil dilukis ulang ke kanvas 480 px lalu disimpan sebagai
+JPEG di album (maks 8 jepretan; sembilan momen besar dipotret game sendiri).
+Buku harian menutup celah "tidak ada yang diceritakan besok": halaman harian
+dirangkum dari jurnal saat hari berganti, lengkap dengan cuaca, uang, dan mood
+hari itu. Lencana memberi target pendek di antara dua momen besar.
 
 Dengan ini seluruh kandidat **"Boleh"** (no. 1–8) sudah jadi layar penuh
 bergaya kartun: memancing, makan, meja kerja, bantu masak, susun stok, berkebun,

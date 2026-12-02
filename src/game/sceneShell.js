@@ -31,6 +31,7 @@ export function openScene(ui, opts = {}) {
           ${place ? `<span class="scene-place">${place}</span>` : ''}
         </div>
         <div class="scene-top-right">
+          <button class="scene-shot" data-shot title="Ambil foto ke album">📷</button>
           <span class="scene-clock">${clock}</span>
           <button class="scene-x" data-close title="Tutup (Esc)">✕</button>
         </div>
@@ -113,6 +114,51 @@ export function openScene(ui, opts = {}) {
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { toastEl.className = 'scene-toast'; }, 2400);
     },
+    /**
+     * Potret latar yang sedang tampil: lukis ulang pelukisnya ke kanvas kecil,
+     * lalu `toDataURL`. `null` kalau Canvas 2D tidak ada (jsdom) atau gagal.
+     */
+    shot(shotOpts = {}) {
+      if (!paintFn) return null;
+      if (typeof document === 'undefined' || !document.createElement) return null;
+      const W = Math.max(64, Math.round(shotOpts.w || 480));
+      const H = Math.max(36, Math.round(shotOpts.h || W * 0.5625));
+      let cvs = null;
+      let c = null;
+      try {
+        cvs = document.createElement('canvas');
+        cvs.width = W;
+        cvs.height = H;
+        c = cvs.getContext ? cvs.getContext('2d') : null;
+      } catch (e) { return null; }
+      if (!c) return null;
+      try {
+        paintFn({ ctx: c, w: W, h: H, t: 0.9, dt: 0.016 });
+        const url = cvs.toDataURL('image/jpeg', 0.62);
+        return typeof url === 'string' && url.indexOf('data:image') === 0 ? url : null;
+      } catch (e) {
+        return null;
+      }
+    },
+    /** Tombol 📷: ambil foto, lalu serahkan ke `ui.onShot` (diisi `game.js`). */
+    takeShot() {
+      const url = api.shot();
+      if (!url) {
+        api.toast('Kamera tidak tersedia di peramban ini.', 'bad');
+        return null;
+      }
+      let msg = 'Foto masuk album 📷';
+      if (typeof ui.onShot === 'function') {
+        try {
+          const r = ui.onShot(url, { title: opts.title || 'Adegan', place: opts.place || '' });
+          if (r && r.msg) msg = r.msg;
+        } catch (e) {
+          msg = 'Foto gagal disimpan.';
+        }
+      }
+      api.toast(msg, 'ok');
+      return url;
+    },
     /** Tutup layar; `cb` dipanggil setelah overlay dibersihkan. */
     /** Daftarkan pembersihan (listener, interval) yang jalan saat layar ditutup. */
     onCleanup(fn) { cleanups.push(fn); },
@@ -136,6 +182,8 @@ export function openScene(ui, opts = {}) {
 
   const closeBtn = root.querySelector('[data-close]');
   if (closeBtn) closeBtn.onclick = () => { if (api.onClose) api.onClose(); };
+  const shotBtn = root.querySelector('[data-shot]');
+  if (shotBtn) shotBtn.onclick = () => api.takeShot();
 
   api.rng = makeRng(2024);
   return api;
@@ -6835,4 +6883,399 @@ export function paintBirthdayScene(ctx, opts = {}) {
     (c, size) => birthdayStatic(c, { ...size, hour: size.hour, tier, candles, look }),
     birthdayLive,
   );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Buku harian: potret satu hari (gelombang C)                        */
+/*                                                                     */
+/*  Lukisan kecil untuk halaman "Harian": langit sesuai cuaca hari itu, */
+/*  atap kampung, menara masjid, dan jalan yang basah kalau hujan.      */
+/*  Sengaja digambar langsung (tanpa cache lapisan) karena ukurannya    */
+/*  kecil dan tiap hari berbeda.                                        */
+/* ------------------------------------------------------------------ */
+
+const DIARY_SKY = {
+  cerah: ['#8ecdec', '#c9e6f3', '#f3f8ee'],
+  berawan: ['#93aec4', '#c2d4df', '#e9eff0'],
+  mendung: ['#6f7f8d', '#9caab4', '#c6ccd0'],
+  hujan: ['#55636f', '#7f8c97', '#aab3b9'],
+};
+
+function diaryStatic(ctx, { w, h, weather = 'cerah', hour = 10 }) {
+  const night = hour > 18.4 || hour < 5.6;
+  const wet = weather === 'hujan';
+  const cool = weather === 'mendung' || weather === 'berawan';
+  const sky = DIARY_SKY[weather] || DIARY_SKY.cerah;
+  const gY = h * 0.72;
+
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, gY);
+  if (night) {
+    skyGrad.addColorStop(0, '#141f36');
+    skyGrad.addColorStop(0.6, '#2c3d5c');
+    skyGrad.addColorStop(1, '#4d5a72');
+  } else {
+    skyGrad.addColorStop(0, sky[0]);
+    skyGrad.addColorStop(0.7, sky[1]);
+    skyGrad.addColorStop(1, sky[2]);
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // matahari/bulan + awan
+  if (!night && !cool && !wet) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.arc(w * 0.79, h * 0.2, Math.max(6, w * 0.045), 0, Math.PI * 2);
+    }, '#fff0b8', 2.4, 'rgba(150,110,40,0.55)');
+  }
+  if (night) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.arc(w * 0.78, h * 0.18, Math.max(5, w * 0.032), 0, Math.PI * 2);
+    }, '#e8eefc', 2.2, 'rgba(30,40,70,0.5)');
+    const rng = makeRng(11);
+    for (let i = 0; i < 18; i++) {
+      const sx = rng() * w;
+      const sy = rng() * h * 0.42;
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + rng() * 0.5})`;
+      ctx.fillRect(sx, sy, 1.6, 1.6);
+    }
+  }
+  const cloudFill = wet ? '#93a0a9' : cool ? '#e2e9ed' : '#f4fbff';
+  cloud(ctx, w * 0.24, h * 0.17, Math.max(8, w * 0.055), cloudFill,
+    night ? 'rgba(20,30,50,0.75)' : 'rgba(60,80,100,0.55)');
+  cloud(ctx, w * 0.62, h * 0.1, Math.max(6, w * 0.04), cloudFill,
+    night ? 'rgba(20,30,50,0.6)' : 'rgba(60,80,100,0.4)');
+
+  // bukit jauh
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(0, gY);
+    ctx.quadraticCurveTo(w * 0.22, gY - h * 0.24, w * 0.5, gY - h * 0.06);
+    ctx.quadraticCurveTo(w * 0.78, gY - h * 0.3, w, gY - h * 0.05);
+    ctx.lineTo(w, gY);
+    ctx.closePath();
+  }, night ? '#2b3a52' : cool ? '#8fa8a2' : '#9fc6a4', 2.4,
+  night ? 'rgba(14,22,36,0.8)' : 'rgba(60,88,70,0.5)');
+
+  // atap kampung
+  const houses = [
+    { x: 0.04, wd: 0.16, hh: 0.17, roof: night ? '#3a3348' : '#c96f52' },
+    { x: 0.2, wd: 0.14, hh: 0.13, roof: night ? '#333a4c' : '#b98449' },
+    { x: 0.35, wd: 0.18, hh: 0.19, roof: night ? '#3d3550' : '#a8604d' },
+    { x: 0.56, wd: 0.13, hh: 0.14, roof: night ? '#38304a' : '#c47a52' },
+    { x: 0.72, wd: 0.17, hh: 0.16, roof: night ? '#353c4f' : '#b26a4a' },
+    { x: 0.9, wd: 0.14, hh: 0.18, roof: night ? '#3b3350' : '#c3724f' },
+  ];
+  for (const hs of houses) {
+    const hx = w * hs.x;
+    const hw = w * hs.wd;
+    const hh = h * hs.hh;
+    const top = gY - hh;
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.rect(hx, top, hw, hh + h * 0.02);
+    }, night ? '#5d5a70' : '#efe2cc', 2.2, night ? 'rgba(12,18,30,0.85)' : 'rgba(80,60,45,0.7)');
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - hw * 0.08, top);
+      ctx.lineTo(hx + hw * 0.5, top - hh * 0.55);
+      ctx.lineTo(hx + hw * 1.08, top);
+      ctx.closePath();
+    }, hs.roof, 2.2, night ? 'rgba(12,18,30,0.85)' : 'rgba(90,50,40,0.7)');
+    // jendela
+    const lit = night ? ['#ffd88a', '#ffe4a8'] : ['#9dc7d8', '#b6d8e2'];
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.rect(hx + hw * 0.22, top + hh * 0.3, hw * 0.22, hh * 0.28);
+    }, lit[0], 1.6, 'rgba(60,70,90,0.55)');
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.rect(hx + hw * 0.56, top + hh * 0.3, hw * 0.22, hh * 0.28);
+    }, lit[1], 1.6, 'rgba(60,70,90,0.55)');
+  }
+
+  // menara masjid di kanan
+  const mx = w * 0.5;
+  const mBase = gY;
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.rect(mx - w * 0.016, mBase - h * 0.3, w * 0.032, h * 0.3);
+  }, night ? '#4b4763' : '#f3e7cf', 2.2, night ? 'rgba(12,18,30,0.85)' : 'rgba(90,70,50,0.65)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.arc(mx, mBase - h * 0.3, w * 0.034, Math.PI, 0);
+    ctx.closePath();
+  }, night ? '#6a6180' : '#b0705a', 2.2, night ? 'rgba(12,18,30,0.85)' : 'rgba(90,50,40,0.65)');
+
+  // jalan / tanah
+  const ground = ctx.createLinearGradient(0, gY, 0, h);
+  ground.addColorStop(0, night ? '#39415a' : wet ? '#8d9aa0' : '#cbb894');
+  ground.addColorStop(1, night ? '#222a3c' : wet ? '#6f7c83' : '#a8926f');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, gY, w, h - gY);
+
+  // tiang lampu + pohon
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.rect(w * 0.135 - 1.4, gY - h * 0.22, 2.8, h * 0.22);
+  }, night ? '#20283a' : '#5b5346', 1.4, 'rgba(40,30,25,0.7)');
+  if (night) {
+    ctx.save();
+    const glow = ctx.createRadialGradient(w * 0.135, gY - h * 0.23, 1, w * 0.135, gY - h * 0.23, w * 0.09);
+    glow.addColorStop(0, 'rgba(255,224,150,0.55)');
+    glow.addColorStop(1, 'rgba(255,224,150,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.arc(w * 0.135, gY - h * 0.23, Math.max(2.4, w * 0.012), 0, Math.PI * 2);
+  }, night ? '#ffdf9c' : '#e8dcc0', 1.4, 'rgba(60,50,40,0.6)');
+  tree(ctx, w * 0.86, gY + h * 0.02, Math.max(14, w * 0.09),
+    night ? '#2f4a3e' : wet ? '#4f7a55' : '#6aa463',
+    night ? '#24352c' : '#7a5a3a', night ? 'rgba(12,20,16,0.8)' : 'rgba(40,60,35,0.6)');
+
+  // hujan
+  if (wet) {
+    const rng = makeRng(7);
+    ink(ctx, 1.3, 'rgba(228,240,248,0.55)');
+    for (let i = 0; i < Math.round(w / 4); i++) {
+      const rx = rng() * w;
+      const ry = rng() * h;
+      const len = h * (0.04 + rng() * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - len * 0.22, ry + len);
+      ctx.stroke();
+    }
+  }
+}
+
+/**
+ * Potret satu hari untuk halaman buku harian.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{w:number,h:number,hour?:number,weather?:string}} opts
+ */
+export function paintDiaryScene(ctx, opts = {}) {
+  const { w, h, hour = 10, weather = 'cerah' } = opts;
+  diaryStatic(ctx, { w, h, hour, weather });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Epilog: atap kos lama, sepuluh tahun kemudian                      */
+/* ------------------------------------------------------------------ */
+
+function endingStatic(ctx, { w, h, hour = 17.4 }) {
+  const horizon = h * 0.62;
+  const night = hour > 19 || hour < 5;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#2b2a52');
+  sky.addColorStop(0.42, '#7d4e79');
+  sky.addColorStop(0.74, '#e08b63');
+  sky.addColorStop(1, '#ffd39a');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+
+  // matahari rendah
+  const sunX = w * 0.63;
+  const sunY = horizon - h * 0.05;
+  const halo = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, w * 0.28);
+  halo.addColorStop(0, 'rgba(255,232,178,0.9)');
+  halo.addColorStop(0.45, 'rgba(255,183,120,0.35)');
+  halo.addColorStop(1, 'rgba(255,183,120,0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, horizon);
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, Math.max(9, w * 0.05), 0, Math.PI * 2);
+  }, '#ffe9b8', 2.4, 'rgba(180,110,60,0.6)');
+
+  // awan senja bergaris
+  cloud(ctx, w * 0.22, h * 0.16, Math.max(8, w * 0.05), '#c98aa0', 'rgba(90,50,80,0.5)');
+  cloud(ctx, w * 0.79, h * 0.24, Math.max(6, w * 0.04), '#e2a3a0', 'rgba(110,60,80,0.45)');
+
+  // siluet kota dua lapis
+  const rng = makeRng(77);
+  const bandA = [];
+  let x = -0.04;
+  while (x < 1.05) {
+    const wd = 0.03 + rng() * 0.06;
+    const hh = 0.06 + rng() * 0.17;
+    bandA.push({ x, wd, hh });
+    x += wd + 0.005 + rng() * 0.016;
+  }
+  ctx.fillStyle = '#5a4368';
+  for (const b of bandA) {
+    ctx.fillRect(w * b.x, horizon - h * b.hh, w * b.wd, h * b.hh + h * 0.01);
+  }
+  const bandB = [];
+  x = -0.03;
+  while (x < 1.05) {
+    const wd = 0.04 + rng() * 0.08;
+    const hh = 0.03 + rng() * 0.1;
+    bandB.push({ x, wd, hh, seed: rng() });
+    x += wd + 0.008 + rng() * 0.02;
+  }
+  ctx.fillStyle = '#37294a';
+  for (const b of bandB) {
+    ctx.fillRect(w * b.x, horizon - h * b.hh, w * b.wd, h * b.hh + h * 0.02);
+    // jendela menyala
+    const cols = Math.max(1, Math.floor(b.wd * 34));
+    const rows = Math.max(1, Math.floor(b.hh * 26));
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        if (((i * 7 + j * 13 + Math.floor(b.seed * 100)) % 5) !== 0) continue;
+        ctx.fillStyle = 'rgba(255,214,138,0.85)';
+        ctx.fillRect(w * (b.x + 0.006 + i * 0.011), horizon - h * (b.hh - 0.008 - j * 0.014), w * 0.005, h * 0.006);
+      }
+    }
+    ctx.fillStyle = '#37294a';
+  }
+
+  // menara masjid (penanda Saranjana)
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.rect(w * 0.44, horizon - h * 0.34, w * 0.014, h * 0.34);
+  }, '#2c2038', 1.8, 'rgba(20,14,26,0.8)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.arc(w * 0.447, horizon - h * 0.34, w * 0.024, Math.PI, 0);
+    ctx.closePath();
+  }, '#3b2b48', 1.8, 'rgba(20,14,26,0.8)');
+
+  // tanah atap
+  ctx.fillStyle = '#251c30';
+  ctx.fillRect(0, horizon, w, h - horizon);
+  // tegalan atap + pot + dua cangkir
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.rect(0, horizon - h * 0.015, w, h * 0.03);
+  }, '#3a2b46', 2.2, 'rgba(16,10,22,0.85)');
+
+  // pot tanaman di kiri + daun
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.402, h * 0.9);
+    ctx.lineTo(w * 0.444, h * 0.9);
+    ctx.lineTo(w * 0.434, h * 0.985);
+    ctx.lineTo(w * 0.412, h * 0.985);
+    ctx.closePath();
+  }, '#5c4257', 2, 'rgba(16,10,22,0.8)');
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI * (0.16 + i * 0.17);
+    const len = h * (0.1 + (i % 2) * 0.04);
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(w * (0.423 + Math.cos(a) * 0.03), h * 0.9 + Math.sin(a) * len * 0.6,
+        w * 0.016, h * 0.03, a + Math.PI / 2, 0, Math.PI * 2);
+    }, i % 2 ? '#3f6b4f' : '#51805a', 1.4, 'rgba(14,26,20,0.75)');
+  }
+
+  // dua cangkir kopi + tatakan
+  for (const cx of [0.56, 0.665]) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(w * (cx + 0.024), h * 0.962, w * 0.032, h * 0.012, 0, 0, Math.PI * 2);
+    }, '#cbb99f', 1.8, 'rgba(24,16,26,0.85)');
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(w * cx, h * 0.9);
+      ctx.lineTo(w * (cx + 0.005), h * 0.952);
+      ctx.lineTo(w * (cx + 0.043), h * 0.952);
+      ctx.lineTo(w * (cx + 0.047), h * 0.9);
+      ctx.closePath();
+    }, '#efe2cc', 2, 'rgba(24,16,26,0.85)');
+    ink(ctx, 2, 'rgba(24,16,26,0.85)');
+    ctx.beginPath();
+    ctx.arc(w * (cx + 0.052), h * 0.925, w * 0.011, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.stroke();
+    // permukaan kopi
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(w * (cx + 0.024), h * 0.9, w * 0.0235, h * 0.0065, 0, 0, Math.PI * 2);
+    }, '#5a3a2a', 1.2, 'rgba(24,16,26,0.7)');
+  }
+
+  // tali jemuran + tiga potong kain, kiri-belakang
+  ink(ctx, 2, 'rgba(20,14,26,0.75)');
+  ctx.beginPath();
+  ctx.moveTo(w * 0.005, h * 0.78);
+  ctx.quadraticCurveTo(w * 0.12, h * 0.83, w * 0.245, h * 0.775);
+  ctx.stroke();
+  const cloth = [
+    { x: 0.045, wd: 0.03, hh: 0.055, c: '#c26b74' },
+    { x: 0.105, wd: 0.038, hh: 0.075, c: '#8f92b8' },
+    { x: 0.175, wd: 0.028, hh: 0.05, c: '#c9a86a' },
+  ];
+  for (const cl of cloth) {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(w * cl.x, h * 0.8);
+      ctx.lineTo(w * (cl.x + cl.wd), h * 0.797);
+      ctx.lineTo(w * (cl.x + cl.wd * 0.9), h * (0.8 + cl.hh));
+      ctx.quadraticCurveTo(w * (cl.x + cl.wd * 0.45), h * (0.806 + cl.hh * 1.25),
+        w * (cl.x + cl.wd * 0.1), h * (0.8 + cl.hh * 0.95));
+      ctx.closePath();
+    }, cl.c, 1.6, 'rgba(20,14,26,0.85)');
+  }
+
+  // tanaman rambat di tegalan
+  for (let i = 0; i < 7; i++) {
+    const lx = w * (0.76 + (i % 4) * 0.05);
+    const ly = horizon - h * 0.012 - (i % 3) * h * 0.01;
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, w * 0.012, h * 0.009, i, 0, Math.PI * 2);
+    }, i % 2 ? '#3f6b4f' : '#4f7f5a', 1.4, 'rgba(14,26,20,0.7)');
+  }
+  if (night) {
+    ctx.fillStyle = 'rgba(10,8,20,0.35)';
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+function endingLive(ctx, { w, h, t }) {
+  // burung pulang ke sarang
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const drift = ((t * (0.02 + i * 0.004)) % 1.3) - 0.15;
+    const bx = w * drift;
+    const by = h * (0.2 + i * 0.035) + Math.sin(t * 1.6 + i) * h * 0.006;
+    const s = Math.max(3, w * 0.007);
+    ink(ctx, 1.8, 'rgba(40,26,44,0.85)');
+    ctx.beginPath();
+    ctx.moveTo(bx - s, by);
+    ctx.quadraticCurveTo(bx - s * 0.35, by - s * 0.7, bx, by);
+    ctx.quadraticCurveTo(bx + s * 0.35, by - s * 0.7, bx + s, by);
+    ctx.stroke();
+  }
+  // kelip lampu kota
+  const rng = makeRng(31);
+  for (let i = 0; i < 14; i++) {
+    const lx = rng() * w;
+    const ly = h * 0.62 - rng() * h * 0.09;
+    const a = 0.25 + 0.55 * Math.abs(Math.sin(t * 0.8 + i * 1.7));
+    ctx.fillStyle = `rgba(255,220,150,${a})`;
+    ctx.fillRect(lx, ly, 2, 2);
+  }
+  // asap cangkir
+  for (const cx of [0.56, 0.66]) {
+    ink(ctx, 1.6, 'rgba(255,240,220,0.35)');
+    ctx.beginPath();
+    ctx.moveTo(w * (cx + 0.02), h * 0.88);
+    ctx.quadraticCurveTo(w * (cx + 0.028) + Math.sin(t) * 4, h * 0.84,
+      w * (cx + 0.018), h * 0.8);
+    ctx.stroke();
+  }
+}
+
+/**
+ * Latar epilog: atap kos lama menghadap kota saat senja.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{w:number,h:number,hour?:number,t?:number}} opts
+ */
+export function paintEndingScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'ending', endingStatic, endingLive);
 }

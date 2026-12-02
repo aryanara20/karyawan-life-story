@@ -4,7 +4,7 @@
  */
 import {
   CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks, WEDDING, HOME,
-  JADIAN, LAMARAN, BIRTHDAY,
+  JADIAN, LAMARAN, BIRTHDAY, DIARY, LENCANA, EPILOG,
 } from './data.js';
 import { makeRng } from '../core/util.js';
 
@@ -52,13 +52,30 @@ export class GameState {
       fired: false,
       tutorialDone: false,
       endingSeen: false,
+      endingDay: 0,
       story: {},
+      diary: [],              // halaman buku harian, terbaru dulu
+      album: [],              // foto wajib (sekali seumur cerita)
+      shots: [],              // foto manual dari tombol 📷
+      lencana: [],            // id lencana yang sudah didapat
     };
     this.relationships = {};
     for (const c of CANDIDATES) {
       this.relationships[c.id] = { hearts: 0, dates: 0, lastTalk: 0, met: false, left: false };
     }
     this.inventory = {};
+    // penghitung kecil untuk lencana & epilog (gelombang C).
+    // Disimpan terpisah dari `stats` supaya tidak ikut naik-turun.
+    this.counts = {
+      fish: 0,        // ikan yang berhasil dijual
+      worship: 0,     // ibadah selesai
+      cook: 0,        // bantu masak di dapur warung
+      study: 0,       // belajar di sekolah
+      gift: 0,        // hadiah yang diberikan ke warga
+      date: 0,        // kencan yang dijalani sampai selesai
+      cheer: 0,       // ulang tahun anak yang dirayakan
+      shot: 0,        // foto manual (hanya dipakai untuk id unik)
+    };
     // tugas kantor harian: 3 tugas (2 pagi, 1 siang), diacak per hari
     this.jobs = { day: 0, tasks: [] };
     this.notes = [];       // jurnal kecil di HUD
@@ -133,6 +150,9 @@ export class GameState {
         this.pushNote(`${c.name} pindah dari Saranjana. Kamu tidak sempat mengenalnya.`);
       }
     }
+    // gelombang C: tutup halaman harian hari yang baru lewat, lalu cek lencana
+    this.closeDiaryPage(prevDay);
+    this.checkAchievements();
     this.emit('newday', { day });
   }
 
@@ -181,6 +201,305 @@ export class GameState {
     this.notes.unshift({ text, day: this.day, hour: this.hour });
     if (this.notes.length > 40) this.notes.pop();
     this.emit('note', text);
+  }
+
+  /* ==================================================================== */
+  /*  Gelombang C: penghitung, buku harian, album, lencana, epilog        */
+  /* ==================================================================== */
+
+  /**
+   * Tambah penghitung kecil untuk lencana (`counts.fish`, `counts.worship`, …).
+   * Dipanggil dari aksi yang memang sudah ada, jadi tidak ada logika ganda.
+   * @param {keyof GameState['counts']} key
+   * @param {number} n
+   */
+  bump(key, n = 1) {
+    if (!this.counts) this.counts = {};
+    this.counts[key] = Math.max(0, (this.counts[key] || 0) + n);
+    this.checkAchievements();
+    return this.counts[key];
+  }
+
+  /** Halaman buku harian untuk satu hari (atau `null`). */
+  diaryPage(day = this.day) {
+    const list = Array.isArray(this.flags.diary) ? this.flags.diary : [];
+    return list.find((p) => p.day === day) || null;
+  }
+
+  /** Halaman kosong dengan potret keadaan sekarang. */
+  makeDiaryPage(day) {
+    const wx = this.weather || {};
+    return {
+      day,
+      weather: wx.id || 'cerah',
+      weatherName: wx.name || 'Cerah',
+      weatherIcon: wx.icon || '☀️',
+      hour: Math.round(this.hourFloat * 10) / 10,
+      lines: [],
+      note: '',
+      money: Math.round(this.stats.money),
+      mood: Math.round(this.stats.mood),
+      reputation: Math.round(this.stats.reputation),
+      level: this.career.level,
+      harmony: Math.round(this.flags.harmony || 0),
+      kids: (this.flags.childBorn || []).length,
+    };
+  }
+
+  /**
+   * Tulis satu kalimat tangan di halaman hari ini.
+   * Halaman hari ini boleh dibuat lebih awal (sebelum tidur).
+   */
+  writeDiary(text) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, DIARY.maxWrite);
+    if (!clean) return { ok: false, msg: 'Tulis dulu satu kalimat.' };
+    const list = Array.isArray(this.flags.diary) ? this.flags.diary : (this.flags.diary = []);
+    let page = list.find((p) => p.day === this.day);
+    if (!page) {
+      page = this.makeDiaryPage(this.day);
+      page.open = true;
+      list.unshift(page);
+    }
+    page.note = clean;
+    if (list.length > DIARY.maxDays) list.length = DIARY.maxDays;
+    this.emit('diary', page);
+    this.save();
+    return { ok: true, page };
+  }
+
+  /**
+   * Tutup halaman satu hari: rangkum jurnal HUD hari itu.
+   * Dipanggil dari `onNewDay` — jadi halaman tetap ada walau `notes` (40
+   * catatan terakhir) sudah terpotong.
+   */
+  closeDiaryPage(day) {
+    const list = Array.isArray(this.flags.diary) ? this.flags.diary : (this.flags.diary = []);
+    let page = list.find((p) => p.day === day);
+    const fresh = !page;
+    if (!page) page = this.makeDiaryPage(day);
+    const lines = this.notes
+      .filter((n) => n.day === day)
+      .slice(0, DIARY.maxLines)
+      .map((n) => String(n.text));
+    page.lines = lines;
+    page.money = Math.round(this.stats.money);
+    page.mood = Math.round(this.stats.mood);
+    page.reputation = Math.round(this.stats.reputation);
+    page.level = this.career.level;
+    page.harmony = Math.round(this.flags.harmony || 0);
+    page.kids = (this.flags.childBorn || []).length;
+    page.open = false;
+    if (fresh) list.unshift(page);
+    list.sort((a, b) => b.day - a.day);
+    if (list.length > DIARY.maxDays) list.length = DIARY.maxDays;
+    return page;
+  }
+
+  /**
+   * Simpan foto wajib (id tetap, sekali seumur cerita).
+   * `data` harus data URL JPEG dari kanvas; kalau bukan, ditolak (jsdom).
+   */
+  addPhoto({ id = '', name = '', icon = '', day = this.day, place = '', data = '' } = {}) {
+    if (typeof data !== 'string' || data.indexOf('data:image') !== 0) return null;
+    const list = Array.isArray(this.flags.album) ? this.flags.album : (this.flags.album = []);
+    const photo = { id, name, icon, day, place, data };
+    const at = id ? list.findIndex((p) => p.id === id) : -1;
+    if (at >= 0) list[at] = photo;
+    else list.unshift(photo);
+    if (list.length > 12) list.length = 12;
+    this.emit('photo', photo);
+    this.save();
+    return photo;
+  }
+
+  /** Foto manual dari tombol 📷 — cincin pendek, yang lama dibuang. */
+  addShot({ title = 'Adegan', place = '', day = this.day, data = '' } = {}) {
+    if (typeof data !== 'string' || data.indexOf('data:image') !== 0) return null;
+    const list = Array.isArray(this.flags.shots) ? this.flags.shots : (this.flags.shots = []);
+    if (!this.counts) this.counts = {};
+    this.counts.shot = (this.counts.shot || 0) + 1;
+    const shot = { id: `shot-${day}-${this.counts.shot}`,
+      title, place, day, data };
+    list.unshift(shot);
+    if (list.length > 8) list.length = 8;
+    this.emit('photo', shot);
+    return shot;
+  }
+
+  hasPhoto(id) {
+    return (this.flags.album || []).some((p) => p.id === id);
+  }
+
+  /* ------------------------------- lencana ------------------------------- */
+
+  /** Semua lencana + status didapat + progres mentah untuk panel. */
+  lencanaList() {
+    const got = new Set(this.flags.lencana || []);
+    return LENCANA.items.map((it) => ({ ...it, got: got.has(it.id) }));
+  }
+
+  /**
+   * Periksa semua lencana; yang baru lolos dicatat & diumumkan sekali.
+   * @returns {object[]} lencana baru
+   */
+  checkAchievements() {
+    if (!Array.isArray(this.flags.lencana)) this.flags.lencana = [];
+    const have = new Set(this.flags.lencana);
+    const fresh = [];
+    for (const it of LENCANA.items) {
+      if (have.has(it.id)) continue;
+      let ok = false;
+      try { ok = !!it.test(this); } catch (e) { ok = false; }
+      if (!ok) continue;
+      have.add(it.id);
+      this.flags.lencana.push(it.id);
+      fresh.push(it);
+    }
+    if (fresh.length) {
+      this.pushNote(`Lencana baru: ${fresh.map((f) => f.name).join(', ')}.`);
+      this.emit('lencana', fresh);
+    }
+    return fresh;
+  }
+
+  /* -------------------------------- epilog ------------------------------- */
+
+  /** Hari terakhir cerita: `CONFIG.totalYears` × 360 hari. */
+  get storyEndDay() { return CONFIG.totalYears * CONFIG.seasonDays * 12; }
+
+  /** Sudah waktunya epilog, dan belum pernah dilihat? */
+  endingDue() {
+    return !this.flags.endingSeen && this.day >= this.storyEndDay;
+  }
+
+  /** Catat bahwa epilog sudah ditonton (dipanggil `game.epilog()`). */
+  finishStory(choice = 'lanjut') {
+    this.flags.endingSeen = true;
+    if (!this.flags.endingDay) this.flags.endingDay = this.day;
+    this.flags.endingChoice = choice;
+    this.pushNote(`Sepuluh tahun di Saranjana — epilog hari ke-${this.day}.`);
+    this.checkAchievements();
+    this.save();
+    return { ok: true, day: this.day, choice };
+  }
+
+  /**
+   * Susun naskah epilog dari keadaan akhir.
+   * Semua kalimat diturunkan dari data (tidak ada gambar/berkas suara).
+   */
+  epilogue() {
+    const st = this.stats;
+    const ci = this.careerInfo;
+    const home = this.homeInfo;
+    const spouse = this.flags.partner
+      ? (CANDIDATES.find((c) => c.id === this.flags.partner) || null)
+      : null;
+    const kids = (this.flags.childBorn || []).length;
+    const names = BIRTHDAY.names.slice(0, Math.max(0, kids));
+    const harmony = Math.round(this.flags.harmony || 0);
+    const rep = Math.round(st.reputation);
+    const money = Math.round(st.money);
+    const jobs = this.career.shiftsWorked;
+    const fish = this.counts ? (this.counts.fish || 0) : 0;
+    const worship = this.counts ? (this.counts.worship || 0) : 0;
+    const chapters = [];
+
+    // 1. pekerjaan
+    let kerja;
+    if (this.career.level >= 4) {
+      kerja = `Kursi dekat jendela itu akhirnya benar-benar milikmu: ${ci.title}. `
+        + (jobs >= 200
+          ? `Setelah ${jobs} shift, absen pagi bukan lagi beban — cuma kebiasaan.`
+          : 'Orang-orang memanggil namamu sebelum memanggil ruangan.');
+    } else if (this.career.level >= 2) {
+      kerja = `Kamu masih di PT. Maju Mundur Aman Sentosa, sekarang sebagai ${ci.title}. `
+        + 'Bukan jabatan yang membuatmu bangga, tapi kamu tahu setiap sudut ruangannya.';
+    } else if (this.career.level >= 1) {
+      kerja = `Kamu jadi ${ci.title} dan berhenti menghitung hari sampai gajian. `
+        + 'Meja itu masih sama, hanya fotonya yang bertambah.';
+    } else {
+      kerja = 'Sepuluh tahun, dan namamu masih tercatat sebagai karyawan harian. '
+        + 'Kamu hafal jam berapa kopi di pantry paling enak — itu pun semacam keahlian.';
+    }
+    chapters.push({ id: 'kerja', icon: '💼', label: EPILOG.chapters.kerja, text: kerja });
+
+    // 2. tempat tinggal
+    let rumah;
+    if (home.id === 'rumah') {
+      rumah = 'Rumah itu sekarang punya cat di pintu, jemuran di belakang, dan suara siapa pun '
+        + 'yang pulang paling akhir. Kamu tidak lagi menyebutnya "kontrakan sementara".';
+    } else if (home.id === 'kontrakan') {
+      rumah = `Kamu masih di ${home.name}. Dindingnya tipis, tapi cukup untuk menahan hujan `
+        + 'dan menyimpan nama-nama yang kamu sayang.';
+    } else {
+      rumah = `Kamu masih di ${home.name} yang sempit itu. Pemiliknya sudah tiga kali menaikkan `
+        + 'sewa, dan tiga kali pula kamu memilih tinggal.';
+    }
+    chapters.push({ id: 'rumah', icon: home.icon || '🏠', label: EPILOG.chapters.rumah, text: rumah });
+
+    // 3. keluarga
+    let keluarga;
+    if (this.flags.married && spouse) {
+      const menikahSejak = this.flags.weddingDay ? this.day - this.flags.weddingDay : 0;
+      const tahun = Math.max(1, Math.round(menikahSejak / CONFIG.seasonDays / 12));
+      const anak = kids === 0
+        ? 'Kalian memutuskan berdua saja — dan itu juga keputusan yang penuh.'
+        : kids === 1
+          ? `${names[0]} sudah sekolah, dan bertanya hal-hal yang tidak kamu tahu jawabannya.`
+          : `${names.slice(0, -1).join(', ')}, dan ${names[names.length - 1]} tumbuh seperti rumput `
+            + 'di musim hujan: cepat, berisik, dan tidak bisa dihentikan.';
+      keluarga = `${spouse.name} masih di sana, ${tahun} tahun setelah akad. ${anak} `
+        + (harmony >= 70
+          ? 'Rumah kalian termasuk rumah yang paling sering dinyalakan lampunya di gang itu.'
+          : 'Ada hari-hari yang lebih dingin dari yang kalian bayangkan, tapi kalian masih satu meja.');
+    } else if (this.flags.couple) {
+      const c = CANDIDATES.find((x) => x.id === this.flags.couple);
+      keluarga = `Kamu dan ${c ? c.name : 'seseorang'} bertahan lama tanpa pernah mengucapkan janji `
+        + 'di depan penghulu. Warga sudah berhenti bertanya kapan.';
+    } else {
+      keluarga = 'Kamu tidak menikah. Ada beberapa nama yang sempat kamu pikirkan, tapi '
+        + 'pekerjaan, uang, dan waktu selalu menang. Rumahmu tetap punya kursi untuk tamu.';
+    }
+    chapters.push({ id: 'keluarga', icon: '🏡', label: EPILOG.chapters.keluarga, text: keluarga });
+
+    // 4. kota
+    const kota = (rep >= 75
+      ? 'Di Saranjana namamu disebut dengan nada hormat — '
+      : rep >= 50
+        ? 'Orang di Saranjana mengenalmu sebagai tetangga yang bisa diandalkan — '
+        : 'Namamu tidak terkenal, dan itu tidak mengganggu tidurmu — ')
+      + (fish >= 25
+        ? `penjual ikan di pasar masih ingat tangkapan terbaikmu. `
+        : worship >= 12
+          ? 'penjaga masjid masih menyapamu lebih dulu. '
+          : 'tapi jalan menuju kantor dan warung tetap kamu hafal di luar kepala. ')
+      + `Reputasi ${rep}, mood ${Math.round(st.mood)}, tabungan Rp${money.toLocaleString('id-ID')}.`;
+    chapters.push({ id: 'kota', icon: '🌇', label: EPILOG.chapters.kota, text: kota });
+
+    // penutup mengikuti keadaan
+    const closing = this.flags.married && home.id === 'rumah' && this.career.level >= 3
+      ? 'Kalau hari pertama itu diulang, kamu mungkin akan tetap memilih kota kecil ini.'
+      : money >= 20e6
+        ? 'Uangnya tidak pernah sebanyak yang kamu kira, tapi selalu cukup untuk pulang.'
+        : 'Tidak semua yang kamu rencanakan terjadi. Yang tidak terjadi pun ikut membentukmu.';
+
+    const got = (this.flags.lencana || []).length;
+    return {
+      day: this.day,
+      years: CONFIG.totalYears,
+      title: EPILOG.title,
+      sub: `Hari ke-${this.day} · tahun ke-${this.year} di Saranjana`,
+      chapters,
+      closing,
+      stats: [
+        { label: 'Jabatan', value: ci.title },
+        { label: 'Tabungan', value: `Rp${money.toLocaleString('id-ID')}` },
+        { label: 'Keluarga', value: this.flags.married ? `${spouse ? spouse.name : 'Pasangan'} · ${kids} anak` : this.flags.couple ? 'Pacar' : 'Sendiri' },
+        { label: 'Rumah', value: home.name },
+        { label: 'Reputasi', value: String(rep) },
+        { label: 'Lencana', value: `${got}/${LENCANA.items.length}` },
+      ],
+    };
   }
 
   /* ------------------------------ karier ------------------------------ */
@@ -232,6 +551,7 @@ export class GameState {
     this.career.promotedAt = this.day;
     this.stats.mood = clamp(this.stats.mood + 16);
     this.pushNote(`Naik jabatan: ${next.title}!`);
+    this.checkAchievements();
     this.emit('promote', next);
     return next;
   }
@@ -311,6 +631,7 @@ export class GameState {
     this.stats.mood = clamp(this.stats.mood + JADIAN.base.mood + bonus.mood);
     this.advance(JADIAN.minutes);
     this.pushNote(`${c ? c.name : 'Ia'} bilang iya. Kalian jadian (cara: ${way.name.toLowerCase()}).`);
+    this.checkAchievements();
     this.emit('couple', { id, hearts: rel.hearts });
     return {
       ok: true, id, name: c ? c.name : '', hearts: rel.hearts,
@@ -399,6 +720,7 @@ export class GameState {
     this.stats.reputation = clamp(this.stats.reputation + place.reputation + b.reputation);
     this.advance(LAMARAN.minutes);
     this.pushNote(`${c ? c.name : 'Ia'} menerima lamaranmu — ${place.name.toLowerCase()}.`);
+    this.checkAchievements();
     this.emit('partner', id);
     return {
       ok: true, id, name: c ? c.name : '', place: place.id, cost: place.cost,
@@ -459,6 +781,7 @@ export class GameState {
     this.flags.lastBirthdayDay = this.day;
     this.advance(BIRTHDAY.minutes);
     this.pushNote(`Ulang tahun ${due.name} yang ke-${due.ageYears}: ${cake.name.toLowerCase()}, ${moment.name.toLowerCase()}.`);
+    this.bump('cheer');
     return {
       ok: true, name: due.name, ageYears: due.ageYears, cake: cake.id, moment: moment.id,
       cost: cake.cost, mood, harmony, reputation, joy: cake.joy,
@@ -486,6 +809,7 @@ export class GameState {
     this.stats.mood = clamp(this.stats.mood + tier.mood + b.mood);
     this.stats.reputation = clamp(this.stats.reputation + tier.reputation + b.reputation);
     this.pushNote(`Menikah di pendopo (${tier.name}, ${tier.guests} tamu).`);
+    this.checkAchievements();
     this.emit('married', tier);
     return { ok: true, tier: tier.id, cost: tier.cost, harmony: this.flags.harmony };
   }
@@ -549,6 +873,7 @@ export class GameState {
     this.stats.mood = clamp(this.stats.mood + 22);
     this.stats.energy = clamp(this.stats.energy - 18);
     this.pushNote(`Anak ke-${this.flags.children} lahir. Saranjana makin ramai.`);
+    this.checkAchievements();
     return { ok: true, children: this.flags.children };
   }
 
@@ -619,6 +944,7 @@ export class GameState {
       inventory: this.inventory,
       jobs: this.jobs,
       notes: this.notes.slice(0, 20),
+      counts: this.counts,
     });
   }
 
@@ -648,6 +974,8 @@ export class GameState {
       if (d.jobs && d.jobs.day === Math.floor(this.time / 1440) + 1) this.jobs = d.jobs;
       else this.jobs = { day: 0, tasks: [] };
       this.notes = d.notes || [];
+      if (d.counts) Object.assign(this.counts, d.counts);
+      this.checkAchievements();
       this.emit('load');
       return true;
     } catch (e) {

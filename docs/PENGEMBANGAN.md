@@ -112,15 +112,15 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | Berkas | Isi |
 | --- | --- |
 | `game.js` (1652) | Kelas `Game`: boot, loop, input, prompt, `doAction()`, karier (`work/applyTask/eat/fishing/payMeal/overtime/reportToBoss`), tidur, side job, mancing, panel-panel (tas, relasi, karier, rumah, pesan, dompet, bantuan), ponsel, peta, menu, `enterPlace/exitPlace` (kos & kantor), `enterCloseUp/exitCloseUp` (10 ruangan), lampu malam, label dunia. |
-| `state.js` (399) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`; `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`. |
-| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `SCHOOL`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`. **Semua penyeimbangan angka ada di sini.** |
+| `state.js` (993) | `class GameState`: waktu (`time` dalam menit), `stats` (money/energy/mood/health/reputation), `career`, `flags`, `relationships`, `inventory`, `jobs` (tugas kantor harian), `notes`, `counts` (penghitung lencana); `advance/onNewDay/sleep/spend/earn/changeStat/clockIn/workShift/ensureJobs/job/finishJob/promote/talkTo/dateWith/propose/marry/haveChild/buy/consume/serialize/save/load`, plus gelombang C: `bump/diaryPage/writeDiary/closeDiaryPage/addPhoto/addShot/hasPhoto/lencanaList/checkAchievements/storyEndDay/endingDue/finishStory/epilogue`. |
+| `data.js` (342) | `CONFIG`, `CAREER` (5 tingkat), `ITEMS` (10), `HOUSING` (3), `CANDIDATES` (10), `DATE_TALK`, `DATE_LOOKS`, `REST`, `WORSHIP`, `SCHOOL`, `WORD_POOL`, `FISH_TABLE`, `COOK_RECIPES`, `SCHEDULE_HINTS`, `WORK_APPS`, `WORK_SLOTS`, `WORK_BREAK`, `WORK_TASK_POOL`, `WORK_TEXTS`, `makeDailyTasks`, `FISH_SPOTS`, `FISH_CAST`, `FISH_BITE`, `MEAL_MENU`, `JADIAN`, `LAMARAN`, `BIRTHDAY`, `DIARY`, `ALBUM`, `LENCANA` (22 lencana + `test(st)`), `EPILOG`. **Semua penyeimbangan angka ada di sini.** |
 | `ui.js` (395) | `class UI`: `setLoading/hideLoading`, `sync`, `setHint`, `syncNotes`, `prompt/hidePrompt`, `toast`, `dialog()` (Promise indeks pilihan), `panel`, `closeUp/hideCloseUp`, `fadeThrough`, `overlay/closeOverlay`, `phone()`. |
 | `player.js` (228) | `BODY_RADIUS`, `isBlocked`, `findFreeSpot`, `resolveCircle`, `class Player` (`pos`, `update`, `moveTo`, `stop`, `nearestHotspot`, `room`, `ignoreColliders`, `faceTowards`). |
 | `npcs.js` (406) | `class NPCManager`: warga menetap (kandidat + tokoh) dan `WALKERS` lalu-lalang; `add`, `addWalker`, `update`, `findNear`, `isOnDuty`, `dispose`. |
 | `traffic.js` (116) | `class Traffic`: 6 kendaraan di dua lajur (z 3,6 / 6,3), mengerem bila pemain < 4,5 m, `setNight`. |
 | `minimap.js` (395) | `PLOT`, `drawCityMap(ctx, opts)`, `fitScale`, `bearing`, `nearestPlace`, `class MiniMap`. Dipakai HUD **dan** panel peta. |
 | `minigames.js` (352) | `susunKata`, `mancing`, `masak`, `workTyping` — semuanya `Promise<{done, score, reward, aborted, …}>`. (`workTyping` tidak lagi dipakai `work()`; `masak` juga tidak lagi dipakai sejak dapur jadi adegan penuh di `masak.js` — keduanya masih tersedia sebagai cadangan.) |
-| `sceneShell.js` (≈2900) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), start(), setClock, toast, onCleanup, close}`. Plus pelukis latar kartun prosedural `paintWaterScene()` dan `paintWarungScene()` (lihat §6.6c). |
+| `sceneShell.js` (7281) | Kerangka layar adegan: `openScene(ui, {icon,title,place,tone,clock,hint,feet})` → `{root, body, paint(), shot(), takeShot(), start(), setClock, toast, onCleanup, close}` — tombol 📷 di kepala layar memotret latar yang sedang tampil. Pelukis latar kartun prosedural: `paintWaterScene`, `paintWarungScene`, `paintDeskScene`, `paintKitchenScene`, `paintStorageScene`, `paintFarmScene`, `paintClinicScene`, `paintDateScene`, `paintRestScene`, `paintMosqueScene`, `paintClassroomScene`, `paintWeddingScene`, `paintHomeScene`, `paintOnboardingScene`, `paintLamaranScene`, `paintBirthdayScene`, `paintDiaryScene`, `paintEndingScene` (lihat §6.6c). |
 | `fishing.js` (301) | `openFishing(game, 'sungai'\|'taman')`: adegan memancing — lembar kail, lempar, tanda ❗, jendela angkat 1,15 dtk, ikan lepas/terkejut, 20 menit per lemparan lewat `game.fishCast()`. |
 | `kencan.js` (≈250) | `openKencan(game, c, 'alun'\|'taman')`: adegan **Kencan** — tiga giliran, tiap giliran tiga cara menjawab (nada `hangat`/`ringan`/`serius`). Nada `best` kandidat = ❤ +2/mood +4, nada `avoid` = 0. Mengembalikan `{hearts, mood, good, aborted}` (sudah termasuk `baseHeart`/`baseMood`); uang/waktu di `game.runDate()` (`DATE_TALK` di `data.js`). |
 | `santai.js` (≈265) | `openSantai(game, 'alun'\|'taman'\|'sawah')`: adegan **Santai** — tiga tarikan napas; lingkaran mengembang `REST.inhale` ms lalu mengempis `REST.exhale` ms, pemain menahan tombol lalu melepas; skor = `1 - |lepas - puncak| / REST.grace` (lepas sendiri setelah `REST.timeout` = 0,1). Mengembalikan `{accuracy, breaths, aborted}`; waktu/mood/energi di `game.santai()` (`REST` di `data.js`). |
@@ -131,6 +131,10 @@ dipasang di langkah 4, bukan di dalam `if (!modalOpen)`.
 | `susun.js` (≈330) | `openSusun(game)`: adegan **Susun Stok** di gudang — 3 krat, label diisi dengan menekan huruf (klik atau keyboard), salah huruf memotong 1,5 dtk, waktu habis = krat berantakan. Mengembalikan `{crates, misses, aborted}`; upah di `game.sideJob('susun')` (`STORAGE` di `data.js`). |
 | `masak.js` (≈300) | `openMasak(game)`: adegan **Bantu Masak** di dapur warung — Selly menyebut 4 bahan (nyala ±0,62 dtk), pemain mengulanginya; 3 pesanan per sesi; mengembalikan `{dishes, misses, aborted}`. Aturan uang/waktu tetap di `game.sideJob('masak')` (`KITCHEN` di `data.js`). |
 | `eating.js` (237) | `openEating(game, meal)`: adegan makan — piring 8 suapan, geser untuk menyuap, animasi + remah, tombol Bayar lewat `game.payMeal()`, opsi "akui ke Selly" kalau uang kurang. |
+| `harian.js` (149) | `openHarian(game)` + `diarySummary()`: panel **buku harian** — daftar 60 halaman terakhir di kiri, halaman terpilih di kanan dengan ilustrasi `paintDiaryScene()` (cuaca hari itu), baris jurnal, dan satu kalimat tangan (`state.writeDiary`). |
+| `album.js` (268) | `paintShot()`, `takeMoment(game, id)`, `autoMoments(game)`, `openAlbum(game)`: **album foto** — sembilan momen wajib dilukis ulang dari pelukis adegan (`MOMENT_RECIPES`), plus 8 jepretan manual dari tombol 📷. Semua jalur gagal lembut tanpa Canvas 2D. |
+| `lencana.js` (50) | `openLencana(game)` + `lencanaSummary()`: panel 22 **lencana** (dapat = berwarna, belum = petunjuk abu-abu) dengan bilah progres. |
+| `epilog.js` (190) | `openEpilog(game)` → `{choice:'lanjut'|'baru', aborted}`: **ending 10 tahun** — `openScene` bertema senja + `paintEndingScene()`, empat bab dibuka satu per satu, lalu *lanjut main* / *mulai cerita baru* (konfirmasi dua kali). Probe `s.epilogProbe()`. |
 | `desktop.js` (≈830) | `class WorkDesktop` + `openWorkDesktop(game)`: layar komputer di meja kerja — papan tugas (`showBoard`), Wot (`startWord`), Ecel (`startExcel`), Poin (`startPowerpoint`), `finishTask → game.applyTask()`. Juga `slideImage()` untuk gambar slide puzzle, dan `paintRoom()`/`startRoom()` yang melukis latar meja (`paintDeskScene`) di kanvas `.desk-room`. |
 
 ### Alat (`tools/`)
@@ -833,6 +837,70 @@ bulat + garis luar lebih tebal di bawahnya) — jauh lebih terbaca daripada
 tumpukan kotak, dan posisi cincin/lilin disimpan di variabel modul
 (`RING_AT`, `BDAY_CANDLES`) supaya lapisan hidup tahu di mana harus berkilau.
 
+### 6.6g Buku harian, album, lencana, & epilog (gelombang C)
+
+Empat modul yang semuanya membaca `GameState` dan tidak menyimpan aturan sendiri.
+
+```
+harian.js   openHarian(game)  → body panel   (halaman hari + ilustrasi)
+album.js    takeMoment/autoMoments/openAlbum/paintShot
+lencana.js  openLencana(game) → body panel
+epilog.js   openEpilog(game)  → { choice: 'lanjut'|'baru', aborted }
+```
+
+**Penghitung kecil.** `state.counts = { fish, worship, cook, study, gift, date,
+cheer, shot }` — bukan stat, jadi tidak ikut naik-turun. Diisi lewat
+`state.bump(key, n)` dari aksi yang sudah ada (`sellFish`, `ibadah`,
+`sideJob('masak')`, `bantuGuru`, hadiah, `runDate`, `celebrateBirthday`).
+`bump()` langsung memanggil `checkAchievements()`; jangan menambah logika lencana
+di `game.js`.
+
+**Buku harian.** Kunci desainnya: `state.notes` hanya menyimpan 40 catatan
+terakhir, jadi halaman **dirangkum saat hari berganti**, bukan dibaca ulang.
+`onNewDay()` → `closeDiaryPage(prevDay)`:
+
+* ambil `notes` dengan `day === prevDay` → `page.lines` (maks 6),
+* simpan potret keadaan (`weather`, `money`, `mood`, `reputation`, `level`,
+  `harmony`, `kids`),
+* `unshift` ke `flags.diary`, urutkan menurun, potong ke `DIARY.maxDays` (60).
+
+`writeDiary(text)` boleh dipanggil kapan saja: kalau halaman hari ini belum ada,
+ia dibuat lebih dulu dengan `open: true` (bab yang masih bisa ditulisi) dan
+`closeDiaryPage()` akan mengisinya nanti. Ilustrasinya `paintDiaryScene()` —
+sengaja **tanpa `paintWithLayer`** karena digambar kecil dan tiap hari berbeda;
+memakai cache lapisan malah menghabiskan slot cache ukuran lain.
+
+**Album foto.** Dua jalur:
+
+| Jalur | Isi | Batas |
+| --- | --- | --- |
+| wajib (`flags.album`) | `takeMoment(game, id)` dari `MOMENT_RECIPES` (id tetap) | 12, id unik (diambil sekali) |
+| manual (`flags.shots`) | tombol 📷 di `openScene()` → `ui.onShot` → `state.addShot()` | 8 terbaru |
+
+`album.js` menyimpan resep tiap momen sebagai `{painter, opts(state), place}`,
+jadi menambah momen = menambah satu entri di `ALBUM.moments` *dan* satu resep.
+`autoMoments(game)` memeriksa syarat semua momen (kencan, jadian, lamaran,
+nikah, anak, ulang tahun, rumah, promosi, epilog) dan dipanggil di tiga tempat:
+`bindHud()` saat `newday`, setelah `sleep()`, dan setelah epilog.
+
+`paintShot()` gagal dengan tenang (`null`) kalau `document.createElement` tidak
+ada, `getContext('2d')` mengembalikan `null`, atau `toDataURL` melempar — itulah
+sebabnya semua pemanggilnya harus siap `null` (jsdom, peramban tanpa kanvas).
+
+**Epilog.** `state.storyEndDay` = `CONFIG.totalYears × CONFIG.seasonDays × 12`
+= 3.600; `state.endingDue()` = `day >= storyEndDay && !flags.endingSeen`.
+`openEpilog()` membuka `openScene` bertema senja dengan pelukis
+`paintEndingScene()`, membuka bab satu per satu, lalu mengembalikan pilihan.
+`game.epilog(force)` yang mencatat `state.finishStory(choice)`; `choice === 'baru'`
+= `GameState.clearSave()` + `location.reload()`. Jangan mengulang epilog dengan
+`force` dari `sleep()` — pakai `state.endingDue()` supaya tidak muncul dua kali.
+
+**Lencana.** `LENCANA.items` berisi `{id, icon, name, desc, hint, test(st)}`.
+`test()` boleh membaca apa saja dari state, tapi **jangan** menyimpan efek di
+dalamnya — `checkAchievements()` hanya menambah `flags.lencana` dan memanggil
+`pushNote`/`emit('lencana', …)`. Lencana tidak pernah dicabut, walaupun `test()`
+kemudian bernilai `false` (mis. tabungan habis lagi).
+
 ### 6.7 Menambah aplikasi ponsel
 
 Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi
@@ -900,6 +968,12 @@ langsung di `stage.js`.
 | Latar adegan hitam di jsdom | `HTMLCanvasElement.getContext` = `null` di jsdom → `openScene` melewati pelukis dan hanya memakai latar CSS. Bukan bug; uji logika lewat DOM. |
 | Klik/geser piring tidak memakan apa pun | Hit test memakai `getBoundingClientRect()`, yang selalu 0 di jsdom. Uji dengan mengirim `pointerdown` langsung ke elemen `.meal-bite`. |
 | Warga/objek kota masih terlihat di latar ruangan | `enterCloseUp()` memanggil `setCityVisible(false)`; kalau menambah kelompok objek baru ke scene, tambahkan juga di situ. |
+| Tombol 📷 tidak menyimpan apa pun / album tetap kosong | `paintShot()` dan `api.shot()` sengaja mengembalikan `null` kalau `getContext('2d')` mati (jsdom) atau `toDataURL` melempar. Di Node tidak ada `document`, jadi album hanya bisa diuji di dalam jsdom dengan kanvas tiruan — jangan menambahkan `throw`. |
+| Foto membuat adegan lain jadi buram | `makeLayer()` menyimpan cache per ukuran **dan** jam, tetapi isinya maksimal 6 lapisan; memotret banyak ukuran berbeda bisa mengusir lapisan adegan yang sedang tampil. Potret selalu 480×270 dan jangan memotret tiap frame. |
+| Buku harian kehilangan halaman lama | `state.notes` hanya 40 catatan terakhir. Halaman **wajib** dirangkum di `onNewDay()` → `closeDiaryPage(prevDay)`; jangan menyusun riwayat dengan membaca `notes` setelahnya. |
+| Epilog muncul dua kali / berulang tiap bangun | `state.endingDue()` = `day >= storyEndDay && !flags.endingSeen`. `sleep()` hanya memanggil `epilog()` saat `endingDue()`; `finishStory()` menulis `endingSeen`. Menu memakai `epilog()` tanpa `force` untuk membaca ulang. |
+| Lencana muncul berulang-ulang | `checkAchievements()` hanya menambah id yang belum ada di `flags.lencana`; `test()` jangan memanggil `checkAchievements()` lagi (rekursi lewat `bump()`). |
+| `state.counts` hilang setelah memuat simpanan lama | `counts` disimpan terpisah dari `stats` dan di-`Object.assign` saat `load()`; pembacanya wajib memakai `st.counts?.fish ?? 0`, bukan `st.counts.fish`. |
 
 ---
 

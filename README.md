@@ -500,6 +500,72 @@ mengikuti kerukunan — dan anak-anaknya tampil sesuai umur. Untuk kamar kos,
 perabotnya berganti jadi ranjang dengan kepala kasur, bantal, selimut, dan meja
 lipat kecil; uap makanan serta debu hangat bergerak di lapisan `*Live`.*
 
+### Buku harian, album, dan lencana
+
+Tiga aplikasi ponsel baru yang mencatat perjalananmu — semuanya dibuka dari
+tombol **⚙️ Menu** juga.
+
+**📔 Harian (`harian.js`)** — buku harian yang menulis dirinya sendiri. Setiap
+kali hari berganti, `state.closeDiaryPage()` merangkum catatan jurnal hari itu
+(gaji, biaya hidup, kencan, lamaran, anak lahir, …) jadi satu halaman: cuaca,
+jabatan, uang, mood, reputasi, kerukunan, dan jumlah anak ikut tersimpan.
+Halaman terbaru ada di kiri, halaman terpilih di kanan dengan **ilustrasi
+kanvas** (`paintDiaryScene()`) yang langitnya mengikuti cuaca hari itu —
+cerah, berawan, mendung, hujan, atau malam berbintang. Kamu boleh menambah
+**satu kalimat tangan** per hari; 60 halaman terakhir disimpan, jadi buku ini
+tidak bergantung pada jurnal HUD yang hanya menampung 40 catatan.
+
+**📷 Album (`album.js`)** — setiap layar adegan sekarang punya tombol **📷** di
+kepala layar. Menekannya melukis ulang latar yang sedang tampil ke kanvas
+480 px, menyimpannya sebagai JPEG kecil, lalu menaruhnya di album (8 jepretan
+terakhir). Selain itu sembilan **momen wajib** dipotret sendiri oleh game saat
+kejadiannya: kencan pertama, jadian, lamaran, pernikahan, anak pertama, ulang
+tahun anak, rumah baru, promosi, dan epilog. Kalau Canvas 2D tidak ada
+(jsdom, peramban kuno), semua jalur foto gagal dengan tenang — tidak ada
+tombol yang melempar galat.
+
+**🏅 Lencana (`lencana.js`)** — 22 target pendek: gaji pertama, rajin masuk,
+staf tetap, supervisor, manajer operasional, kolektor ikan (15 & 40 ekor),
+rajin ibadah, tangan dapur, kencan perdana, resmi jadian, lamaran diterima,
+menikah, jadi orang tua, tiga anak, rumah hangat, naik kelas, rumah sendiri,
+uang sepuluh juta, setengah ratus juta, dikenal kota, sepuluh tahun. Lencana
+diperiksa tiap pergantian hari dan setiap kali sesuatu penting terjadi, lalu
+diumumkan lewat toast + catatan jurnal. Sekali didapat, tidak pernah dicabut.
+
+### Ending: sepuluh tahun kemudian
+
+`CONFIG.totalYears` (10 tahun × 360 hari) dan `flags.endingSeen` dulu hanya
+angka yang tidak pernah dibaca. Sekarang hari ke-3.600 menutup cerita: setelah
+kamu tidur, `game.epilog()` membuka adegan penuh di **atap kos lama saat
+senja** (`paintEndingScene()` — gradasi ungu-jingga, matahari rendah, siluet
+kota berjendela menyala, tali jemuran, dua cangkir kopi). Naskahnya disusun
+dari keadaan akhirmu (`state.epilogue()`) dalam empat bab:
+
+1. **Pekerjaan** — beda kalimat untuk karyawan harian, staf, supervisor, atau
+   manajer operasional.
+2. **Tempat tinggal** — kos, kontrakan, atau rumah sendiri.
+3. **Keluarga** — nama pasangan, lama menikah, anak-anak, dan suhu rumah.
+4. **Saranjana** — reputasi, kebiasaan memancing/ibadah, tabungan.
+
+Babnya dibuka satu per satu (`Lanjut`, atau Spasi/Enter), ditutup kalimat
+penutup dan enam angka ringkasan. Lalu dua pilihan: **Lanjut main** (cerita
+berlanjut ke tahun ke-11, epilog bisa dibaca lagi dari menu) atau **Mulai
+cerita baru** (konfirmasi dua kali, lalu simpanan dihapus dan halaman dimuat
+ulang). Momen ini otomatis difoto untuk album.
+
+![Buku harian: kartu halaman dengan potret hujan, catatan tangan, dan empat baris jurnal](docs/layar-harian.jpg)
+
+*Halaman buku harian — `paintDiaryScene()` menggambar langit sesuai cuaca,
+atap kampung, menara masjid, dan jalan basah; kartu halamannya memuat tanggal,
+cuaca, jabatan, chip uang/mood/reputasi, serta catatan tangan pemain.*
+
+![Latar epilog: atap kos saat senja, siluet kota dengan jendela menyala, tali jemuran, dua cangkir kopi, dan menara masjid](docs/layar-epilog.jpg)
+
+*Latar epilog — `paintEndingScene()`: langit senja bergradasi dengan matahari
+rendah dan halo, dua lapis siluet kota berjendela kuning, menara masjid
+Saranjana, tegalan atap dengan pot tanaman, tali jemuran, dan dua cangkir kopi
+yang uapnya bergerak di lapisan hidup.*
+
 ### Karier
 
 Lima tingkat, gaji bulanan sesuai dokumen desain:
@@ -698,6 +764,10 @@ src/game/lamaran.js      adegan lamaran: tempat + satu kalimat (lapis 2)
 src/game/pernikahan.js   adegan pernikahan: pesta + janji
 src/game/rumah.js        adegan rumah tangga: sambutan, makan malam, anak
 src/game/ulangtahun.js   adegan ulang tahun anak: kue + cara merayakan
+src/game/harian.js       buku harian otomatis: halaman per hari + ilustrasi
+src/game/album.js        album foto: potret momen & tombol kamera di adegan
+src/game/lencana.js      panel 22 lencana pencapaian
+src/game/epilog.js       ending sepuluh tahun: empat bab + dua pilihan akhir
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML
