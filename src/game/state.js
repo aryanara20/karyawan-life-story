@@ -4,6 +4,7 @@
  */
 import {
   CONFIG, CANDIDATES, CAREER, ITEMS, HOUSING, WORK_SLOTS, makeDailyTasks, WEDDING, HOME,
+  JADIAN, LAMARAN, BIRTHDAY,
 } from './data.js';
 import { makeRng } from '../core/util.js';
 
@@ -31,11 +32,18 @@ export class GameState {
       promotedAt: 0,
     };
     this.flags = {
+      couple: null,           // pacaran (lapis 1): id kandidat yang kamu temani
+      coupleDay: 0,
+      coupleWay: '',
+      chatDay: 0,             // hari terakhir kirim pesan
+      lamarTryDay: -99,       // hari terakhir melamar (untuk jeda "minta waktu")
+      lamarPlace: '',
       partner: null,
       engaged: false,
       married: false,
       children: 0,
       childBorn: [],          // hari lahir tiap anak (untuk tingkat umur)
+      birthdayDone: [],       // ulang tahun ke-berapa per anak yang sudah dirayakan
       home: 'kos',
       harmony: 0,             // kerukunan rumah tangga 0–100 (diisi saat menikah)
       weddingDay: 0,
@@ -273,21 +281,188 @@ export class GameState {
     return { ok: true, hearts: rel.hearts };
   }
 
-  canPropose(id) {
+  /* ------------------- lapis 1: pacaran (jadian) ------------------- */
+
+  /** Cukup dekat untuk jadian? Butuh ❤ 6 dan belum punya siapa-siapa. */
+  canCouple(id) {
     const rel = this.relationships[id];
-    return rel && rel.hearts >= 10 && !this.flags.partner && !this.flags.married;
+    if (!rel || rel.left) return false;
+    if (this.flags.couple || this.flags.partner || this.flags.married) return false;
+    return rel.hearts >= JADIAN.needHearts;
   }
 
-  propose(id) {
-    if (!this.canPropose(id)) return { ok: false, msg: 'Belum saatnya.' };
-    if (!this.spend(2000000)) return { ok: false, msg: 'Butuh Rp2.000.000 untuk melamar.' };
+  /**
+   * Jadian: satu cara mengucapkan (dari `JADIAN.ways`) dan satu jawaban.
+   * `wordsOk` = caramu pas dengan nada yang ia suka → hati & mood lebih.
+   */
+  becomeCouple(id, opts = {}) {
+    if (!this.canCouple(id)) return { ok: false, msg: 'Belum cukup dekat untuk itu.' };
     const c = CANDIDATES.find((x) => x.id === id);
+    const way = JADIAN.ways.find((x) => x.id === opts.way) || JADIAN.ways[0];
+    if (way.cost && !this.spend(way.cost)) {
+      return { ok: false, msg: `Butuh Rp${way.cost.toLocaleString('id-ID')} untuk itu.` };
+    }
+    const rel = this.relationships[id];
+    const bonus = opts.wordsOk ? JADIAN.bonus : { hearts: 0, mood: 0 };
+    rel.hearts = Math.min(10, rel.hearts + JADIAN.base.hearts + bonus.hearts);
+    this.flags.couple = id;
+    this.flags.coupleDay = this.day;
+    this.flags.coupleWay = way.id;
+    this.stats.mood = clamp(this.stats.mood + JADIAN.base.mood + bonus.mood);
+    this.advance(JADIAN.minutes);
+    this.pushNote(`${c ? c.name : 'Ia'} bilang iya. Kalian jadian (cara: ${way.name.toLowerCase()}).`);
+    this.emit('couple', { id, hearts: rel.hearts });
+    return {
+      ok: true, id, name: c ? c.name : '', hearts: rel.hearts,
+      mood: JADIAN.base.mood + bonus.mood, way: way.id, wordsOk: !!opts.wordsOk,
+    };
+  }
+
+  /** Kirim pesan ke pacar: sekali per hari, hati & mood kecil. */
+  canChat() {
+    return !!(this.flags.couple && !this.flags.married && this.flags.chatDay !== this.day);
+  }
+
+  sendChat() {
+    if (!this.flags.couple) return { ok: false, msg: 'Belum ada yang bisa dikirimi pesan.' };
+    if (this.flags.married) return { ok: false, msg: 'Sekarang kalian tinggal di rumah yang sama.' };
+    if (this.flags.chatDay === this.day) return { ok: false, msg: 'Sudah kirim pesan hari ini.' };
+    const rel = this.relationships[this.flags.couple];
+    if (!rel) return { ok: false, msg: 'Nomornya tidak aktif.' };
+    this.flags.chatDay = this.day;
+    rel.hearts = Math.min(10, rel.hearts + JADIAN.chat.hearts);
+    this.stats.mood = clamp(this.stats.mood + JADIAN.chat.mood);
+    this.advance(JADIAN.chat.minutes);
+    return { ok: true, hearts: rel.hearts, mood: JADIAN.chat.mood };
+  }
+
+  /** Berapa hari sudah jadian (0 kalau belum). */
+  get coupleDays() {
+    return this.flags.couple ? Math.max(0, this.day - (this.flags.coupleDay || this.day)) : 0;
+  }
+
+  /* -------------------- lapis 2: lamaran (cincin) -------------------- */
+
+  /**
+   * Syarat melamar: **sudah jadian** dengan orang itu, hati penuh, dan tidak
+   * sedang dalam masa "minta waktu" (`LAMARAN.retryDays`).
+   */
+  canPropose(id) {
+    const rel = this.relationships[id];
+    if (!rel || rel.left) return { ok: false, msg: 'Tidak ada yang bisa dilamar.' };
+    if (this.flags.partner || this.flags.married) return { ok: false, msg: 'Kamu sudah punya pasangan.' };
+    if (this.flags.couple !== id) {
+      return { ok: false, msg: 'Jadian dulu — lamaran bukan langkah pertama.' };
+    }
+    if (rel.hearts < LAMARAN.needHearts) {
+      return { ok: false, msg: `Hatinya baru ${rel.hearts}/10. Belum saatnya.` };
+    }
+    const wait = this.flags.lamarTryDay;
+    if (wait >= 0 && this.day - wait < LAMARAN.retryDays) {
+      return { ok: false, msg: 'Ia masih minta waktu. Coba lagi nanti.' };
+    }
+    return { ok: true, msg: '' };
+  }
+
+  /**
+   * Lamaran. `opts.place` memilih tempat (biaya & efek), `opts.words` memilih
+   * nada kalimat. Nada yang paling ia hindari = ia minta waktu: tidak ada
+   * biaya yang hangus, hanya dua hari jeda.
+   */
+  propose(id, opts = {}) {
+    const can = this.canPropose(id);
+    if (!can.ok) return { ok: false, msg: can.msg };
+    const c = CANDIDATES.find((x) => x.id === id);
+    const place = LAMARAN.places.find((p) => p.id === opts.place) || LAMARAN.places[0];
+    if (this.stats.money < place.cost) {
+      return { ok: false, msg: `Butuh Rp${place.cost.toLocaleString('id-ID')} untuk melamar di sana.` };
+    }
+    if (opts.wordsOk === false) {
+      this.flags.lamarTryDay = this.day;
+      this.flags.lamarPlace = place.id;
+      this.relationships[id].hearts = Math.max(1, this.relationships[id].hearts - 1);
+      this.stats.mood = clamp(this.stats.mood - 4);
+      this.advance(30);
+      this.pushNote(`Lamaran ditunda: ${c ? c.name : 'ia'} minta waktu.`);
+      return { ok: false, refused: true, msg: LAMARAN.reset };
+    }
+    this.spend(place.cost);
+    const b = opts.wordsOk ? LAMARAN.bonus : { mood: 0, harmony: 0, reputation: 0 };
+    const rel = this.relationships[id];
+    rel.hearts = 10;
     this.flags.partner = id;
     this.flags.engaged = true;
-    this.stats.mood = clamp(this.stats.mood + 25);
-    this.pushNote(`Kamu melamar ${c.name}. Ia bilang ya.`);
+    this.flags.lamarTryDay = this.day;
+    this.flags.lamarPlace = place.id;
+    this.flags.harmony = clamp((this.flags.harmony ?? 0) + place.harmony + b.harmony);
+    this.stats.mood = clamp(this.stats.mood + place.mood + b.mood);
+    this.stats.reputation = clamp(this.stats.reputation + place.reputation + b.reputation);
+    this.advance(LAMARAN.minutes);
+    this.pushNote(`${c ? c.name : 'Ia'} menerima lamaranmu — ${place.name.toLowerCase()}.`);
     this.emit('partner', id);
-    return { ok: true, name: c.name };
+    return {
+      ok: true, id, name: c ? c.name : '', place: place.id, cost: place.cost,
+      mood: place.mood + b.mood, harmony: this.flags.harmony, wordsOk: !!opts.wordsOk,
+    };
+  }
+
+  /* ------------------ ulang tahun anak (aksi sendiri) ------------------ */
+
+  /** Anak yang ulang tahunnya sedang jatuh tempo (jendela `windowDays`). */
+  birthdayDue() {
+    if (!this.flags.married) return [];
+    const born = Array.isArray(this.flags.childBorn) ? this.flags.childBorn : [];
+    const done = Array.isArray(this.flags.birthdayDone) ? this.flags.birthdayDone : [];
+    const ages = this.childAges();
+    const out = [];
+    for (let i = 0; i < born.length; i++) {
+      const cycle = Math.floor((this.day - born[i]) / BIRTHDAY.daysPerYear);
+      if (cycle < 1) continue;
+      const mark = born[i] + cycle * BIRTHDAY.daysPerYear;
+      if (this.day < mark || this.day > mark + BIRTHDAY.windowDays) continue;
+      if ((done[i] || 0) >= cycle) continue;
+      out.push({
+        index: i,
+        cycle,
+        ageYears: cycle,
+        name: BIRTHDAY.names[i % BIRTHDAY.names.length],
+        tier: ages[i] ? ages[i].id : 'anak',
+        day: mark,
+        late: this.day - mark,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Rayakan ulang tahun anak: satu kue + satu cara merayakan.
+   * Efeknya ke mood, kerukunan, reputasi, dan `flags.childJoy` anak itu.
+   */
+  celebrateBirthday(index, opts = {}) {
+    const due = this.birthdayDue().find((d) => d.index === index) || this.birthdayDue()[0];
+    if (!due) return { ok: false, msg: 'Belum ada yang berulang tahun.' };
+    const cake = BIRTHDAY.cakes.find((c) => c.id === opts.cake) || BIRTHDAY.cakes[0];
+    const moment = BIRTHDAY.moments.find((m) => m.id === opts.moment) || BIRTHDAY.moments[0];
+    if (this.stats.money < cake.cost) {
+      return { ok: false, msg: `Uangmu belum cukup untuk ${cake.name.toLowerCase()}.` };
+    }
+    this.spend(cake.cost);
+    const mood = cake.mood + moment.mood;
+    const harmony = cake.harmony + moment.harmony;
+    const reputation = cake.reputation + moment.reputation;
+    this.flags.harmony = clamp((this.flags.harmony ?? 60) + harmony);
+    this.stats.mood = clamp(this.stats.mood + mood);
+    this.stats.reputation = clamp(this.stats.reputation + reputation);
+    if (!Array.isArray(this.flags.birthdayDone)) this.flags.birthdayDone = [];
+    while (this.flags.birthdayDone.length <= due.index) this.flags.birthdayDone.push(0);
+    this.flags.birthdayDone[due.index] = due.cycle;
+    this.flags.lastBirthdayDay = this.day;
+    this.advance(BIRTHDAY.minutes);
+    this.pushNote(`Ulang tahun ${due.name} yang ke-${due.ageYears}: ${cake.name.toLowerCase()}, ${moment.name.toLowerCase()}.`);
+    return {
+      ok: true, name: due.name, ageYears: due.ageYears, cake: cake.id, moment: moment.id,
+      cost: cake.cost, mood, harmony, reputation, joy: cake.joy,
+    };
   }
 
   /**

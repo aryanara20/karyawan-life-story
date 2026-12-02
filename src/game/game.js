@@ -31,10 +31,14 @@ import { openRumah } from './rumah.js';
 import { Audio } from './audio.js';
 import { createJoystick, isTouchDevice } from './joystick.js';
 import { openOnboarding, createGoalTracker } from './onboarding.js';
+import { openJadian } from './jadian.js';
+import { openLamaran } from './lamaran.js';
+import { openUlangTahun } from './ulangtahun.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, SCHEDULE_HINTS, FISH_TABLE,
   MEAL_MENU, FISH_CAST, KITCHEN, STORAGE, FARM, CHECKUP, DATE_TALK, REST, WORSHIP, SCHOOL,
   WEDDING, HOME, DATE_LOOKS, ONBOARDING, AUTOSAVE,
+  JADIAN, LAMARAN, BIRTHDAY,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -52,6 +56,7 @@ const ACTION_LABEL = {
   lihat_lahan: 'Lihat Lahan', berkebun: 'Berkebun', sidejob: 'Bantu Warung',
   ngobrol_warga: 'Ngobrol', ngobrol_selly: 'Ngobrol dengan Selly', ngobrol_pasar: 'Ngobrol dengan Pedagang',
   lihat: 'Lihat', keluar_dalam: 'Keluar', rumah: 'Pulang ke Rumah',
+  ulangtahun: 'Rayakan Ulang Tahun',
 };
 
 export class Game {
@@ -380,6 +385,7 @@ export class Game {
         const t = String(payload || '').toLowerCase();
         if (t.includes('menikah') || t.includes('lahir')) this.audio.sfx('chime');
       } else if (type === 'sleep') this.audio.sfx('chime');
+      else if (type === 'couple' || type === 'partner') this.audio.sfx('chime');
       else if (type === 'stat' && payload.key === 'health' && payload.delta <= -8) this.audio.sfx('bad');
       else if (type === 'job') this.audio.sfx('ok');
     });
@@ -642,7 +648,16 @@ export class Game {
     const giftables = Object.keys(this.state.inventory).filter((k) => this.state.inventory[k] > 0 && ITEMS[k]?.gift);
     if (giftables.length) choices.push({ label: 'Beri hadiah' });
     if (hearts >= 4 && !this.state.flags.married) choices.push({ label: 'Ajak kencan (Rp60.000)' });
-    if (this.state.canPropose(c.id)) choices.push({ label: 'Lamar dia (Rp2.000.000)', primary: true });
+    // lapis 1: jadian dulu
+    if (this.state.canCouple(c.id)) {
+      choices.push({ label: `Jadian dengannya (❤ ${hearts}/10)` });
+    }
+    // lapis 2: lamaran — hanya setelah jadian
+    const lamarOk = this.state.canPropose(c.id);
+    if (lamarOk.ok) choices.push({ label: `Lamar dia (${rupiah(LAMARAN.places[0].cost)})`, primary: true });
+    else if (this.state.flags.couple === c.id && hearts >= LAMARAN.needHearts) {
+      choices.push({ label: 'Lamar dia (tunggu waktu)' });
+    }
     if (this.state.flags.partner === c.id && this.state.flags.engaged) choices.push({ label: 'Bicarakan pernikahan' });
     if (this.state.flags.married && this.state.flags.partner === c.id) choices.push({ label: 'Bicara soal keluarga' });
     choices.push({ label: 'Pamit' });
@@ -708,16 +723,10 @@ export class Game {
       }
     } else if (chosen.startsWith('Ajak kencan')) {
       await this.doDate(c);
+    } else if (chosen.startsWith('Jadian')) {
+      await this.jadian(c);
     } else if (chosen.startsWith('Lamar')) {
-      const r = this.state.propose(c.id);
-      await this.ui.dialog({
-        name: c.name,
-        sub: 'Lamaran',
-        icon: '💍',
-        text: r.ok ? 'Ia terdiam lama, lalu mengangguk. Tangannya gemetar.' : r.msg,
-        choices: [{ label: r.ok ? 'Peluk dia' : 'Baiklah' }],
-      });
-      if (r.ok) { this.state.save(); }
+      await this.lamar(c);
     } else if (chosen.startsWith('Bicarakan pernikahan')) {
       await this.menikah(c);
     } else if (chosen.startsWith('Bicara soal keluarga')) {
@@ -957,6 +966,117 @@ export class Game {
     return this.runDate(c, this.datePlace());
   }
 
+  /* ---------------------- romansa: jadian & lamaran ---------------------- */
+
+  /**
+   * Lapis 1: **jadian** (`jadian.js`). Jawaban selalu iya — yang berbeda
+   * hanya seberapa hangat kalimatnya dan berapa hati yang tersisa.
+   */
+  async jadian(c) {
+    const state = this.state;
+    const ui = this.ui;
+    if (!state.canCouple(c.id)) {
+      return ui.say('Jadian', 'Belum cukup dekat. Ajak bicara, beri hadiah, atau kencan dulu.', '💗');
+    }
+    this.player.stop();
+    const res = await openJadian(this, c, this.datePlace());
+    this.lastScene = res;
+    if (res.aborted) return ui.toast('Kamu menunda. Kata-katanya masih di kepala.', 'bad');
+    const r = state.becomeCouple(c.id, { way: res.way, wordsOk: res.wordsOk });
+    if (!r.ok) return ui.toast(r.msg, 'bad');
+    ui.toast(`${c.name} sekarang pacarmu · hati ${r.hearts}/10.`, 'ok');
+    state.save();
+    return null;
+  }
+
+  /**
+   * Lapis 2: **lamaran** (`lamaran.js`). Uang, waktu, dan stat dihitung
+   * `state.propose()`; penolakan halus (ia minta waktu) bukan kegagalan.
+   */
+  async lamar(c) {
+    const state = this.state;
+    const ui = this.ui;
+    const can = state.canPropose(c.id);
+    if (!can.ok) {
+      return ui.dialog({
+        name: 'Lamaran', sub: 'Belum saatnya', icon: '💍',
+        text: can.msg, choices: [{ label: 'Baiklah' }],
+      });
+    }
+    this.player.stop();
+    const res = await openLamaran(this, c);
+    this.lastScene = res;
+    if (res.aborted) return ui.toast('Cincin kembali ke saku. Tidak ada yang berubah.', 'bad');
+    const r = state.propose(c.id, { place: res.place, wordsOk: res.wordsOk });
+    if (r.refused) {
+      ui.toast(r.msg, 'bad');
+      state.save();
+      return null;
+    }
+    if (!r.ok) return ui.toast(r.msg, 'bad');
+    ui.toast(`${c.name} menerimamu. Sekarang tinggal pernikahan.`, 'ok');
+    state.save();
+    return null;
+  }
+
+  /** Kirim pesan harian ke pacar (dibuka dari aplikasi Pesan di ponsel). */
+  openChat() {
+    if (this.desktop || this.sceneScreen) return undefined;
+    const state = this.state;
+    const id = state.flags.couple;
+    const c = CANDIDATES.find((x) => x.id === id);
+    if (!c) return this.openPhone();
+    const rel = state.relationships[id];
+    const can = state.canChat();
+    const line = JADIAN.chat.lines[state.day % JADIAN.chat.lines.length];
+    const body = this.ui.panel(`Pesan · ${c.name}`, `
+      <div class="panel-money">Pacar · <b>${c.name}</b> · ${state.coupleDays} hari bersama</div>
+      <div class="chat-heart">${'❤'.repeat(Math.min(10, rel.hearts))}${'♡'.repeat(Math.max(0, 10 - rel.hearts))}</div>
+      <div class="chat-line">${line}</div>
+      <div class="panel-foot">
+        <button class="btn primary" id="btn-chat" ${can ? '' : 'disabled'}>
+          ${can ? `Kirim pesan (${JADIAN.chat.minutes} menit, ❤ +${JADIAN.chat.hearts})` : 'Sudah kirim pesan hari ini'}
+        </button>
+        <span class="dim">Jadian membuka pesan harian. Setelah menikah, kalian tinggal serumah.</span>
+      </div>`);
+    const btn = body.querySelector('#btn-chat');
+    if (btn) {
+      btn.onclick = () => {
+        const r = state.sendChat();
+        this.ui.toast(r.ok ? `Pesan terkirim · hati ${r.hearts}/10` : r.msg, r.ok ? 'ok' : 'bad');
+        state.save();
+        this.openChat();
+      };
+    }
+    this.pause(true);
+    return body;
+  }
+
+  /* ------------------------- ulang tahun anak ------------------------- */
+
+  /**
+   * Ulang tahun anak: aksi sendiri (bukan catatan jurnal). Hotspot-nya hanya
+   * muncul di kamar kos saat ada anak yang jatuh tempo — lihat `hotspotList()`.
+   */
+  async ulangTahun() {
+    const state = this.state;
+    const ui = this.ui;
+    const due = state.birthdayDue();
+    if (!due.length) {
+      return ui.say('Ulang tahun', 'Belum ada yang berulang tahun. Anak-anak masih kecil — atau pestanya sudah lewat tahun ini.', '🎂');
+    }
+    this.player.stop();
+    const spouse = this.spouseInfo();
+    const res = await openUlangTahun(this, due[0], spouse ? spouse.look : null);
+    this.lastScene = res;
+    if (res.aborted) return ui.toast('Kue disimpan dulu. Tahun ini masih panjang.', 'bad');
+    const r = state.celebrateBirthday(due[0].index, { cake: res.cake, moment: res.moment });
+    if (!r.ok) return ui.toast(r.msg, 'bad');
+    ui.toast(`${r.name} ulang tahun ke-${r.ageYears} · kerukunan ${Math.round(r.harmony)}`, 'ok');
+    state.save();
+    return null;
+  }
+
   /* ====================================================================== */
   async doAction(hs, action) {
     const state = this.state;
@@ -992,6 +1112,7 @@ export class Game {
       case 'checkup': return this.checkup(hs);
       case 'date': return this.dateAt(hs);
       case 'rumah': return this.pulang();
+      case 'ulangtahun': return this.ulangTahun();
       case 'bantu_guru': return this.bantuGuru(hs);
       case 'belajar': {
         state.advance(90);
@@ -1357,14 +1478,20 @@ export class Game {
     const grid = body.querySelector('.rel-grid');
     for (const c of CANDIDATES) {
       const r = state.relationships[c.id];
+      const isCouple = state.flags.couple === c.id && !state.flags.married;
       const card = document.createElement('div');
-      card.className = 'rel-card' + (state.flags.partner === c.id ? ' partner' : '') + (r.left ? ' gone' : '');
+      card.className = 'rel-card' + (state.flags.partner === c.id ? ' partner' : '')
+        + (isCouple ? ' couple' : '') + (r.left ? ' gone' : '');
       const hearts = Math.min(10, r.hearts);
       card.innerHTML = `
         <div class="rel-name">${c.name}${state.flags.partner === c.id ? ' 💍' : ''}</div>
         <div class="rel-role">${c.role}</div>
         <div class="rel-hearts">${'❤'.repeat(hearts)}${'♡'.repeat(10 - hearts)}</div>
-        <div class="rel-note">${r.left ? 'Sudah pindah dari Saranjana.' : r.met ? `Kencan: ${r.dates}×` : 'Belum kenal.'}</div>`;
+        <div class="rel-note">${r.left ? 'Sudah pindah dari Saranjana.'
+    : state.flags.partner === c.id && state.flags.married ? `Suami/istri · menikah hari ke-${state.flags.weddingDay}`
+      : state.flags.partner === c.id ? 'Tunangan'
+        : isCouple ? `Pacar · ${state.coupleDays} hari`
+          : r.met ? `Kencan: ${r.dates}×` : 'Belum kenal.'}</div>`;
       grid.appendChild(card);
     }
     const foot = document.createElement('div');
@@ -1518,6 +1645,11 @@ export class Game {
       { id: 'career', icon: '📈', label: 'Karier', hint: 'Jabatan & performa (K)' },
       { id: 'wallet', icon: '💳', label: 'Dompet', hint: 'Uang, gaji, biaya hidup' },
       { id: 'housing', icon: '🏠', label: 'Tinggal', hint: 'Pindah kos/kontrakan/rumah' },
+      ...(state.flags.couple && !state.flags.married ? [{
+        id: 'chat', icon: '💌', label: 'Pacar',
+        hint: state.canChat() ? 'Kirim pesan hari ini' : 'Pesan hari ini terkirim',
+        badge: state.canChat() ? 1 : 0,
+      }] : []),
       ...(state.flags.married ? [{
         id: 'family', icon: '🏡', label: 'Keluarga',
         hint: `Kerukunan ${Math.round(state.flags.harmony ?? 0)} · pulang ke rumah`,
@@ -1549,6 +1681,7 @@ export class Game {
       case 'career': return this.openCareer();
       case 'wallet': return this.openWallet();
       case 'housing': return this.openHousing();
+      case 'chat': return this.openChat();
       case 'family': return this.pulang();
       case 'help': return this.openHelp();
       case 'menu': return this.toggleMenu();
@@ -1917,8 +2050,24 @@ export class Game {
   /** Hotspot yang relevan: isi ruangan kalau sedang di dalam, kota kalau di luar. */
   hotspotList() {
     const room = this.inside && this.rooms && this.rooms[this.inside];
-    if (room && room.enterable) return room.hotspots;
-    return this.city.hotspots;
+    if (!(room && room.enterable)) return this.city.hotspots;
+    // Ulang tahun anak bukan hotspot tetap: ia muncul di kamar hanya ketika
+    // ada anak yang jatuh tempo, lalu hilang lagi sesudah dirayakan.
+    const list = room.hotspots;
+    if (this.inside !== 'kos') return list;
+    const key = `${this.state.day}|${this.state.flags.birthdayDone ? this.state.flags.birthdayDone.join(',') : ''}`;
+    if (this._bdKey === key) return this._bdList || list;
+    this._bdKey = key;
+    const due = this.state.birthdayDue();
+    if (!due.length) {
+      this._bdList = list;
+      return list;
+    }
+    this._bdList = list.concat([{
+      id: 'kos_ulangtahun', x: 2.15, z: 1.85, radius: 1.35,
+      label: `Ulang tahun ${due[0].name}`, icon: '🎂', actions: ['ulangtahun'],
+    }]);
+    return this._bdList;
   }
 
   /* --------------------- tampilan dalam (close-up) --------------------- */

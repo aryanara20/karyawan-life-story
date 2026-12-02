@@ -1016,3 +1016,161 @@ export const AUTOSAVE = {
   everyDetik: 30,
   key: 'karyawan-life-story.save.v2',
 };
+
+/* ==========================================================================
+ * Romansa lapis 1–2 (#B/1) & ulang tahun anak (#B/5 → aksi sendiri)
+ * ========================================================================== */
+
+/**
+ * **Jadian** — status pacaran sebelum lamaran.
+ *
+ * Sebelumnya `hearts` naik, lalu lamaran bisa langsung dilakukan: pasangan
+ * hanya "angka yang menunggu". Adegan pendek ini membuat ada satu langkah
+ * yang diucapkan, bukan dihitung — dan setelah jadian, `kirim pesan` jadi
+ * kebiasaan harian.
+ */
+export const JADIAN = {
+  icon: '💗',
+  title: 'Jadian',
+  tone: 'santai',
+  needHearts: 6,
+  minutes: 45,
+  place: { alun: 'Lesehan Alun-Alun, senja', taman: 'Bangku Taman Kota, senja' },
+  steps: { pick: 'Pilih caramu bilang', answer: 'Ia menjawab' },
+  ways: [
+    { id: 'terus', tone: 'serius', name: 'Bilang terus terang', cost: 0,
+      note: 'Tanpa bunga, tanpa rencana. Duduk, tarik napas, lalu bilang.',
+      text: '“Aku nggak mau cuma jadi teman ngobrol. Kamu mau jalan sama aku?”' },
+    { id: 'bunga', tone: 'hangat', name: 'Bawa bunga dari pasar', cost: 45000,
+      note: 'Satu ikat mawar kertas, dipegang agak gugup.',
+      text: '“Aku beli ini di pasar pagi tadi. Bukan buat hiasan kamar.”' },
+    { id: 'bercanda', tone: 'ringan', name: 'Bercanda dulu, baru serius', cost: 0,
+      note: 'Bikin dia tertawa, baru turunkan nada bicara.',
+      text: '“Kalau aku nanya hal serius, kamu masih mau ketawa?”' },
+  ],
+  accept: {
+    best: [
+      'Ia menutup mulut dengan tangan, lalu mengangguk cepat tiga kali.',
+      'Ia memukul lenganmu pelan. “Dasar. Iya, iya.”',
+      'Ia diam, lalu tersenyum begitu lebar sampai matanya hilang.',
+    ],
+    ok: [
+      'Ia mengangguk, agak malu.',
+      'Ia menatapmu lama, lalu bilang “iya” pelan sekali.',
+      'Ia mengalihkan pandangan, tapi tangannya tetap di atas meja.',
+    ],
+  },
+  base: { hearts: 1, mood: 12 },
+  bonus: { hearts: 1, mood: 5 },
+  note: 'Sekarang ada orang yang namanya kamu tulis duluan di ponsel.',
+  chat: {
+    price: 0,
+    minutes: 5,
+    hearts: 1,
+    mood: 3,
+    maxHearts: 10,
+    lines: [
+      '“Udah makan?” — itu pesan pertama yang ia kirim hari ini.',
+      'Ia kirim suara hujan lewat jendela. Tidak ada teks. Kamu mengerti.',
+      '“Pulang nanti mampir, ya.” Tiga kata, dibaca lima kali.',
+      'Ia bilang kangen, menghapusnya, lalu mengirim ulang.',
+      '“Besok jangan lupa absen.” Sebuah kalimat sayang, dengan caranya.',
+      'Ia kirim foto langit sore dari tempat kerjanya. Tidak ada caption.',
+    ],
+  },
+  quit: 'Nanti saja',
+};
+
+/**
+ * **Lamaran** — lapis 2. Tempat + satu kalimat.
+ *
+ * `DATE_TALK.by[id].best` menentukan nada yang paling ia tunggu: nada yang
+ * pas = diterima + bonus, nada netral = diterima, nada yang paling ia
+ * hindari = ia minta waktu (boleh coba lagi beberapa hari kemudian, cincin
+ * masih di kantong).
+ */
+export const LAMARAN = {
+  icon: '💍',
+  title: 'Lamaran',
+  tone: 'kencan',
+  needHearts: 10,
+  minutes: 60,
+  retryDays: 2,
+  steps: { pick: 'Pilih tempat & caranya', words: 'Ucapkan satu kalimat' },
+  places: [
+    { id: 'rumah', name: 'Di depan rumahnya', cost: 2000000,
+      note: 'Dua gelas teh, ibu yang mengintip dari balik jendela.',
+      mood: 18, reputation: 2, harmony: 6, lanterns: 0, family: 0 },
+    { id: 'taman', name: 'Bangku taman, lampion', cost: 2400000,
+      note: 'Lampu taman menyala satu per satu, kotak cincin di saku.',
+      mood: 24, reputation: 4, harmony: 8, lanterns: 1, family: 0 },
+    { id: 'keluarga', name: 'Di hadapan keluarganya', cost: 3000000,
+      note: 'Semua mata di ruang tamu menatapmu, termasuk neneknya.',
+      mood: 20, reputation: 8, harmony: 10, lanterns: 1, family: 1 },
+  ],
+  words: [
+    { id: 'jujur', tone: 'serius', label: 'Jujur apa adanya',
+      text: '“Aku nggak bisa janji banyak. Tapi tiap malam aku mau pulang ke kamu.”' },
+    { id: 'puitis', tone: 'hangat', label: 'Bilang dengan puitis',
+      text: '“Kalau Saranjana punya satu lampu paling terang, itu matamu waktu lihat aku.”' },
+    { id: 'polos', tone: 'ringan', label: 'Bilang polos saja',
+      text: '“Aku bingung mau ngomong apa. Jadi: kamu mau nikah sama aku, nggak?”' },
+  ],
+  bonus: { mood: 8, harmony: 6, reputation: 2 },
+  accepted: [
+    'Ia menutup mulut dengan kedua tangan. Kepalanya mengangguk, kecil, lalu kuat.',
+    'Ia menatap cincin itu lama sekali, seperti menghitung sesuatu, lalu mengulurkan tangan.',
+    '“Ya.” Satu kata, pelan, tapi jelas.',
+  ],
+  soften: [
+    'Ia tersenyum, menyentuh lenganmu, lalu bilang: “Nanti dulu, ya. Aku nggak mau buru-buru.”',
+    'Ia menunduk, memutar gelasnya. “Aku butuh waktu. Bukan berarti tidak.”',
+  ],
+  reset: 'Ia minta waktu. Cincin masih di kantongmu — dan hatinya tidak pergi.',
+  note: 'Kamu melamar di Saranjana. Ia bilang ya.',
+  quit: 'Belum sekarang',
+};
+
+/**
+ * **Ulang tahun anak** — aksi sendiri di rumah (bukan lagi cuma catatan).
+ *
+ * Jatuh tempo tiap 360 hari sejak lahir, dengan jendela 7 hari supaya pemain
+ * yang sedang sibuk tidak kehilangan pestanya. Tiga kue × tiga cara
+ * merayakan; dampaknya ke mood, kerukunan, reputasi, dan ingatan anaknya.
+ */
+export const BIRTHDAY = {
+  icon: '🎂',
+  title: 'Ulang tahun',
+  tone: 'rumah',
+  minutes: 75,
+  windowDays: 7,
+  daysPerYear: 360,
+  names: ['Ayu', 'Bima', 'Citra'],
+  steps: { cake: 'Pilih kuenya', moment: 'Cara merayakannya' },
+  cakes: [
+    { id: 'kecil', name: 'Kue kecil dari warung', cost: 40000, candles: 1,
+      note: 'Satu lilin, satu potong, dibagi bertiga.',
+      mood: 8, harmony: 6, reputation: 0, joy: 1 },
+    { id: 'sendiri', name: 'Kue buatan sendiri', cost: 120000, candles: 4,
+      note: 'Dua lapis, sedikit miring. Lilinnya sesuai umur.',
+      mood: 13, harmony: 10, reputation: 0, joy: 2 },
+    { id: 'syukuran', name: 'Syukuran tetangga', cost: 400000, candles: 6,
+      note: 'Tenda kecil di halaman, anak-anak tetangga ikut.',
+      mood: 17, harmony: 14, reputation: 6, joy: 3 },
+  ],
+  moments: [
+    { id: 'nyanyi', name: 'Nyanyi bersama', note: 'Suaranya fals, tapi paling keras.',
+      mood: 5, harmony: 4, reputation: 0 },
+    { id: 'doa', name: 'Doa pendek sebelum potong kue', note: 'Anak itu menutup mata, agak kebesaran.',
+      mood: 4, harmony: 8, reputation: 0 },
+    { id: 'foto', name: 'Foto di depan pintu', note: 'Hasilnya buram. Tetap disimpan.',
+      mood: 7, harmony: 3, reputation: 2 },
+  ],
+  lines: {
+    bayi: ['Ia belum mengerti apa-apa, tapi tertawa paling keras.', 'Lilinnya ditiup ayahnya sendiri.'],
+    anak: ['Ia menghitung umurnya dengan jari, lalu salah.', 'Ia minta potongan paling pinggir dengan bunga gula.'],
+    remaja: ['Ia pura-pura malu, tapi ikut menyiapkan piring.', 'Ia menyimpan potongan terakhir untuk kamu.'],
+  },
+  done: 'Kue habis, lilin dipadamkan, dan rumah terasa lebih hangat dari tadi.',
+  quit: 'Nanti saja',
+};

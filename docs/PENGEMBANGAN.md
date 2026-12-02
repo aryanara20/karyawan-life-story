@@ -789,6 +789,50 @@ tidak jalan — panggil langsung `g.intro()`, `g.tickAutosave(31)`, `g.goals.mar
 atau `g.joystick.stick(0.6, -0.8)`. Untuk audio, suntikkan `AudioContext` tiruan
 lewat `beforeParse` dan periksa `g.audio.probe().bed`.
 
+### 6.6f Romansa berlapis & ulang tahun anak
+
+Empat modul, satu pola: **adegan mengembalikan pilihan, `state` yang menghitung.**
+Modul adegan tidak pernah menyentuh uang, waktu, atau stat.
+
+```
+jadian.js      openJadian(game, c, placeId)   → { way, wordsOk, aborted }
+lamaran.js     openLamaran(game, c)           → { place, words, wordsOk, accepted, aborted }
+ulangtahun.js  openUlangTahun(game, due, look) → { cake, moment, aborted }
+```
+
+Pemanggilnya di `game.js`: `jadian()`, `lamar()`, `ulangTahun()` — masing-masing
+memanggil `state.becomeCouple()`, `state.propose()`, `state.celebrateBirthday()`,
+lalu menyimpan. Pola ini sama dengan `pernikahan.js` → `state.marry()`.
+
+**Lapis 1–2 di `state.js`.**
+
+| Method | Syarat | Efek |
+| --- | --- | --- |
+| `canCouple(id)` / `becomeCouple(id, {way, wordsOk})` | ❤ ≥ 6, belum punya pasangan | `flags.couple`, `coupleDay`; hati +1..+2, mood +12..+17, 45 menit |
+| `canChat()` / `sendChat()` | sudah jadian, sekali per hari | hati +1, mood +3, 5 menit |
+| `canPropose(id)` → `{ok, msg}` | **sudah jadian** + ❤ 10 + jeda `retryDays` | — |
+| `propose(id, {place, wordsOk})` | lihat di atas | Rp2–3 jt, mood/reputasi/kerukunan; `wordsOk === false` = minta waktu (tanpa biaya, −1 hati, jeda 2 hari) |
+
+`canPropose()` sekarang mengembalikan **objek** (`{ok, msg}`), bukan boolean —
+pemanggil lama sudah disesuaikan; kalau menambah syarat baru, taruh pesan
+alasannya di `msg` supaya dialog "Belum saatnya" menjelaskan diri.
+
+**Ulang tahun anak.** `state.birthdayDue()` menyaring anak yang
+`floor((day - born) / 360)` belum dirayakan dan `day` masih di dalam jendela
+7 hari; hasilnya dipakai dua tempat: hotspot dinamis di `hotspotList()` (hanya
+di kamar `kos`, di-cache per hari + `flags.birthdayDone`) dan `game.ulangTahun()`.
+`state.celebrateBirthday(index, {cake, moment})` mencatat `flags.birthdayDone[i]`
+= siklus yang sudah dirayakan, jadi pestanya tidak bisa diulang di tahun yang sama.
+
+**Pelukis.** `paintLamaranScene()` memakai `paintWithLayer` dengan kunci
+`lamaran-<place>` — varian `rumah`, `keluarga`, `taman`, karena siluet keluarga
+dan pagar hanya ada di dua yang pertama. `paintBirthdayScene()` memakai kunci
+`birthday-<tier>-<candles>` sehingga kue dengan jumlah lilin berbeda punya
+lapisan cache sendiri. Tokoh digambar dengan `limb()` (garis tebal berujung
+bulat + garis luar lebih tebal di bawahnya) — jauh lebih terbaca daripada
+tumpukan kotak, dan posisi cincin/lilin disimpan di variabel modul
+(`RING_AT`, `BDAY_CANDLES`) supaya lapisan hidup tahu di mana harus berkilau.
+
 ### 6.7 Menambah aplikasi ponsel
 
 Aplikasi ponsel hanya pintu masuk ke panel yang sudah ada — jangan menduplikasi

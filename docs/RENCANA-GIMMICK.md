@@ -5,8 +5,8 @@ benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termas
 gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
 butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
 
-Status sekarang: 44 modul, satu berkas `dist/` ±2,4 MB, seluruh sistem inti
-(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 14 adegan
+Status sekarang: 47 modul, satu berkas `dist/` ±2,5 MB, seluruh sistem inti
+(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, suara prosedural, 17 adegan
 layar penuh) jalan dan lolos `tools/check.mjs`.
 
 ---
@@ -84,9 +84,9 @@ sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
 
 ## 4. Romansa: dari "angka" jadi cerita
 
-Sekarang: bicara (+1 hati/hari) → hadiah (+2) → kencan (adegan, ❤ +1…+7) →
-lamaran (Rp2 jt) → nikah (Rp6 jt) → anak (Rp3 jt, maks 3). Semua langkah
-setelah kencan hanya angka. Rencana lima lapis:
+Sebelum gelombang B: bicara (+1 hati/hari) → hadiah (+2) → kencan (adegan,
+❤ +1…+7) → lamaran (Rp2 jt) → nikah (Rp6 jt) → anak (Rp3 jt, maks 3). Semua
+langkah setelah kencan hanya angka. Rencana lima lapis:
 
 | Lapis | Isi | Mekanik |
 | --- | --- | --- |
@@ -96,14 +96,21 @@ setelah kencan hanya angka. Rencana lima lapis:
 | **4. Rumah tangga** | Pasangan **muncul di rumah** (interior rumah/kontrakan yang bisa dimasuki); "makan malam bersama" tiap hari (+mood, +kerukunan); "kencan di rumah" varian adegan kencan | Stat baru `kerukunan` 0–100; turun kalau jarang pulang, naik kalau makan malam |
 | **5. Anak & ulang tahun** | Anak tampil di rumah dengan 3 tingkat umur (bayi/anak/remaja per 12 bulan); biaya sekolah; ulang tahun pernikahan tiap 30 hari | `flags.children` + `flags.childAges[]`; hadiah ulang tahun → mood + kerukunan |
 
-**Status 2026-12-02: lapis 3, 4, dan 5 sudah dikerjakan** (gelombang B).
+**Status 2026-12-02: kelima lapis sudah dikerjakan.**
 Lapis **3** jadi `pernikahan.js` + `paintWeddingScene()` (pilih besarnya pesta →
 ucapkan janji → `state.marry({ tier, vowOk })`). Lapis **4** dan **5** jadi
 `rumah.js` + `paintHomeScene()` dengan stat baru `flags.harmony` (0–100):
 `sapaan → cara menyambut → makan malam → main dengan anak`, plus
 `state.childAges()` yang membuat anak tumbuh sendiri dan biaya sekolah tiap
-musim. Lapis **1 (jadian)** dan **2 (adegan lamaran)** masih seperti dulu —
-lamaran masih berupa dialog, dan belum ada status pacaran sebelum lamaran.
+musim. Lapis **1 (jadian)** jadi `jadian.js` + `state.becomeCouple()`: hati ≥ 6 membuka
+adegan pendek (cara bilang → jawaban; nada yang pas = hati/mood lebih), status
+`flags.couple` + aplikasi **💌 Pacar** dengan satu pesan harian. Lapis **2
+(lamaran)** jadi `lamaran.js` + `paintLamaranScene()`: pilih tempat (Rp2–3 jt,
+latar ikut berganti sampai siluet keluarga di beranda) → satu kalimat yang
+menentukan reaksi (`best` = bonus, `avoid` = minta waktu dua hari), lalu
+`state.propose({ place, wordsOk })`. **Ulang tahun anak** juga naik jadi aksi
+sendiri (`ulangtahun.js` + `paintBirthdayScene()`): hotspot 🎂 muncul di kamar
+saat jatuh tempo, kue × cara merayakan, dan `state.celebrateBirthday()`.
 
 Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
 (tenang, tanpa skor — pola `ibadah.js`), dan anak remaja bisa ikut kerja bakti
@@ -117,8 +124,10 @@ Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
    joystick sentuh (P0-3) + onboarding 3 langkah (P0-4) + autosave saat tab
    ditutup (P0-5).~~ **Selesai 2026-12-02** — keempatnya masuk sekaligus; lihat
    README "Suara, sentuh, dan hari pertama" dan `docs/PENGEMBANGAN.md` §6.6e.
-2. **Gelombang B — "romansa jadi cerita"**: nikah (adegan) → rumah tangga →
-   anak, sekaligus membereskan P1-1 dan P1-2.
+2. ~~**Gelombang B — "romansa jadi cerita"**: nikah (adegan) → rumah tangga →
+   anak, sekaligus membereskan P1-1 dan P1-2.~~ **Selesai** — ditutup dengan
+   jadian + adegan lamaran (lapis 1–2) dan ulang tahun anak sebagai aksi
+   sendiri, jadi kelima lapis benar-benar jadi adegan.
 3. **Gelombang C — "alasan kembali"**: buku harian + album foto + ending
    10 tahun + pencapaian (P0-2, gimmick 1, 6, 11, 12).
 

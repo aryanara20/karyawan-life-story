@@ -376,6 +376,47 @@ saat tab disembunyikan (`visibilitychange`), dan saat halaman ditinggalkan
 (`pagehide`/`beforeunload`). Menu menampilkan berapa kali tersimpan dan jam
 terakhirnya. Tidak ada toast: ini jaring pengaman, bukan pengumuman.
 
+### Pacaran & lamaran
+
+Dulu hati 10 langsung berarti "Lamar dia" dalam satu kotak dialog, dan angka
+itu melompat ke pernikahan. Sekarang ada dua adegan di antaranya — masing-masing
+aksi sendiri, bukan baris teks.
+
+**1. Jadian (`jadian.js`)** — muncul sebagai pilihan **"Jadian dengannya"** di
+dialog saat hatinya ≥ 6 dan kamu belum punya siapa-siapa. Adegan pendek di
+lesehan/taman dengan latar `paintDateScene()`: pilih caramu bilang
+(terus terang, bawa bunga Rp45.000, atau bercanda dulu), lalu ia menjawab.
+Nada yang pas dengan caranya bicara (`DATE_TALK.by[id].best`) memberi hati &
+mood lebih — tapi **jadian tidak pernah gagal**; yang berbeda hanya seberapa
+hangat momennya.
+
+Sesudah jadian, ponselmu dapat satu aplikasi baru: **💌 Pacar**. Satu pesan
+sehari (+1 hati, +3 mood, 5 menit), dan panel **Hubungan** menandai siapa yang
+sedang menjadi pacarmu, sudah berapa hari.
+
+**2. Lamaran (`lamaran.js`)** — baru terbuka setelah kalian jadian dan hatinya
+penuh (10/10). Dua langkah:
+
+1. **Tempat** — di depan rumahnya (Rp2.000.000), bangku taman dengan lampion
+   (Rp2.400.000), atau di hadapan keluarganya (Rp3.000.000). Latar berganti
+   mengikuti pilihan: rumah dengan jendela hangat dan pagar, taman berlampu,
+   atau beranda dengan **tiga siluet keluarga di ambang pintu** dan cahaya
+   yang tumpah ke halaman.
+2. **Satu kalimat** — tiga nada. Nada favoritnya = diterima + **bonus mood,
+   reputasi, kerukunan**; nada netral = diterima; nada yang paling ia hindari =
+   ia **minta waktu** — cincin tidak hangus, uang tidak terpakai, hanya ada jeda
+   dua hari (dan hatinya turun satu).
+
+![Latar lamaran: senja di taman, untaian lampion, pemuda berlutut dengan kotak cincin, kekasihnya berdiri menutup mulut](docs/layar-lamaran.jpg)
+
+*Latar lamaran — `paintLamaranScene()`: langit senja bergradasi dengan sisa
+cahaya matahari di balik pepohonan, bintang, awan ungu, dan untaian lampion
+yang berdenyut di lapisan hidup. Varian `rumah`/`keluarga` menggantinya dengan
+rumah panggung — jendela menyala, pintu terbuka, siluet keluarga, pagar rendah
+di halaman. Dua tokohnya digambar dari garis tebal berujung bulat: yang berdiri
+menutup mulut, yang berlutut mengulur kotak cincin dengan cincin emas kecil
+yang berkilau tiap beberapa detik.*
+
 ### Pernikahan
 
 Setelah lamaran diterima, pilihan **"Bicarakan pernikahan"** membuka adegan penuh
@@ -432,6 +473,23 @@ tampil di ruang tamu sebagai ayunan bayi, anak yang menyeret kursi, atau remaja
 yang sudah menyiapkan minum. Biaya sekolah Rp200.000 per anak usia sekolah per
 musim.
 
+**Ulang tahun anak** juga aksi sendiri, bukan catatan jurnal. Tiap 360 hari
+sejak lahir, sebuah hotspot **🎂 Ulang tahun {nama}** muncul di kamar (jendela
+7 hari — kalau terlewat, tidak ada hukuman, hanya satu tahun tanpa kue).
+Adegannya (`ulangtahun.js`) dua langkah: pilih kue (warung Rp40.000, buatan
+sendiri Rp120.000, syukuran tetangga Rp400.000) lalu cara merayakannya (nyanyi,
+doa pendek, foto) — efeknya ke mood, kerukunan, dan reputasi. Hotspot itu
+hilang sendiri sesudah dirayakan, dan ulang tahun berikutnya jatuh setahun
+kemudian.
+
+![Latar ulang tahun: ruang tamu hangat dengan bendera kertas, balon, kue dua tingkat berlilin, pasangan di kiri dan anak di kanan meja](docs/layar-ulangtahun.jpg)
+
+*Latar ulang tahun anak — `paintBirthdayScene()`: dinding kertas tempel dengan
+motif titik, jendela yang menampakkan senja, bendera kertas dan balon, meja
+panjang bertaplak dengan kue dua tingkat — krim yang menetes, taburan warna,
+dan lilin sesuai umur. Api lilin berkedip di lapisan hidup; pasangan mengangkat
+tangan (pose `tepuk`) dan anaknya mengintip dari balik kue.*
+
 ![Latar rumah tangga: ruang tamu dengan sofa, foto pernikahan di dinding, pasangan duduk, bayi di ayunan, meja makan dua piring](docs/layar-rumah.jpg)
 
 *Latar rumah tangga — `paintHomeScene()`: ruang tamu dengan pita cat hijau,
@@ -467,7 +525,8 @@ Raga (sopir), Ardi (gudang), Bara (montir), Kanz (desainer), Pebri (koki).
 
 * Bicara sekali per hari = +1 hati; hadiah yang tepat = +2.
 * Hati ≥ 4 membuka kencan (Rp60.000): adegan tiga giliran percakapan dengan tiga cara menjawab — yang cocok memberi +2 hati.
-* Hati 10 + Rp2.000.000 = lamaran; Rp6.000.000 = menikah; maksimal **tiga anak**.
+* Hati ≥ 6 membuka **jadian** (adegan sendiri) — sesudahnya ada pesan harian di ponsel.
+* Hati 10 → **lamaran** (adegan sendiri, Rp2–3 jt tergantung tempat); lalu pernikahan (Rp3–12 jt); maksimal **tiga anak**.
 * **Monogami ketat**: setelah berpasangan, kandidat lain mentok di 4 hati.
 * Kandidat yang tidak pernah didekati akan pindah dari Saranjana setelah satu musim.
 
@@ -631,6 +690,14 @@ src/game/kencan.js       adegan kencan: tiga giliran percakapan, nada jawaban pa
 src/game/santai.js       adegan santai: tiga tarikan napas, ketenangan → mood
 src/game/ibadah.js       adegan ibadah: tiga tahap diam, lampu ikut terang
 src/game/sekolah.js      adegan bantu guru: tiga soal di kelas, reputasi
+src/game/audio.js        suara prosedural: SFX, 4 bed ambient, tema harian
+src/game/joystick.js     tongkat kendali sentuh (analog) untuk ponsel/tablet
+src/game/onboarding.js   panduan tiga halaman + chip tujuan di HUD
+src/game/jadian.js       adegan jadian (lapis 1 romansa)
+src/game/lamaran.js      adegan lamaran: tempat + satu kalimat (lapis 2)
+src/game/pernikahan.js   adegan pernikahan: pesta + janji
+src/game/rumah.js        adegan rumah tangga: sambutan, makan malam, anak
+src/game/ulangtahun.js   adegan ulang tahun anak: kue + cara merayakan
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

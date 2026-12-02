@@ -6054,3 +6054,785 @@ function dawnLive(ctx, { w, h, t }) {
 export function paintOnboardingScene(ctx, opts = {}) {
   paintWithLayer(ctx, opts, 'onboarding', dawnStatic, dawnLive);
 }
+
+/* ==================================================================== */
+/*  Lamaran: senja di halaman/taman — cincin, lampion, dua orang        */
+/* ==================================================================== */
+
+/** Posisi kilau cincin di layar, diisi saat melukis lapisan diam. */
+const RING_AT = { x: 0, y: 0 };
+
+/** Kotak pintu rumah terakhir yang dilukis (untuk cahaya & pagar). */
+const DOOR_AT = { x: 0, y: 0, w: 0, h: 0 };
+
+/** Bola lampu lampion: posisi di layar, dipakai lapisan hidup. */
+const LAMARAN_BULBS = [];
+for (let i = 0; i <= 9; i++) {
+  const u = i / 9;
+  LAMARAN_BULBS.push([u, 0.19 + Math.sin(u * Math.PI) * 0.055]);
+}
+
+/** Garis tebal berujung bulat — dipakai untuk tungkai & lengan. */
+function limb(ctx, pts, width, fill, stroke, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width + Math.max(2, width * 0.22);
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke();
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Sepatu kecil di ujung kaki. */
+function shoe(ctx, x, y, s, dir = 1) {
+  // `dir` hanya menggeser ujung sepatu; lebar selalu positif (rr() butuh begitu)
+  outlined(ctx, () => rr(ctx, x - s * 0.055 + s * 0.012 * dir, y - s * 0.03, s * 0.11, s * 0.045, s * 0.02),
+    '#2c2622', 1.6, 'rgba(24,18,16,0.85)');
+}
+
+/**
+ * Pacar yang berdiri, menghadap ke kiri (ke arah pelamar), tangan
+ * terangkat ke mulut — gestur kaget yang khas.
+ */
+function lamarStanding(ctx, { x, y, s, look = null, warm = '#ffd9a0', pose = 'kaget' }) {
+  look = look || {};
+  const skin = look.skin || '#eec49b';
+  const shirt = look.shirt || '#e4b45a';
+  const hair = look.hair || '#3a2419';
+  const pants = look.pants || '#3f4a63';
+  const dark = 'rgba(28,20,26,0.85)';
+  const hipY = y - s * 0.42;
+  const shY = y - s * 0.66;
+  const headY = y - s * 0.8;
+  // kaki
+  limb(ctx, [[x - s * 0.03, hipY], [x - s * 0.055, y - s * 0.2], [x - s * 0.045, y - s * 0.03]], s * 0.115, pants, dark);
+  limb(ctx, [[x + s * 0.04, hipY], [x + s * 0.075, y - s * 0.2], [x + s * 0.06, y - s * 0.03]], s * 0.115, pants, dark);
+  shoe(ctx, x - s * 0.045, y - s * 0.012, s, 1);
+  shoe(ctx, x + s * 0.06, y - s * 0.012, s, 1);
+  // tubuh (gaun/kemeja) — trapesium gembul
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.1, hipY + s * 0.02);
+    ctx.quadraticCurveTo(x - s * 0.135, shY + s * 0.02, x - s * 0.085, shY - s * 0.03);
+    ctx.quadraticCurveTo(x, shY - s * 0.06, x + s * 0.075, shY - s * 0.02);
+    ctx.quadraticCurveTo(x + s * 0.115, shY + s * 0.06, x + s * 0.095, hipY + s * 0.02);
+    ctx.closePath();
+  }, shirt, 2.6, dark);
+  if (pose === 'tepuk') {
+    // dua tangan terangkat, seperti ikut menyanyi
+    limb(ctx, [[x - s * 0.07, shY + s * 0.01], [x - s * 0.15, shY + s * 0.06], [x - s * 0.18, shY - s * 0.06]], s * 0.075, shirt, dark);
+    limb(ctx, [[x + s * 0.06, shY + s * 0.02], [x + s * 0.14, shY + s * 0.06], [x + s * 0.17, shY - s * 0.05]], s * 0.072, shirt, dark);
+    outlined(ctx, () => ctx.arc(x - s * 0.185, shY - s * 0.075, s * 0.042, 0, Math.PI * 2), skin, 1.6, dark);
+    outlined(ctx, () => ctx.arc(x + s * 0.175, shY - s * 0.065, s * 0.042, 0, Math.PI * 2), skin, 1.6, dark);
+  } else {
+    // satu tangan ke mulut (kaget), satu tergantung
+    limb(ctx, [[x - s * 0.07, shY + s * 0.01], [x - s * 0.12, shY + s * 0.12], [x - s * 0.075, headY + s * 0.06]], s * 0.075, shirt, dark);
+    limb(ctx, [[x + s * 0.06, shY + s * 0.02], [x + s * 0.105, shY + s * 0.14], [x + s * 0.09, hipY + s * 0.02]], s * 0.072, shirt, dark);
+    outlined(ctx, () => ctx.arc(x - s * 0.07, headY + s * 0.055, s * 0.042, 0, Math.PI * 2), skin, 1.6, dark);
+    outlined(ctx, () => ctx.arc(x + s * 0.09, hipY + s * 0.03, s * 0.042, 0, Math.PI * 2), skin, 1.6, dark);
+  }
+  // leher & kepala
+  outlined(ctx, () => rr(ctx, x - s * 0.02, shY - s * 0.06, s * 0.055, s * 0.07, s * 0.02), skin, 1.6, dark);
+  // rambut belakang (panjang) — dilukis SEBELUM kepala supaya wajah tidak tertutup
+  if (look.style === 'long' && !look.hijab) {
+    // ponytail/bob: menyempit ke bawah, bukan papan selebar bahu
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.108, headY - s * 0.03);
+      ctx.quadraticCurveTo(x - s * 0.135, headY + s * 0.1, x - s * 0.075, headY + s * 0.185);
+      ctx.quadraticCurveTo(x, headY + s * 0.215, x + s * 0.078, headY + s * 0.18);
+      ctx.quadraticCurveTo(x + s * 0.128, headY + s * 0.09, x + s * 0.1, headY - s * 0.03);
+      ctx.closePath();
+    }, hair, 1.8, dark);
+  }
+  outlined(ctx, () => ctx.arc(x + s * 0.005, headY, s * 0.105, 0, Math.PI * 2), skin, 2, dark);
+  // rambut
+  if (look.style === 'hijab') {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(x - s * 0.12, headY + s * 0.09);
+      ctx.quadraticCurveTo(x - s * 0.135, headY - s * 0.13, x + s * 0.005, headY - s * 0.135);
+      ctx.quadraticCurveTo(x + s * 0.135, headY - s * 0.13, x + s * 0.12, headY + s * 0.09);
+      ctx.quadraticCurveTo(x + s * 0.06, headY + s * 0.15, x + s * 0.005, headY + s * 0.15);
+      ctx.quadraticCurveTo(x - s * 0.06, headY + s * 0.15, x - s * 0.12, headY + s * 0.09);
+      ctx.closePath();
+    }, look.hijab || '#c9b6dd', 2, dark);
+    outlined(ctx, () => ctx.arc(x + s * 0.005, headY + s * 0.015, s * 0.078, 0, Math.PI * 2), skin, 1.4, 'rgba(120,100,140,0.5)');
+  } else {
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.arc(x + s * 0.005, headY - s * 0.012, s * 0.112, Math.PI * 1.0, Math.PI * 2.06);
+      ctx.lineTo(x + s * 0.095, headY + s * 0.015);
+      ctx.quadraticCurveTo(x + s * 0.005, headY - s * 0.045, x - s * 0.085, headY + s * 0.015);
+      ctx.closePath();
+    }, hair, 2, dark);
+    if (look.style === 'long') {
+      // dua helai di sisi wajah (bukan pita penuh) supaya mata & mulut tetap terlihat
+      for (const sgn of [-1, 1]) {
+        outlined(ctx, () => {
+          ctx.beginPath();
+          ctx.moveTo(x + sgn * s * 0.088, headY - s * 0.06);
+          ctx.quadraticCurveTo(x + sgn * s * 0.135, headY + s * 0.1, x + sgn * s * 0.1, headY + s * 0.2);
+          ctx.lineTo(x + sgn * s * 0.06, headY + s * 0.19);
+          ctx.quadraticCurveTo(x + sgn * s * 0.085, headY + s * 0.08, x + sgn * s * 0.06, headY - s * 0.05);
+          ctx.closePath();
+        }, hair, 1.6, dark);
+      }
+    }
+    if (look.style === 'bun') {
+      outlined(ctx, () => ctx.arc(x - s * 0.09, headY - s * 0.055, s * 0.045, 0, Math.PI * 2), hair, 1.8, dark);
+    }
+  }
+  // mata (menoleh ke bawah, ke arah pelamar) + senyum
+  ctx.fillStyle = 'rgba(40,28,22,0.92)';
+  for (const ox of [-0.045, 0.012]) {
+    ctx.beginPath();
+    ctx.arc(x + s * ox, headY + s * 0.012, Math.max(1.2, s * 0.011), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ink(ctx, Math.max(1.4, s * 0.011), 'rgba(60,36,26,0.8)');
+  ctx.beginPath();
+  ctx.arc(x - s * 0.005, headY + s * 0.042, s * 0.026, 0.12 * Math.PI, 0.82 * Math.PI);
+  ctx.stroke();
+  // rim hangat
+  ctx.save();
+  ctx.strokeStyle = warm;
+  ctx.globalAlpha = 0.4;
+  ctx.lineWidth = Math.max(1.6, s * 0.016);
+  ctx.beginPath();
+  ctx.arc(x + s * 0.005, headY, s * 0.108, Math.PI * 1.02, Math.PI * 1.55);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Pelamar berlutut, tampak samping menghadap kanan: satu lutut di tanah,
+ * satu kaki menapak, tangan mengulur kotak cincin.
+ */
+function lamarKneel(ctx, { x, y, s, look = null, warm = '#ffd9a0' }) {
+  look = look || {};
+  const skin = look.skin || '#dca878';
+  const shirt = look.shirt || '#e9e2cf';
+  const hair = look.hair || '#241a16';
+  const pants = '#3f4a63';
+  const dark = 'rgba(28,20,26,0.85)';
+  const hipY = y - s * 0.22;
+  const shY = y - s * 0.42;
+  const headY = y - s * 0.54;
+  // kaki belakang: lutut menyentuh tanah, betis rata ke belakang
+  limb(ctx, [[x - s * 0.03, hipY], [x - s * 0.11, y - s * 0.02], [x - s * 0.24, y - s * 0.02]], s * 0.105, pants, dark);
+  shoe(ctx, x - s * 0.26, y - s * 0.012, s, -1);
+  // kaki depan: lutut terangkat, telapak menapak di bawah badan
+  limb(ctx, [[x + s * 0.02, hipY], [x + s * 0.14, y - s * 0.12], [x + s * 0.13, y - s * 0.02]], s * 0.105, pants, dark);
+  shoe(ctx, x + s * 0.13, y - s * 0.012, s, 1);
+  // tubuh condong ke depan
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.085, hipY + s * 0.02);
+    ctx.quadraticCurveTo(x - s * 0.075, shY + s * 0.05, x + s * 0.075, shY);
+    ctx.quadraticCurveTo(x + s * 0.155, shY - s * 0.01, x + s * 0.115, hipY + s * 0.02);
+    ctx.closePath();
+  }, shirt, 2.6, dark);
+  // lengan mengulur ke depan (ke arah dia)
+  limb(ctx, [[x + s * 0.1, shY + s * 0.03], [x + s * 0.25, shY + s * 0.05], [x + s * 0.35, shY + s * 0.03]], s * 0.07, shirt, dark);
+  outlined(ctx, () => ctx.arc(x + s * 0.37, shY + s * 0.03, s * 0.038, 0, Math.PI * 2), skin, 1.6, dark);
+  // kotak cincin di telapak
+  outlined(ctx, () => rr(ctx, x + s * 0.34, shY - s * 0.045, s * 0.08, s * 0.058, s * 0.012), '#4a2c3c', 1.8, dark);
+  outlined(ctx, () => rr(ctx, x + s * 0.334, shY - s * 0.066, s * 0.092, s * 0.026, s * 0.012), '#6b3f52', 1.6, dark);
+  // cincin emas menyembul dari kotak — titik kecil yang paling dicari mata
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(x + s * 0.378, shY - s * 0.052, s * 0.019, s * 0.023, 0, 0, Math.PI * 2);
+  }, '#f6d27a', 1.6, 'rgba(90,62,26,0.8)');
+  RING_AT.x = x + s * 0.378;             // dipakai lapisan hidup (kilau cincin)
+  RING_AT.y = shY - s * 0.052;
+  // leher & kepala menengadah
+  outlined(ctx, () => rr(ctx, x + s * 0.045, shY - s * 0.05, s * 0.055, s * 0.07, s * 0.02), skin, 1.6, dark);
+  outlined(ctx, () => ctx.arc(x + s * 0.085, headY, s * 0.102, 0, Math.PI * 2), skin, 2, dark);
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.arc(x + s * 0.085, headY - s * 0.012, s * 0.108, Math.PI * 1.02, Math.PI * 2.04);
+    ctx.lineTo(x + s * 0.175, headY + s * 0.012);
+    ctx.quadraticCurveTo(x + s * 0.08, headY - s * 0.04, x - s * 0.015, headY + s * 0.012);
+    ctx.closePath();
+  }, hair, 2, dark);
+  ctx.fillStyle = 'rgba(40,28,22,0.92)';
+  ctx.beginPath();
+  ctx.arc(x + s * 0.13, headY + s * 0.006, Math.max(1.2, s * 0.011), 0, Math.PI * 2);
+  ctx.fill();
+  // rim hangat
+  ctx.save();
+  ctx.strokeStyle = warm;
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = Math.max(1.5, s * 0.016);
+  ctx.beginPath();
+  ctx.arc(x + s * 0.085, headY, s * 0.106, Math.PI * 1.0, Math.PI * 1.6);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function lamaranStatic(ctx, { w, h, hour = 18.4, place = 'taman', look = null, family = 0 }) {
+  const groundY = h * 0.82;
+  const horizon = h * 0.62;
+  const night = hour > 19.2;
+
+  /* ------------------------------- langit ------------------------------- */
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, night ? '#1d2440' : '#2b2c52');
+  sky.addColorStop(0.42, night ? '#3d3560' : '#5b4771');
+  sky.addColorStop(0.72, night ? '#7a5470' : '#b06a78');
+  sky.addColorStop(1, night ? '#c9837a' : '#f3b079');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon + 2);
+  // bintang
+  ctx.fillStyle = 'rgba(255,246,226,0.78)';
+  for (let i = 0; i < 70; i++) {
+    const rx = ((i * 9301 + 49297) % 233280) / 233280;
+    const ry = ((i * 4177 + 12345) % 157310) / 157310;
+    const x = rx * w;
+    const y = ry * horizon * 0.78;
+    const r = i % 9 === 0 ? Math.max(1.3, w * 0.0017) : Math.max(0.7, w * 0.0009);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // sisa cahaya matahari
+  const glow = ctx.createRadialGradient(w * 0.28, horizon, 0, w * 0.28, horizon, w * 0.4);
+  glow.addColorStop(0, 'rgba(255,196,124,0.55)');
+  glow.addColorStop(1, 'rgba(255,196,124,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, horizon - h * 0.3, w, h * 0.34);
+  // awan senja
+  cloud(ctx, w * 0.16, horizon * 0.42, w * 0.05, night ? '#4a3f5e' : '#8d6a86', 'rgba(40,28,44,0.5)', null);
+  cloud(ctx, w * 0.62, horizon * 0.3, w * 0.042, night ? '#463c58' : '#7f6280', 'rgba(40,28,44,0.45)', null);
+  cloud(ctx, w * 0.86, horizon * 0.5, w * 0.032, night ? '#4e4262' : '#946f8c', 'rgba(40,28,44,0.4)', null);
+
+  /* ---------------------------- latar tempat ---------------------------- */
+  if (place === 'rumah' || place === 'keluarga') {
+    // rumah panggung sederhana dengan jendela hangat
+    const hx = w * 0.035;
+    const hw = w * 0.29;
+    const hy = horizon - h * 0.2;
+    outlined(ctx, () => rr(ctx, hx, hy, hw, h * 0.3, 4), night ? '#3c3348' : '#6e5468', 3, 'rgba(28,20,28,0.7)');
+    // atap
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - w * 0.03, hy + h * 0.01);
+      ctx.lineTo(hx + hw * 0.5, hy - h * 0.12);
+      ctx.lineTo(hx + hw + w * 0.03, hy + h * 0.01);
+      ctx.closePath();
+    }, night ? '#2a2336' : '#4d3a4e', 3, 'rgba(24,18,26,0.75)');
+    // jendela menyala
+    const wx = hx + hw * 0.12;
+    const wy = hy + h * 0.09;
+    const ww = hw * 0.26;
+    const wh = h * 0.12;
+    outlined(ctx, () => rr(ctx, wx, wy, ww, wh, 3), '#ffcf87', 2.4, 'rgba(52,32,20,0.7)');
+    ink(ctx, 2, 'rgba(72,46,30,0.7)');
+    ctx.beginPath();
+    ctx.moveTo(wx + ww / 2, wy);
+    ctx.lineTo(wx + ww / 2, wy + wh);
+    ctx.moveTo(wx, wy + wh / 2);
+    ctx.lineTo(wx + ww, wy + wh / 2);
+    ctx.stroke();
+    // pintu (terbuka kalau keluarga hadir)
+    const dx = hx + hw * 0.56;
+    const dw = hw * 0.3;
+    const dh = h * 0.14;
+    DOOR_AT.x = dx; DOOR_AT.y = hy + h * 0.06; DOOR_AT.w = dw; DOOR_AT.h = dh;
+    outlined(ctx, () => rr(ctx, dx, hy + h * 0.06, dw, dh, 3), family ? '#ffd79b' : '#2f2636', 2.4, 'rgba(40,26,20,0.7)');
+    if (family) {
+      // tiga orang berdiri di ambang pintu: badan + kepala, tinggi berbeda
+      const baseY = hy + h * 0.06 + dh;
+      const people = [[0.2, 0.045], [0.5, 0.05], [0.8, 0.041]];
+      for (const [u, fu] of people) {
+        const fs = h * fu;
+        const fx = dx + dw * u;
+        ctx.fillStyle = 'rgba(52,32,28,0.9)';
+        ctx.beginPath();
+        ctx.moveTo(fx - fs * 0.5, baseY);
+        ctx.quadraticCurveTo(fx - fs * 0.62, baseY - fs * 1.4, fx, baseY - fs * 1.55);
+        ctx.quadraticCurveTo(fx + fs * 0.62, baseY - fs * 1.4, fx + fs * 0.5, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(fx, baseY - fs * 1.95, fs * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    // taman: pohon, bangku, tiang lampu
+    tree(ctx, w * 0.1, horizon + h * 0.03, h * 0.3, night ? '#2f3a3a' : '#4a6350', night ? '#232c30' : '#3a4c40', 'rgba(24,26,28,0.7)');
+    tree(ctx, w * 0.9, horizon + h * 0.04, h * 0.26, night ? '#2b3538' : '#44604c', night ? '#20282c' : '#37473c', 'rgba(24,26,28,0.7)');
+    // bangku
+    const bx = w * 0.7;
+    const by = horizon + h * 0.11;
+    outlined(ctx, () => rr(ctx, bx, by, w * 0.16, h * 0.022, 3), '#6b4a32', 2.4, 'rgba(30,22,16,0.75)');
+    outlined(ctx, () => rr(ctx, bx + w * 0.004, by - h * 0.055, w * 0.152, h * 0.02, 3), '#6b4a32', 2.2, 'rgba(30,22,16,0.75)');
+    for (const sgn of [0.02, 0.14]) {
+      outlined(ctx, () => rr(ctx, bx + w * sgn, by + h * 0.02, w * 0.016, h * 0.035, 2), '#4a3424', 2, 'rgba(30,22,16,0.75)');
+    }
+    // tiang lampu taman
+    outlined(ctx, () => rr(ctx, w * 0.035, horizon - h * 0.26, w * 0.011, h * 0.36, 3), '#33404a', 2.2, 'rgba(20,24,28,0.7)');
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(w * 0.0405, horizon - h * 0.275, w * 0.019, h * 0.03, 0, 0, Math.PI * 2);
+    }, '#ffe0a6', 2.4, 'rgba(60,40,24,0.6)');
+  }
+
+  /* ------------------------------ halaman ------------------------------ */
+  const grass = ctx.createLinearGradient(0, horizon, 0, h);
+  grass.addColorStop(0, night ? '#2f3a34' : '#4b5e42');
+  grass.addColorStop(1, night ? '#1b2422' : '#2c3a2c');
+  ctx.fillStyle = grass;
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  ctx.quadraticCurveTo(w * 0.5, horizon - h * 0.02, w, horizon + h * 0.005);
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+  // cahaya dari pintu rumah + pagar rendah (setelah rumput, jadi tidak tertutup)
+  if (place === 'rumah' || place === 'keluarga') {
+    if (family) {
+      const spill = ctx.createRadialGradient(DOOR_AT.x + DOOR_AT.w / 2, horizon + h * 0.01, 0,
+        DOOR_AT.x + DOOR_AT.w / 2, horizon + h * 0.01, h * 0.2);
+      spill.addColorStop(0, 'rgba(255,206,140,0.34)');
+      spill.addColorStop(1, 'rgba(255,206,140,0)');
+      ctx.fillStyle = spill;
+      ctx.beginPath();
+      ctx.ellipse(DOOR_AT.x + DOOR_AT.w / 2, horizon + h * 0.03, h * 0.16, h * 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.save();
+    ink(ctx, Math.max(2, w * 0.0034), night ? 'rgba(122,96,82,0.85)' : 'rgba(96,70,52,0.8)');
+    const fenceY = horizon + h * 0.085;
+    for (let i = 0; i < 16; i++) {
+      const px = w * 0.02 + i * (w * 0.022);
+      if (px > w * 0.38) break;
+      ctx.beginPath();
+      ctx.moveTo(px, fenceY);
+      ctx.lineTo(px, fenceY + h * 0.042);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(w * 0.015, fenceY + h * 0.014);
+    ctx.lineTo(w * 0.385, fenceY + h * 0.014);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // rumpun rumput di halaman
+  ctx.save();
+  ink(ctx, Math.max(1.4, w * 0.0022), night ? 'rgba(120,150,120,0.35)' : 'rgba(150,180,130,0.4)');
+  for (let i = 0; i < 30; i++) {
+    const gx = ((i * 7919) % 1013) / 1013 * w;
+    const gy = horizon + h * 0.015 + (((i * 4211) % 577) / 577) * h * 0.075;
+    const gh = h * 0.012 * (1 + (i % 3) * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.quadraticCurveTo(gx + (i % 2 ? 2 : -2), gy - gh, gx + (i % 2 ? 4 : -4), gy - gh * 1.6);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // jalan setapak
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = night ? '#4a463e' : '#7d7260';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.36, h);
+  ctx.quadraticCurveTo(w * 0.44, groundY, w * 0.5, horizon + h * 0.02);
+  ctx.quadraticCurveTo(w * 0.54, groundY, w * 0.62, h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  /* --------------------------- tali lampion --------------------------- */
+  ctx.save();
+  ink(ctx, Math.max(1.8, w * 0.0022), night ? 'rgba(255,226,180,0.28)' : 'rgba(80,52,44,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.19);
+  ctx.quadraticCurveTo(w * 0.5, h * 0.245, w, h * 0.19);
+  ctx.stroke();
+  ctx.restore();
+  for (const [u, v] of LAMARAN_BULBS) {
+    const bx = u * w;
+    const by = v * h;
+    ctx.save();
+    ink(ctx, Math.max(1, w * 0.0016), 'rgba(70,48,38,0.55)');
+    ctx.beginPath();
+    ctx.moveTo(bx, by - h * 0.012);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    ctx.restore();
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(bx, by + h * 0.012, w * 0.009, h * 0.017, 0, 0, Math.PI * 2);
+    }, '#ffdb9e', 2, 'rgba(80,52,34,0.55)');
+  }
+
+  /* ------------------------------ dua orang ------------------------------ */
+  const personS = h * 0.44;
+  ctx.save();
+  ctx.fillStyle = 'rgba(16,12,18,0.28)';
+  for (const [sx, sw] of [[w * 0.63, 0.13], [w * 0.45, 0.2]]) {
+    ctx.beginPath();
+    ctx.ellipse(sx, h * 0.905, w * sw * 0.5, h * 0.016, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  lamarStanding(ctx, {
+    x: w * 0.63, y: h * 0.9, s: personS, look: look || {}, warm: '#ffd9a0',
+  });
+  lamarKneel(ctx, { x: w * 0.45, y: h * 0.9, s: personS, look: null, warm: '#ffd9a0' });
+
+  /* --------------------------- bingkai gelap --------------------------- */
+  const vig = ctx.createRadialGradient(w * 0.55, h * 0.55, Math.min(w, h) * 0.2, w * 0.55, h * 0.55, Math.max(w, h) * 0.78);
+  vig.addColorStop(0, 'rgba(20,14,26,0)');
+  vig.addColorStop(1, 'rgba(16,10,22,0.5)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function lamaranLive(ctx, { w, h, t, hour = 18.4 }) {
+  const night = hour > 19.2;
+  const k = night ? 1 : 0.55;
+  // lampion berdenyut
+  for (let i = 0; i < LAMARAN_BULBS.length; i++) {
+    const [u, v] = LAMARAN_BULBS[i];
+    const bx = u * w;
+    const by = v * h + h * 0.012;
+    const pulse = 0.6 + 0.4 * Math.sin(t * 1.6 + i * 0.9);
+    const r = w * 0.03 * (0.8 + 0.4 * pulse);
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, r);
+    g.addColorStop(0, `rgba(255,214,150,${0.34 * k * pulse})`);
+    g.addColorStop(1, 'rgba(255,214,150,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // kunang-kunang
+  for (let i = 0; i < 9; i++) {
+    const px = (0.12 + ((i * 0.11 + t * 0.012 * (1 + (i % 3) * 0.5)) % 0.8)) * w;
+    const py = (0.62 + Math.sin(t * 0.8 + i) * 0.05 + (i % 4) * 0.045) * h;
+    const a = 0.35 + 0.35 * Math.sin(t * 2.4 + i * 1.7);
+    ctx.fillStyle = `rgba(255,236,168,${a * k})`;
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(1.2, w * 0.0018), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // kilau cincin di kotak (posisi dari lapisan diam)
+  const rx = RING_AT.x;
+  const ry = RING_AT.y;
+  const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2.2));
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,250,220,${0.85 * tw})`;
+  ctx.lineWidth = Math.max(1.4, w * 0.0022);
+  ctx.beginPath();
+  ctx.moveTo(rx - w * 0.014, ry);
+  ctx.lineTo(rx + w * 0.014, ry);
+  ctx.moveTo(rx, ry - h * 0.02);
+  ctx.lineTo(rx, ry + h * 0.02);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Latar adegan lamaran: senja di halaman rumah (`rumah`, `keluarga`) atau
+ * taman dengan lampion (`taman`). Dua orang di depan: satu berdiri, satu
+ * berlutut dengan kotak cincin.
+ */
+export function paintLamaranScene(ctx, opts = {}) {
+  const place = opts.place || 'taman';
+  const look = opts.look || null;
+  const family = place === 'keluarga' ? 1 : 0;
+  paintWithLayer(
+    ctx, opts, `lamaran-${place}`,
+    (c, size) => lamaranStatic(c, { ...size, hour: size.hour, place, look, family }),
+    lamaranLive,
+  );
+}
+
+/* ==================================================================== */
+/*  Ulang tahun anak: ruang tamu hangat, kue, lilin, dan keluarga        */
+/* ==================================================================== */
+
+/** Posisi lilin (diisi lapisan diam, dipakai lapisan hidup untuk nyala). */
+const BDAY_CANDLES = [];
+
+function birthdayStatic(ctx, { w, h, hour = 19.4, tier = 'anak', candles = 4, look = null, joy = 2 }) {
+  const tableY = h * 0.73;
+  const warm = '#f6d9a8';
+
+  /* ------------------------------- dinding ------------------------------- */
+  const wall = ctx.createLinearGradient(0, 0, 0, tableY);
+  wall.addColorStop(0, '#e2c9a2');
+  wall.addColorStop(0.55, '#d8bb92');
+  wall.addColorStop(1, '#c9a87e');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, w, tableY + 4);
+  // motif titik di dinding (kertas tempel)
+  ctx.fillStyle = 'rgba(160,116,74,0.13)';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 16; c++) {
+      const dotX = (c + (r % 2) * 0.5) * (w / 15) + w * 0.02;
+      const dotY = h * 0.06 + r * h * 0.085;
+      if (dotY > tableY - h * 0.04) continue;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, Math.max(1.2, w * 0.0018), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // garis panel bawah dinding
+  ctx.fillStyle = 'rgba(150,106,70,0.16)';
+  ctx.fillRect(0, tableY - h * 0.12, w, h * 0.012);
+
+  /* ------------------------------- jendela ------------------------------- */
+  const wx = w * 0.055;
+  const wy = h * 0.16;
+  const ww = w * 0.2;
+  const wh = h * 0.3;
+  outlined(ctx, () => rr(ctx, wx - w * 0.012, wy - h * 0.02, ww + w * 0.024, wh + h * 0.04, 6), '#8e6a4c', 3, 'rgba(60,40,26,0.8)');
+  const dusk = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  dusk.addColorStop(0, '#3a3660');
+  dusk.addColorStop(0.6, '#7a5570');
+  dusk.addColorStop(1, '#c8836a');
+  ctx.fillStyle = dusk;
+  ctx.fillRect(wx, wy, ww, wh);
+  ctx.fillStyle = 'rgba(255,246,226,0.8)';
+  for (let i = 0; i < 16; i++) {
+    const sx = wx + (((i * 7919) % 1013) / 1013) * ww;
+    const sy = wy + (((i * 4211) % 577) / 577) * wh * 0.6;
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(0.7, w * 0.001), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ink(ctx, Math.max(2, w * 0.0032), '#8e6a4c');
+  ctx.beginPath();
+  ctx.moveTo(wx + ww / 2, wy);
+  ctx.lineTo(wx + ww / 2, wy + wh);
+  ctx.moveTo(wx, wy + wh * 0.52);
+  ctx.lineTo(wx + ww, wy + wh * 0.52);
+  ctx.stroke();
+
+  /* --------------------------- bendera & balon --------------------------- */
+  const flagCols = ['#e0705a', '#f0c86a', '#7fb08a', '#8fa7d6', '#d78fb0'];
+  ctx.save();
+  ink(ctx, Math.max(1.6, w * 0.0018), 'rgba(90,62,40,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(w * 0.22, h * 0.075);
+  ctx.quadraticCurveTo(w * 0.55, h * 0.135, w * 0.95, h * 0.06);
+  ctx.stroke();
+  ctx.restore();
+  for (let i = 0; i < 12; i++) {
+    const u = i / 11;
+    const fx = w * (0.24 + u * 0.68);
+    const fy = h * (0.078 + Math.sin(u * Math.PI) * 0.045);
+    const fw = w * 0.026;
+    const fh = h * 0.05;
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(Math.atan2(h * 0.02, w * 0.1) * Math.cos(u * Math.PI) * 0.6);
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(-fw / 2, 0);
+      ctx.lineTo(fw / 2, 0);
+      ctx.lineTo(0, fh);
+      ctx.closePath();
+    }, flagCols[i % flagCols.length], 1.6, 'rgba(90,62,40,0.55)');
+    ctx.restore();
+  }
+  // balon
+  const balloons = [[0.86, 0.2, 0.038, '#e0705a'], [0.92, 0.29, 0.03, '#f0c86a'], [0.115, 0.6, 0.026, '#8fa7d6']];
+  for (const [u, v, rr0, col] of balloons) {
+    const bx = w * u;
+    const by = h * v;
+    const br = w * rr0;
+    ctx.save();
+    ink(ctx, Math.max(1, w * 0.0016), 'rgba(90,62,40,0.45)');
+    ctx.beginPath();
+    ctx.moveTo(bx, by + br * 1.1);
+    ctx.quadraticCurveTo(bx + br * 0.5, by + br * 2.4, bx, by + br * 3.4);
+    ctx.stroke();
+    ctx.restore();
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.ellipse(bx, by, br, br * 1.18, 0, 0, Math.PI * 2);
+    }, col, 2.2, 'rgba(90,52,40,0.6)');
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(bx - br * 0.32, by - br * 0.42, br * 0.22, br * 0.3, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* ------------------------------- keluarga ------------------------------- */
+  // pasangan di kiri kue, anak di kanan — badan bawah tertutup meja
+  lamarStanding(ctx, { x: w * 0.265, y: h * 1.02, s: h * 0.56, look: look || {}, warm: '#ffe6bc', pose: 'tepuk' });
+  drawChild(ctx, {
+    x: w * 0.75, y: h * 0.88, s: h * 0.46, tier,
+    night: false, shirt: tier === 'bayi' ? '#f2e2c8' : '#8fb6d8',
+  });
+
+  /* -------------------------------- meja -------------------------------- */
+  const tx = w * 0.14;
+  const tw = w * 0.72;
+  // alas penuh selebar layar (biar tidak ada celah gelap di kiri-kanan meja)
+  ctx.fillStyle = '#f6ead2';
+  ctx.fillRect(0, tableY, w, h * 0.05);
+  // taplak
+  outlined(ctx, () => rr(ctx, tx, tableY, tw, h * 0.05, 6), '#f6ead2', 2.6, 'rgba(120,88,58,0.55)');
+  // taplak yang menjuntai ke bawah (menutup kaki meja — seluruh layar bawah)
+  outlined(ctx, () => rr(ctx, -w * 0.02, tableY + h * 0.042, w * 1.04, h * 0.34, 3), '#f2e0c0', 3, 'rgba(120,84,52,0.75)');
+  // lipatan kain
+  ctx.save();
+  ink(ctx, Math.max(1.4, w * 0.0018), 'rgba(178,132,92,0.35)');
+  for (let i = 1; i < 9; i++) {
+    const fx = (w * 1.04) * (i / 9) - w * 0.02;
+    ctx.beginPath();
+    ctx.moveTo(fx, tableY + h * 0.06);
+    ctx.lineTo(fx - w * 0.012, h);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // pita merah di tepi taplak
+  ctx.fillStyle = 'rgba(200,110,90,0.5)';
+  ctx.fillRect(-w * 0.02, tableY + h * 0.05, w * 1.04, h * 0.012);
+  // motif taplak
+  ctx.fillStyle = 'rgba(200,120,96,0.3)';
+  for (let i = 0; i < 9; i++) {
+    ctx.beginPath();
+    ctx.arc(tx + tw * (0.06 + i * 0.11), tableY + h * 0.026, Math.max(1.6, w * 0.0026), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* -------------------------------- kue -------------------------------- */
+  const cx = w * 0.47;
+  const cakeW = w * 0.26;
+  const cakeBaseY = tableY + h * 0.004;
+  // piring
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.ellipse(cx, cakeBaseY + h * 0.012, cakeW * 0.62, h * 0.022, 0, 0, Math.PI * 2);
+  }, '#f2ece0', 2.6, 'rgba(120,96,70,0.5)');
+  // tingkat bawah
+  outlined(ctx, () => rr(ctx, cx - cakeW / 2, cakeBaseY - h * 0.1, cakeW, h * 0.104, 8), '#f0d0a6', 2.8, 'rgba(120,74,44,0.7)');
+  // krim mengalir di tepi atas tingkat bawah
+  ctx.fillStyle = '#fdf2e2';
+  for (let i = 0; i < 7; i++) {
+    const px = cx - cakeW / 2 + (i + 0.5) * (cakeW / 7);
+    ctx.beginPath();
+    ctx.arc(px, cakeBaseY - h * 0.1, cakeW * 0.062, 0, Math.PI);
+    ctx.fill();
+  }
+  // tingkat atas
+  const topW = cakeW * 0.62;
+  const topY = cakeBaseY - h * 0.155;
+  outlined(ctx, () => rr(ctx, cx - topW / 2, topY, topW, h * 0.062, 7), '#f7d9b0', 2.6, 'rgba(120,74,44,0.7)');
+  ctx.fillStyle = '#fdf2e2';
+  for (let i = 0; i < 5; i++) {
+    const px = cx - topW / 2 + (i + 0.5) * (topW / 5);
+    ctx.beginPath();
+    ctx.arc(px, topY, topW * 0.085, 0, Math.PI);
+    ctx.fill();
+  }
+  // taburan
+  const sprinkle = ['#e0705a', '#7fb08a', '#f0c86a', '#8fa7d6'];
+  for (let i = 0; i < 12; i++) {
+    const sx = cx - cakeW * 0.42 + (((i * 7919) % 1013) / 1013) * cakeW * 0.84;
+    const sy = cakeBaseY - h * 0.085 + (((i * 4211) % 577) / 577) * h * 0.07;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(i * 0.9);
+    ctx.fillStyle = sprinkle[i % sprinkle.length];
+    ctx.fillRect(-w * 0.003, -w * 0.0012, w * 0.006, w * 0.0024);
+    ctx.restore();
+  }
+  // lilin
+  BDAY_CANDLES.length = 0;
+  const n = Math.max(1, Math.min(8, candles | 0));
+  for (let i = 0; i < n; i++) {
+    const u = n === 1 ? 0.5 : 0.16 + (i / (n - 1)) * 0.68;
+    const lx = cx - topW / 2 + topW * u;
+    const ly = topY;
+    const ch = h * 0.075;
+    outlined(ctx, () => rr(ctx, lx - w * 0.006, ly - ch, w * 0.012, ch, 3), i % 2 ? '#f2b6c6' : '#cfe3f2', 1.8, 'rgba(110,70,50,0.6)');
+    // sumbu
+    ink(ctx, Math.max(1, w * 0.0012), 'rgba(60,40,30,0.8)');
+    ctx.beginPath();
+    ctx.moveTo(lx, ly - ch);
+    ctx.lineTo(lx, ly - ch - h * 0.008);
+    ctx.stroke();
+    BDAY_CANDLES.push({ x: lx, y: ly - ch - h * 0.008 });
+  }
+
+  /* ------------------------------- bayangan ------------------------------- */
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.62, Math.min(w, h) * 0.24, w * 0.5, h * 0.62, Math.max(w, h) * 0.8);
+  vig.addColorStop(0, 'rgba(60,32,16,0)');
+  vig.addColorStop(1, 'rgba(48,24,12,0.42)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function birthdayLive(ctx, { w, h, t }) {
+  // nyala lilin
+  for (let i = 0; i < BDAY_CANDLES.length; i++) {
+    const { x, y } = BDAY_CANDLES[i];
+    const flick = 0.72 + 0.28 * Math.sin(t * 7.5 + i * 1.7) * Math.sin(t * 3.1 + i);
+    const fh = h * 0.032 * (0.85 + 0.3 * flick);
+    const fw = w * 0.0075 * (0.9 + 0.2 * flick);
+    // pendar
+    const glow = ctx.createRadialGradient(x, y - fh * 0.4, 0, x, y - fh * 0.4, w * 0.055);
+    glow.addColorStop(0, `rgba(255,206,120,${0.32 * flick})`);
+    glow.addColorStop(1, 'rgba(255,206,120,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y - fh * 0.4, w * 0.055, 0, Math.PI * 2);
+    ctx.fill();
+    // api
+    ctx.save();
+    ctx.fillStyle = '#ffd98a';
+    ctx.beginPath();
+    ctx.moveTo(x, y - fh);
+    ctx.quadraticCurveTo(x + fw, y - fh * 0.4, x, y + fh * 0.06);
+    ctx.quadraticCurveTo(x - fw, y - fh * 0.4, x, y - fh);
+    ctx.fill();
+    ctx.fillStyle = '#fff6dc';
+    ctx.beginPath();
+    ctx.ellipse(x, y - fh * 0.36, fw * 0.42, fh * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // debu manis di udara
+  for (let i = 0; i < 14; i++) {
+    const px = (((i * 7919) % 1013) / 1013) * w;
+    const py = ((((i * 4211) % 577) / 577) * 0.6 + 0.18 - t * 0.012 * (1 + (i % 3) * 0.3)) * h;
+    const yy = ((py % (h * 0.62)) + h * 0.62) % (h * 0.62) + h * 0.05;
+    const a = 0.18 + 0.22 * Math.sin(t * 1.4 + i);
+    ctx.fillStyle = `rgba(255,240,206,${a})`;
+    ctx.beginPath();
+    ctx.arc(px + Math.sin(t * 0.7 + i) * w * 0.012, yy, Math.max(0.8, w * 0.0014), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Latar ulang tahun anak: ruang tamu hangat, kue dua tingkat dengan lilin
+ * sesuai umur, bendera kertas, balon, dan orang tuanya di belakang meja.
+ */
+export function paintBirthdayScene(ctx, opts = {}) {
+  const tier = ['bayi', 'anak', 'remaja'].includes(opts.tier) ? opts.tier : 'anak';
+  const candles = Math.max(1, Math.min(8, opts.candles | 0 || 4));
+  const look = opts.look || null;
+  paintWithLayer(
+    ctx, opts, `birthday-${tier}-${candles}`,
+    (c, size) => birthdayStatic(c, { ...size, hour: size.hour, tier, candles, look }),
+    birthdayLive,
+  );
+}

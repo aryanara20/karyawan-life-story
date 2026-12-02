@@ -42,6 +42,8 @@ Sebuah aksi pantas mendapat layar penuh kalau memenuhi **minimal tiga** dari lim
 | `rumah` (Pulang) | `kos_family`, app HP 🏡, panel Tinggal | `rumah.js` | `paintHomeScene()` — ruang tamu + pasangan + anak | Sapaan → cara menyambut → makan malam → main dengan anak; kerukunan ±, mood ±, 15–65 menit |
 | pernikahan (dialog pasangan) | — (dialog `Bicarakan pernikahan`) | `pernikahan.js` | `paintWeddingScene()` — pendopo penuh tamu | Dua langkah: besarnya pesta + janji; Rp3–12 jt, 120 menit, reputasi/mood/kerukunan |
 | panduan hari pertama | — (otomatis sekali) | `onboarding.js` | `paintOnboardingScene()` — subuh dari jendela kos | 3 halaman: jalan & kamera, absen, pulang & tidur. Sesudahnya 3 chip tujuan di HUD mencentang sendiri |
+| lamaran | Lamaran → `lamaran.js` | `lamaran.js` | `paintLamaranScene()` — senja, lampion, cincin | Tempat (3, Rp2–3 jt) → satu kalimat (nada pas = bonus, nada salah = minta waktu 2 hari) |
+| ulang tahun anak | hotspot 🎂 di kamar saat jatuh tempo | `ulangtahun.js` | `paintBirthdayScene()` — ruang tamu, kue, lilin | Kue (3) → cara merayakan (3); mood/kerukunan/reputasi, `flags.birthdayDone` |
 
 Semuanya **sudah bergaya kartun penuh**: latar dilukis di kanvas, UI-nya kertas
 stiker. Selain meja kerja, semuanya memakai `openScene()` dari `sceneShell.js`;
