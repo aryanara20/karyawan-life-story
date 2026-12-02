@@ -485,7 +485,7 @@ export class WorkDesktop {
       });
     };
 
-    const onKey = (e) => {
+    const applyKey = (e) => {
       if (e.key === 'Backspace') {
         e.preventDefault();
         this.typed = this.typed.slice(0, -1);
@@ -501,6 +501,15 @@ export class WorkDesktop {
         }
       }
     };
+    const onKey = (e) => applyKey(e);
+    // jaring pengaman: kalau fokus lepas dari kolom, ketikan tetap masuk
+    const onWinKey = (e) => {
+      if (this.view !== 'word' || e.target === catchEl) return;
+      const t = (e.target && e.target.tagName) || '';
+      if (t === 'INPUT' || t === 'TEXTAREA') return;
+      const isChar = e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (e.key === 'Backspace' || isChar) applyKey(e);
+    };
     // papan tombol ponsel / tempel teks tidak selalu mengirim keydown:
     // ambil juga lewat event input, lalu kosongkan lagi kolomnya.
     const onInput = () => {
@@ -515,10 +524,15 @@ export class WorkDesktop {
     };
     catchEl.addEventListener('keydown', onKey);
     catchEl.addEventListener('input', onInput);
+    window.addEventListener('keydown', onWinKey);
     this.stopFns.push(() => {
       catchEl.removeEventListener('keydown', onKey);
       catchEl.removeEventListener('input', onInput);
+      window.removeEventListener('keydown', onWinKey);
     });
+    // sentuh halaman dokumen → fokus ke kolom (papan tombol ponsel muncul)
+    const page = this.win.querySelector('.doc-page');
+    if (page) page.addEventListener('pointerdown', () => catchEl.focus());
     setTimeout(() => { if (catchEl.isConnected) catchEl.focus(); }, 60);
 
     this.timer = setInterval(() => {

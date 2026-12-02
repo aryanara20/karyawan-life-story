@@ -452,9 +452,11 @@ ekonomi lewat `applyTask()` supaya angka tetap satu tempat.
 
 **Mengetik di ponsel:** kotak `input.type-catch` (transparan, menutupi halaman
 dokumen) dipakai supaya papan tombol muncul saat halaman disentuh. Huruf
-ditangkap lewat `keydown` **dan** event `input` — sebagian papan tombol ponsel
-hanya mengirim `input`, jadi jangan menghapus salah satunya. Kolomnya selalu
-dikosongkan lagi setelah dibaca.
+ditangkap lewat `keydown`, event `input`, **dan** jaring pengaman `keydown` di
+`window` (kalau fokus lepas dari kolom) — sebagian papan tombol ponsel hanya
+mengirim `input`, jadi jangan menghapus salah satunya. Kolomnya selalu
+dikosongkan lagi setelah dibaca, dan handler `window` mengabaikan input lain
+(mis. kolom jawaban Excel).
 
 **Uji tanpa GPU** (jsdom, lihat §8): `game.desktop` menunjuk instance aktif,
 jadi skrip uji bisa membaca `desktop.typeTarget`, `desktop.excelQs`,
