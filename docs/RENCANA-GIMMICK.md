@@ -1,0 +1,116 @@
+# Kesiapan main & peta gimmick
+
+Dokumen ini menjawab dua pertanyaan: **apa yang masih kurang supaya game ini
+benar-benar siap dimainkan**, dan **unsur apa lagi yang layak masuk** — termasuk
+gimmick dan romansa. Isinya hasil membaca kode, bukan daftar harapan: setiap
+butir menyebut berkas atau angka yang benar-benar ada (atau belum ada) di repo.
+
+Status sekarang: 39 modul, satu berkas `dist/` ±2,2 MB, seluruh sistem inti
+(waktu, ekonomi, karier, NPC, cuaca, peta, ponsel, 11 adegan layar penuh)
+jalan dan lolos `tools/check.mjs`.
+
+---
+
+## 1. Yang belum masuk — penghalang "siap dimainkan"
+
+| # | Kekurangan | Bukti di kode | Dampak |
+| --- | --- | --- | --- |
+| P0-1 | **Tidak ada suara sama sekali** | `grep audio\|AudioContext\|new Audio` di `src/` = **0 hasil** | Game paling terasa "belum jadi" di sini. Tanpa musik & SFX, semua kejadian (ikan terangkat, koin, lampu masjid) diam. |
+| P0-2 | **Tidak ada tujuan/ending** | `CONFIG.totalYears: 10` di `data.js` **tidak dipakai**; `flags.endingSeen` di `state.js` **tidak dibaca siapa pun** | Pemain tidak punya garis akhir. Setelah promosi + nikah, tidak ada yang ditunggu. |
+| P0-3 | **Ponsel/tablet tidak bisa berjalan** | Gerak hanya dari `keydown` (`KeyW/A/S/D`, panah); tidak ada joystick, tidak ada `pointermove` untuk kamera | Di HP game bisa dibuka (kualitas otomatis turun) tapi pemain berdiri di tempat. |
+| P0-4 | **Onboarding tipis** | Hanya panel Bantuan (`H`) dan hint HUD | 10 menit pertama pemain baru tidak tahu harus absen jam 08.00, tidur di kasur, atau ke warung. |
+| P0-5 | **Autosave hanya per aksi** | 16 pemanggilan `state.save()`; tidak ada autosave berkala / saat tab ditutup | Menutup tab setelah beberapa menit jalan kaki = progres hilang. |
+
+## 2. Celah desain (belum penghalang, tapi terasa)
+
+| # | Celah | Bukti | Kenapa penting |
+| --- | --- | --- | --- |
+| P1-1 | **Romansa berhenti di kata "menikah"** | `state.marry()` hanya menulis catatan + mood; tidak ada adegan, pasangan tidak pernah muncul, anak hanya angka `flags.children` | Ini justru bagian yang paling ditunggu dari judul "*Life Story*". |
+| P1-2 | **Rumah tidak bisa ditinggali** | `HOUSING` punya 3 tingkat, tetapi tidur tetap di hotspot `kos_bed`; `kontrakan` cuma close-up, bukan ruangan yang dimasuki | Beli "Rumah Kecil" Rp2,6 jt/bulan tapi tetap tidur di kos = dunia tidak konsisten. |
+| P1-3 | **Cuaca tidak menyentuh mekanik** | `weather.js` hanya mengubah cahaya/langit | Barang `payung` ada di `ITEMS` tapi **tidak dipakai kode mana pun**. |
+| P1-4 | **Dunia tanpa kejadian** | Tidak ada `Math.random()` di `state.onNewDay()` selain energi tidur | Setiap hari sama: absen, 3 tugas, pulang. Tidak ada yang diceritakan besok. |
+| P1-5 | **Barang tanpa fungsi** | `payung`, `buku`, `kain`, `tanaman`, `rokok` hanya dipakai sistem hadiah | Tas penuh benda yang tidak bisa dilakukan apa-apa. |
+| P1-6 | **Ekonomi lurus** | Tidak ada utang/cicilan, tidak ada transport (selalu jalan kaki), tidak ada pasar yang berubah harga | Tidak ada tekanan jangka panjang setelah gaji stabil. |
+
+---
+
+## 3. Gimmick yang layak masuk
+
+Diurutkan dari yang paling murah. "Murah" = bisa dikerjakan dengan pola yang
+sudah ada (`openScene()` + pelukis kanvas + data di `data.js`).
+
+### 3.1 Murah (≤ 1 sesi kerja)
+
+1. **Buku harian otomatis** — `state.notes` sudah merekam semua kejadian
+   (`pushNote`). Tinggal dirangkum per hari + satu ilustrasi kanvas → aplikasi
+   "Harian" di ponsel. Ini identitas judulnya: *Karyawan **Life Story***.
+2. **Payung saat hujan** — kalau `weather.id === 'hujan'` dan `payung` di tas,
+   kecepatan jalan naik + mood tidak turun. Sekali pakai di `advance()`.
+3. **Kucing kos** — kucing dari adegan Santai (`paintRestScene`) diadopsi,
+   duduk di kamar kos, bisa diberi makan (item `makan`), mood +2/hari.
+4. **Pesan singkat ke pasangan** — aplikasi "Pesan" sudah ada; tambah tombol
+   "kirim pesan" ke kandidat (sekali/hari, +1 hati, 5 menit).
+5. **Hadiah ulang tahun** — tiap 30 hari ada ulang tahun pemain; kandidat yang
+   hatinya ≥ 3 mengirim hadiah (uang/barang), mood +8.
+
+### 3.2 Sedang (2–3 sesi)
+
+6. **Album foto** — setiap adegan layar penuh bisa "difoto" (`canvas.toDataURL`
+   dari pelukis yang sama) → galeri di ponsel, dengan momen wajib: kencan
+   pertama, lamaran, nikah, anak pertama, promosi.
+7. **Pasar malam bulanan** — satu malam tiap 30 hari di alun-alun: 3 stan
+   mini-gim lama (lempar cincin, tarik tambang, tebak kartu) + jajanan.
+8. **Lomba 17 Agustus** — tiap 12 bulan: lomba balap karung (tap cepat),
+   panjat pinang (timing), hadiah uang + reputasi.
+9. **Utang & KPR** — aplikasi "Dompet" menambah pinjaman bank: Rp10 jt
+   (bunga 10%, cicilan 3 bulan). Kunci untuk beli rumah tanpa menunggu 6 bulan
+   main. Risiko: reputasi turun kalau menunggak.
+10. **Transport** — beli motor Rp8 jt: kecepatan jalan ×1,6 dan energi tidak
+    terkikis saat berpindah jauh; bensin Rp20 rb/minggu.
+
+### 3.3 Besar (satu gelombang penuh)
+
+11. **Ending 10 tahun** — memakai `CONFIG.totalYears` dan `flags.endingSeen`
+    yang sudah ada: di hari ke-3600 tampil epilog ("Sepuluh tahun kemudian…")
+    yang disusun dari karier, rumah, pasangan, jumlah anak, dan reputasi, lalu
+    bisa "lanjut main" atau "mulai cerita baru".
+12. **Pencapaian** — 20 lencana (Manajer Operasional, Tiga Anak, Kolektor Ikan,
+    Rajin Ibadah, …) sebagai aplikasi ponsel; memberi target jangka pendek.
+13. **Suara prosedural** — WebAudio tanpa aset: satu pad ambient per suasana
+    (pagi/kerja/malam/hujan), klik & koin untuk UI, dan tema 8 detik yang
+    berganti tiap pergantian hari.
+
+---
+
+## 4. Romansa: dari "angka" jadi cerita
+
+Sekarang: bicara (+1 hati/hari) → hadiah (+2) → kencan (adegan, ❤ +1…+7) →
+lamaran (Rp2 jt) → nikah (Rp6 jt) → anak (Rp3 jt, maks 3). Semua langkah
+setelah kencan hanya angka. Rencana lima lapis:
+
+| Lapis | Isi | Mekanik |
+| --- | --- | --- |
+| **1. Pacaran** | Di hati ≥ 6, muncul pilihan "Jadian" → adegan pendek (`paintRestScene` senja) | Status `partner` sebelum lamaran; membuka "kirim pesan" harian |
+| **2. Lamaran** | Adegan cincin di tempat favorit kandidat (`DATE_LOOKS` + `DATE_TALK.by[id].open`) | Rp2 jt, hati 10, satu pilihan kata yang menentukan reaksi |
+| **3. Nikah** | **Adegan penuh baru** `paintWeddingScene()`: pendopo, kursi warga, kedua mempelai, pilihan besar-kecil pesta | Rp3 jt / Rp6 jt / Rp12 jt → reputasi + mood + jumlah tamu |
+| **4. Rumah tangga** | Pasangan **muncul di rumah** (interior rumah/kontrakan yang bisa dimasuki); "makan malam bersama" tiap hari (+mood, +kerukunan); "kencan di rumah" varian adegan kencan | Stat baru `kerukunan` 0–100; turun kalau jarang pulang, naik kalau makan malam |
+| **5. Anak & ulang tahun** | Anak tampil di rumah dengan 3 tingkat umur (bayi/anak/remaja per 12 bulan); biaya sekolah; ulang tahun pernikahan tiap 30 hari | `flags.children` + `flags.childAges[]`; hadiah ulang tahun → mood + kerukunan |
+
+Efek samping yang bagus: `kerukunan` rendah membuka adegan "bicara dari hati"
+(tenang, tanpa skor — pola `ibadah.js`), dan anak remaja bisa ikut kerja bakti
+(reputasi kecil). Jadi romansa tidak berhenti jadi lencana.
+
+---
+
+## 5. Urutan yang saya sarankan
+
+1. **Gelombang A — "layak dibuka orang lain"**: suara prosedural (P0-1) +
+   joystick sentuh (P0-3) + onboarding 3 langkah (P0-4) + autosave saat tab
+   ditutup (P0-5).
+2. **Gelombang B — "romansa jadi cerita"**: nikah (adegan) → rumah tangga →
+   anak, sekaligus membereskan P1-1 dan P1-2.
+3. **Gelombang C — "alasan kembali"**: buku harian + album foto + ending
+   10 tahun + pencapaian (P0-2, gimmick 1, 6, 11, 12).
+
+Gelombang B dan C saling menguatkan: adegan nikah & anak jadi halaman buku
+harian dan foto album, dan semuanya bermuara di epilog 10 tahun.

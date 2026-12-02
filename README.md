@@ -540,6 +540,14 @@ audit aktivitas mana yang layak jadi layar penuh ada di
 
 ---
 
+## Peta pengembangan berikutnya
+
+`docs/RENCANA-GIMMICK.md` memuat audit kesiapan main dan daftar gimmick yang
+layak masuk: apa saja yang belum ada (suara, tujuan/ending, kontrol sentuh,
+autosave), celah desain (romansa berhenti di "menikah", rumah belum bisa
+ditinggali, cuaca tanpa efek mekanis), dan rencana romansa lima lapis
+(pacaran → lamaran → nikah → rumah tangga → anak & ulang tahun).
+
 ## Batasan yang diketahui
 
 * **Belum ada suara** — butuh berkas audio; sengaja tidak dibuat agar repo bebas aset.
