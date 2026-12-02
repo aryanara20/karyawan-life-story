@@ -1762,3 +1762,279 @@ export function paintKitchenScene(ctx, opts = {}) {
   paintWithLayer(ctx, opts, 'kitchen', kitchenStatic, kitchenLive);
 }
 
+/* ------------------------------------------------------------------ */
+/*  Gudang: tempat "Susun Stok"                                        */
+/* ------------------------------------------------------------------ */
+
+function storageStatic(ctx, { w, h, hour }) {
+  const dark = hour > 18 || hour < 6;
+  const floorY = h * 0.66;
+
+  // ---- dinding seng / beton ----
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, dark ? '#2f3a42' : '#cfd6d8');
+  wall.addColorStop(0.6, dark ? '#26303a' : '#bcc4c7');
+  wall.addColorStop(1, dark ? '#1d262e' : '#a7b0b3');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, w, floorY);
+  // garis seng vertikal
+  ink(ctx, 2, dark ? 'rgba(12,18,24,0.55)' : 'rgba(120,132,138,0.4)');
+  for (let x = 0; x < w; x += Math.max(26, w * 0.022)) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, floorY);
+    ctx.stroke();
+  }
+  // balok baja horizontal
+  outlined(ctx, () => rr(ctx, 0, h * 0.06, w, h * 0.028, 4), dark ? '#3a464f' : '#8f9aa0', 2.4, 'rgba(40,50,56,0.7)');
+
+  // ---- jendela kecil tinggi (kiri atas) ----
+  const wx = w * 0.235;
+  const wy = h * 0.1;
+  const ww = w * 0.115;
+  const wh = h * 0.155;
+  const sky = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  sky.addColorStop(0, dark ? '#26303c' : '#cfe8f3');
+  sky.addColorStop(1, dark ? '#1a232c' : '#9dc8dc');
+  ctx.fillStyle = sky;
+  rr(ctx, wx, wy, ww, wh, 5);
+  ctx.fill();
+  outlined(ctx, () => rr(ctx, wx, wy, ww, wh, 5), null, 5, 'rgba(40,50,56,0.85)');
+  ink(ctx, 3, 'rgba(40,50,56,0.7)');
+  ctx.beginPath();
+  ctx.moveTo(wx + ww / 2, wy + 3); ctx.lineTo(wx + ww / 2, wy + wh - 3);
+  ctx.stroke();
+  // berkas cahaya dari jendela
+  ctx.save();
+  ctx.globalAlpha = dark ? 0.1 : 0.16;
+  ctx.fillStyle = '#fff6d8';
+  ctx.beginPath();
+  ctx.moveTo(wx + ww * 0.2, wy + wh);
+  ctx.lineTo(wx + ww * 0.9, wy + wh);
+  ctx.lineTo(wx + ww * 2.6, floorY + h * 0.2);
+  ctx.lineTo(wx + ww * 0.9, floorY + h * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // ---- stensil nama gudang di dinding ----
+  ctx.save();
+  ctx.globalAlpha = dark ? 0.16 : 0.13;
+  ctx.fillStyle = dark ? '#dfe8ee' : '#3c4a52';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const fs2 = Math.round(Math.min(w * 0.075, 96));
+  ctx.font = `bold ${fs2}px "Segoe UI", Arial, sans-serif`;
+  ctx.translate(w * 0.66, h * 0.2);
+  ctx.rotate(-0.02);
+  ctx.fillText('GUDANG', 0, 0);
+  ctx.restore();
+
+  // ---- rak besi kiri ----
+  const rack = (rx, rw, levels) => {
+    outlined(ctx, () => rr(ctx, rx, h * 0.12, rw, floorY - h * 0.12, 6), null, 4.5, dark ? 'rgba(30,40,48,0.95)' : 'rgba(58,70,78,0.9)');
+    for (let i = 0; i <= levels; i++) {
+      const yy = h * 0.12 + ((floorY - h * 0.12) / levels) * i;
+      outlined(ctx, () => rr(ctx, rx, yy - 5, rw, 10, 3), dark ? '#46525b' : '#94a0a6', 2.6, 'rgba(38,48,54,0.9)');
+    }
+    // kotak di tiap level
+    for (let i = 0; i < levels; i++) {
+      const yy = h * 0.12 + ((floorY - h * 0.12) / levels) * i;
+      const bh = (floorY - h * 0.12) / levels - 14;
+      let bx = rx + 8;
+      const bw = rw * 0.24;
+      let n = 0;
+      while (bx + bw < rx + rw - 6 && n < 3) {
+        const vary = 0.72 + ((i * 7 + n * 3) % 3) * 0.12;
+        const hh = bh * vary;
+        outlined(ctx, () => rr(ctx, bx, yy - hh, bw, hh, 3), dark ? '#8a6a48' : '#d3a874', 2.6, 'rgba(70,46,22,0.9)');
+        // pita perekat
+        outlined(ctx, () => rr(ctx, bx + bw * 0.42, yy - hh, bw * 0.16, hh, 1), dark ? '#b79363' : '#c99a5e', 1.4, 'rgba(80,54,26,0.5)');
+        ink(ctx, 1.6, dark ? 'rgba(40,26,12,0.6)' : 'rgba(90,60,26,0.55)');
+        ctx.beginPath();
+        ctx.moveTo(bx + 4, yy - hh * 0.35);
+        ctx.lineTo(bx + bw - 4, yy - hh * 0.35);
+        ctx.stroke();
+        bx += bw + 6;
+        n += 1;
+      }
+    }
+  };
+  rack(w * 0.02, w * 0.17, 3);
+  rack(w * 0.81, w * 0.17, 3);
+
+  // ---- lampu bohlam menggantung ----
+  const lx = w * 0.5;
+  const ly = h * 0.13;
+  ink(ctx, 2.6, 'rgba(40,30,20,0.8)');
+  ctx.beginPath();
+  ctx.moveTo(lx, 0);
+  ctx.lineTo(lx, ly - 18);
+  ctx.stroke();
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(lx - 9, ly - 18);
+    ctx.quadraticCurveTo(lx, ly - 26, lx + 9, ly - 18);
+    ctx.lineTo(lx + 4, ly - 10);
+    ctx.lineTo(lx - 4, ly - 10);
+    ctx.closePath();
+  }, '#4a5560', 2.4, 'rgba(30,36,42,0.9)');
+  outlined(ctx, () => ctx.arc(lx, ly - 2, 9, 0, Math.PI * 2), dark ? '#ffe9a8' : '#ffeec0', 2.4, 'rgba(150,120,60,0.8)');
+
+  // ---- lantai beton ----
+  const floor = ctx.createLinearGradient(0, floorY, 0, h);
+  floor.addColorStop(0, dark ? '#2b333a' : '#a8aeae');
+  floor.addColorStop(1, dark ? '#20272d' : '#8e9594');
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, floorY, w, h - floorY);
+  ink(ctx, 3, 'rgba(40,48,52,0.6)');
+  ctx.beginPath();
+  ctx.moveTo(0, floorY);
+  ctx.lineTo(w, floorY);
+  ctx.stroke();
+  // garis nat lantai
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ink(ctx, 2, dark ? 'rgba(12,18,22,0.55)' : 'rgba(120,128,128,0.55)');
+  for (let i = -2; i < 8; i++) {
+    const x0 = w * 0.5 + i * w * 0.16;
+    ctx.beginPath();
+    ctx.moveTo(x0, floorY);
+    ctx.lineTo(w * 0.5 + (x0 - w * 0.5) * 2.1, h);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // ---- garis kuning lantai ----
+  outlined(ctx, () => rr(ctx, 0, floorY + h * 0.014, w, Math.max(7, h * 0.013), 3), '#e0b64a', 2.6, 'rgba(110,80,20,0.6)');
+
+  // ---- palet kayu + karung ----
+  const py = h * 0.79;
+  outlined(ctx, () => rr(ctx, w * 0.04, py, w * 0.17, h * 0.07, 4), dark ? '#7a5a38' : '#c39a68', 3, 'rgba(60,40,18,0.9)');
+  for (let i = 0; i < 4; i++) {
+    ink(ctx, 1.8, 'rgba(70,46,22,0.45)');
+    ctx.beginPath();
+    ctx.moveTo(w * 0.055 + i * w * 0.038, py + 4);
+    ctx.lineTo(w * 0.055 + i * w * 0.038, py + h * 0.07 - 4);
+    ctx.stroke();
+  }
+  // karung di atas palet
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.055, py);
+    ctx.quadraticCurveTo(w * 0.05, py - h * 0.09, w * 0.095, py - h * 0.1);
+    ctx.quadraticCurveTo(w * 0.14, py - h * 0.09, w * 0.135, py);
+    ctx.closePath();
+  }, dark ? '#b5a077' : '#e4d6b0', 3, 'rgba(70,52,24,0.9)');
+  ink(ctx, 2, 'rgba(90,70,36,0.5)');
+  ctx.beginPath();
+  ctx.moveTo(w * 0.07, py - h * 0.05);
+  ctx.lineTo(w * 0.12, py - h * 0.05);
+  ctx.stroke();
+
+  // ---- timbangan gantung ----
+  const dx = w * 0.72;
+  const dy = h * 0.185;
+  ink(ctx, 2.4, 'rgba(40,50,56,0.85)');
+  ctx.beginPath();
+  ctx.moveTo(dx, h * 0.06);
+  ctx.lineTo(dx, dy);
+  ctx.stroke();
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(dx - 24, dy + 6);
+    ctx.quadraticCurveTo(dx, dy - 10, dx + 24, dy + 6);
+    ctx.closePath();
+  }, dark ? '#46525b' : '#94a0a6', 2.6, 'rgba(38,48,54,0.9)');
+  outlined(ctx, () => ctx.arc(dx, dy + 12, 6, 0, Math.PI * 2), '#c8ccd2', 2, 'rgba(50,56,62,0.8)');
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(dx - 16, dy + 18);
+    ctx.lineTo(dx + 16, dy + 18);
+  }, null, 3, 'rgba(50,56,62,0.85)');
+
+  // ---- tumpukan krat di lantai (kanan tengah) ----
+  const crx = w * 0.6;
+  for (let i = 0; i < 3; i++) {
+    outlined(ctx, () => rr(ctx, crx + i * 4, floorY + h * 0.03 - i * h * 0.055, w * 0.1, h * 0.055, 4),
+      dark ? '#7d5f3e' : '#cba173', 2.8, 'rgba(60,40,18,0.9)');
+    ink(ctx, 1.6, 'rgba(80,54,26,0.5)');
+    ctx.beginPath();
+    ctx.moveTo(crx + i * 4 + 6, floorY + h * 0.03 - i * h * 0.055 + h * 0.028);
+    ctx.lineTo(crx + i * 4 + w * 0.1 - 6, floorY + h * 0.03 - i * h * 0.055 + h * 0.028);
+    ctx.stroke();
+  }
+
+  // ---- troli tangan di kanan ----
+  const tx = w * 0.9;
+  const ty = floorY + h * 0.06;
+  outlined(ctx, () => {
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx, ty - h * 0.2);
+    ctx.lineTo(tx + w * 0.05, ty - h * 0.185);
+  }, null, 6, dark ? 'rgba(40,50,58,0.95)' : 'rgba(62,74,82,0.95)');
+  outlined(ctx, () => rr(ctx, tx - w * 0.035, ty - 6, w * 0.075, 8, 3), dark ? '#4a565f' : '#7e8a90', 2.6, 'rgba(38,48,54,0.9)');
+  outlined(ctx, () => ctx.arc(tx - w * 0.02, ty + 2, 9, 0, Math.PI * 2), '#2f3339', 2.6, 'rgba(24,28,32,0.9)');
+  outlined(ctx, () => ctx.arc(tx + w * 0.03, ty + 2, 9, 0, Math.PI * 2), '#2f3339', 2.6, 'rgba(24,28,32,0.9)');
+
+  // ---- papan klip di dinding ----
+  const kx = w * 0.44;
+  const ky = h * 0.215;
+  ctx.save();
+  ctx.translate(kx, ky);
+  ctx.rotate(-0.06);
+  outlined(ctx, () => rr(ctx, -52, -34, 104, 74, 5), dark ? '#4a3a28' : '#8a6a44', 3, 'rgba(40,28,14,0.9)');
+  outlined(ctx, () => rr(ctx, -44, -26, 88, 58, 3), '#fdf6e6', 2.4, 'rgba(80,60,34,0.8)');
+  ink(ctx, 1.6, 'rgba(150,120,84,0.7)');
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-36, -14 + i * 13);
+    ctx.lineTo(30, -14 + i * 13);
+    ctx.stroke();
+  }
+  outlined(ctx, () => rr(ctx, -12, -40, 24, 12, 3), '#c8ccd2', 2, 'rgba(60,64,70,0.8)');
+  ctx.restore();
+}
+
+function storageLive(ctx, { w, h, t, hour }) {
+  const dark = hour > 18 || hour < 6;
+  const lx = w * 0.5;
+  const ly = h * 0.13;
+  // cahaya bohlam
+  const flicker = 0.86 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 2.1) * 0.03;
+  ctx.save();
+  const glow = ctx.createRadialGradient(lx, ly, 8, lx, ly, h * 0.72);
+  glow.addColorStop(0, `rgba(255,232,170,${(dark ? 0.32 : 0.24) * flicker})`);
+  glow.addColorStop(0.42, `rgba(255,226,160,${(dark ? 0.12 : 0.09) * flicker})`);
+  glow.addColorStop(1, 'rgba(255,220,150,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+  // debu melayang di berkas cahaya
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,248,220,0.7)';
+  for (let i = 0; i < 14; i++) {
+    const px = (w * (0.08 + ((i * 0.13) % 0.34))) + Math.sin(t * 0.5 + i * 2.1) * 12;
+    const py = h * (0.24 + ((i * 0.17) % 0.5));
+    ctx.globalAlpha = 0.18 + 0.28 * Math.abs(Math.sin(t * 0.9 + i));
+    ctx.beginPath();
+    ctx.arc(px, py, 1.8 + (i % 3) * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // lampu bergoyang halus
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = '#ffeec0';
+  ctx.beginPath();
+  ctx.arc(lx + Math.sin(t * 0.8) * 2, ly - 2, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Latar gudang: rak besi, kardus, lampu bohlam, palet, troli. */
+export function paintStorageScene(ctx, opts = {}) {
+  paintWithLayer(ctx, opts, 'storage', storageStatic, storageLive);
+}
+

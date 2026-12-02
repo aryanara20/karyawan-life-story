@@ -250,14 +250,20 @@ export function openMasak(game) {
       s.close(() => resolve({ dishes, misses, aborted: false }));
     };
 
-    s.onClose = () => {
+    /** Keluar di tengah jalan: tidak dibayar, tidak memakan waktu. */
+    const abort = () => {
+      if (s.closed) return;
       clearTimers();
       game.sceneScreen = null;
       s.close(() => resolve({ dishes, misses, aborted: true }));
     };
 
+    s.onClose = abort;
+
     const quitBtn = body.querySelector('[data-quit]');
-    if (quitBtn) quitBtn.onclick = () => finish();
+    if (quitBtn) {
+      quitBtn.onclick = () => (card.classList.contains('on') ? finish() : abort());
+    }
 
     const onKey = (e) => {
       const n = Number(e.key);

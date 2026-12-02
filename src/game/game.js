@@ -15,14 +15,14 @@ import { GameState } from './state.js';
 import { Weather } from '../world/weather.js';
 import { Traffic } from './traffic.js';
 import { MiniMap, drawCityMap, fitScale, bearing, nearestPlace } from './minimap.js';
-import { susunKata } from './minigames.js';
 import { openWorkDesktop } from './desktop.js';
 import { openFishing } from './fishing.js';
 import { openEating } from './eating.js';
 import { openMasak } from './masak.js';
+import { openSusun } from './susun.js';
 import {
   CONFIG, CAREER, ITEMS, HOUSING, CANDIDATES, DATE_SCENES, SCHEDULE_HINTS, FISH_TABLE,
-  MEAL_MENU, FISH_CAST, KITCHEN,
+  MEAL_MENU, FISH_CAST, KITCHEN, STORAGE,
 } from './data.js';
 import { PLACES, MAP } from '../world/mapData.js';
 import { buildInteriors } from '../world/interiors.js';
@@ -833,13 +833,19 @@ export class Game {
       return;
     }
     if (kind === 'susun') {
-      const res = await susunKata(this.ui, { rounds: 3, seconds: 50 });
+      this.player.stop();
+      const res = await openSusun(this);
+      this.lastScene = res;                    // untuk debugging & uji jsdom
       if (res.aborted) return;
-      const pay = 15000 + res.score * 9000;
+      const pay = Math.max(
+        STORAGE.minPay,
+        STORAGE.base + res.crates * STORAGE.perCrate - res.misses * STORAGE.missPenalty,
+      );
       state.earn(pay, 'Susun stok');
-      state.advance(60);
-      state.changeStat('energy', -16);
+      state.advance(STORAGE.minutes);
+      state.changeStat('energy', -STORAGE.energy);
       state.career.performance = Math.min(100, state.career.performance + 1);
+      state.changeStat('mood', res.misses === 0 ? 2 : 1);
       this.ui.toast(`Stok rapi. ${rupiah(pay)}`, 'ok');
       return;
     }

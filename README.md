@@ -153,9 +153,29 @@ menggantung berisi wajan dan centong, rak bumbu berstoples, tungku dengan api
 yang menari, serbet, lemari bawah, dan keranjang anyaman. Kartu pesanan, wajan
 DOM, dan tombol bahan dipasang di atasnya.*
 
-Ketiga latar digambar dengan aturan kartun yang sama — garis tinta tebal,
+Keempat latar digambar dengan aturan kartun yang sama — garis tinta tebal,
 bentuk gembul, dua nada per bidang — dan UI-nya ikut digayakan jadi kertas
 stiker. Resep gambarnya ada di `docs/PENGEMBANGAN.md` §6.6c.
+
+**Susun stok** di gudang — sesi 3 krat. Tiap krat datang dengan nama barang;
+labelnya kosong dan harus dilengkapi dengan menekan huruf (klik atau ketik di
+keyboard).
+
+1. **Baca nama barang** di kiri (Beras 5 kg, Gula Pasir, Minyak Goreng, …).
+2. **Tempel label** — tekan huruf sesuai urutan. Huruf salah → waktu −1,5 detik
+   dan tercatat sebagai kesalahan.
+3. Tiga krat rapi = **Rp12.000 + Rp6.000/krat − Rp1.500/salah** (minimum
+   Rp4.000) dan **+1 performa**. Satu sesi = **60 menit game**, energi −16.
+   Waktu krat habis = krat "berantakan"; keluar lewat Esc atau "Tinggalkan
+   gudang" = tidak dibayar dan tidak memakan waktu.
+
+![Latar gudang: rak besi berisi kardus, lampu bohlam, palet kayu, troli](docs/layar-gudang.jpg)
+
+*Latar gudang — `paintStorageScene()`: dinding seng bergaris, jendela tinggi
+dengan berkas cahaya dan debu melayang, dua rak besi penuh kardus, stensil
+"GUDANG" di dinding, lampu bohlam yang berkedip pelan, timbangan gantung,
+garis kuning lantai, palet + karung, dan troli tangan. Krat DOM, label, dan
+tombol huruf dipasang di atasnya.*
 
 ![Latar adegan memancing gaya kartun: langit senja, dermaga kayu, perahu, teratai](docs/layar-mancing.jpg)
 
@@ -352,6 +372,7 @@ src/game/sceneShell.js   kerangka layar adegan + pelukis latar kartun
 src/game/fishing.js      adegan memancing: lembar kail, tanda seru, 20 menit
 src/game/eating.js       adegan makan: piring, geser untuk menyuap, bayar
 src/game/masak.js        adegan bantu masak: urutan bahan, 3 pesanan, 60 menit
+src/game/susun.js        adegan susun stok: tempel label krat, 3 krat, 60 menit
 src/game/game.js         perakitan & loop utama
 tools/preview.mjs        render CPU (tanpa GPU) untuk memeriksa kota/karakter
 tools/build-single.mjs   bundler mini → satu berkas HTML

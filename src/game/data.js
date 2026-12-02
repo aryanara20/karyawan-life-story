@@ -376,3 +376,36 @@ export const KITCHEN = {
   ],
 };
 
+/* ==========================================================================
+ * Gudang: adegan "Susun Stok" (susun.js)
+ * ========================================================================== */
+
+/**
+ * Satu sesi susun stok: tiga krat, masing-masing harus dilabeli dengan
+ * menekan huruf sesuai kata (label krat). Waktu habis = krat berantakan.
+ * Upah dihitung di `game.sideJob('susun')`:
+ * `base + crates*perCrate - misses*missPenalty` (minimum `minPay`).
+ */
+export const STORAGE = {
+  rounds: 3,
+  seconds: 26,
+  wrongPenalty: 1.5,       // dtk yang hilang tiap salah huruf
+  minutes: 60,
+  energy: 16,
+  base: 12000,
+  perCrate: 6000,
+  missPenalty: 1500,
+  minPay: 4000,
+  decoys: 3,
+  crates: [
+    { label: 'Beras 5 kg', word: 'BERAS', icon: '🍚' },
+    { label: 'Gula Pasir', word: 'GULA', icon: '🧂' },
+    { label: 'Tepung Segitiga', word: 'TEPUNG', icon: '🌾' },
+    { label: 'Minyak Goreng', word: 'MINYAK', icon: '🫗' },
+    { label: 'Telur Ayam', word: 'TELUR', icon: '🥚' },
+    { label: 'Sabun Mandi', word: 'SABUN', icon: '🧼' },
+    { label: 'Kopi Bubuk', word: 'KOPI', icon: '☕' },
+    { label: 'Mie Kering', word: 'MIE', icon: '🍜' },
+  ],
+};
+

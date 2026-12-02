@@ -1,8 +1,9 @@
 # Audit: aktivitas mana yang layak jadi layar penuh
 
-Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, dan meja kerja
-dibuat **selayar penuh bergaya kartun** (bukan dialog kecil), aktivitas lain mana
-yang bisa diperlakukan sama — dan mana yang sebaiknya tetap seperti sekarang.
+Dokumen ini menjawab satu pertanyaan: setelah memancing, makan, meja kerja,
+bantu masak, dan susun stok dibuat **selayar penuh bergaya kartun** (bukan dialog
+kecil), aktivitas lain mana yang bisa diperlakukan sama — dan mana yang
+sebaiknya tetap seperti sekarang.
 
 Sumber kebenaran daftar aksi: `src/world/layout.js` (hotspot kota) dan
 `src/world/interiors.js` (hotspot dalam ruangan), perilakunya di `doAction()` pada
@@ -55,8 +56,8 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 | # | Aksi | Hotspot | Sekarang | Waktu & efek | Layak? | Nilai | Mudah | Catatan |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ~~1~~ | `sidejob` **Bantu Warung** | `warung_counter` | **SELESAI** — adegan `masak.js` + `paintKitchenScene()` | 60 mnt, energi −14, reputasi +1, upah `9000 + 5500×pesanan − 1200×salah` | ✅ dikerjakan | 5 | 5 | Selly menyebut 4 bahan, pemain mengulanginya; 3 pesanan per sesi. Latar dapur baru: ubin, rak bumbu, tungku berapi. |
-| 2 | `susun_stok` **Susun Stok** | `gudang_dock` | minigame `susunKata()` (popup) | 60 mnt, energi −16, performa +1, upah 15 rb + skor×9 rb | **Ya** | 4 | 5 | Rak dan peti di warung bisa dipinjam; adegan gudang = rak tinggi, kardus, lampu bohlam, papan klip. Minigame susun kata jadi "tempel label stok". |
-| 3 | `berkebun` **Berkebun** | `sawah_main` | **tidak ada interaksi** — cuma toast + uang acak | 50 mnt, energi −12, kesehatan +2, upah 12–21 rb | **Ya** | 4 | 4 | Satu-satunya hotspot kota yang sama sekali tanpa mekanik. Latar sawah (petak hijau, scarecrow, dangau) jelas beda dari dermaga. Minigame: tanam → siram → panen dengan ritme. |
+| ~~2~~ | `susun_stok` **Susun Stok** | `gudang_dock` | **SELESAI** — adegan `susun.js` + `paintStorageScene()` | 60 mnt, energi −16, performa +1, upah `12000 + 6000×krat − 1500×salah` | ✅ dikerjakan | 4 | 5 | Tiga krat, tiap krat harus dilabeli dengan menekan huruf; salah huruf memotong waktu. Latar gudang: rak besi, kardus, lampu bohlam, troli. |
+| 3 | `berkebun` **Berkebun** | `sawah_main` | **tidak ada interaksi** — cuma toast + uang acak | 50 mnt, energi −12, kesehatan +2, upah 12–21 rb | **Ya, berikutnya** | 4 | 4 | Satu-satunya hotspot kota yang sama sekali tanpa mekanik. Latar sawah (petak hijau, scarecrow, dangau) jelas beda dari dermaga. Minigame: tanam → siram → panen dengan ritme. |
 | 4 | `checkup` **Periksa** | `klinik_main`, `rs_main` | toast (uang −35 rb, kesehatan +26) | 40 mnt | **Ya** | 3 | 3 | Layar ruang periksa: termometer, tensimeter, dokter. Minigame ritme napas/detak. Menambah dilema uang vs kesehatan. Dua hotspot bisa berbagi satu adegan. |
 | 5 | `date` **Kencan** | `alun_pendopo`, `taman_bench` | **belum ada handler** — jatuh ke "Tidak ada yang bisa dilakukan" | — | **Ya, tapi besar** | 5 | 2 | Aksi sudah terdaftar di hotspot tapi belum diimplementasi. Butuh penulisan dialog + sistem pilihan; bisa jadi adegan "meja untuk dua" seperti `eating.js` (pesan minum, pilih topik). Nilai emosional tertinggi di game ini. |
 | 6 | `santai` **Santai** | `alun_pendopo`, `taman_bench`, `sawah_main` | toast | 45 mnt, mood +9, energi +6 | Boleh | 3 | 4 | Adegan bangku taman saat senja (langit di `paintWaterScene` bisa dipakai ulang + bangku). Minigame ringan: lempar koin ke kolam / tiup dandelion. Cocok sebagai "jeda" setelah kerja. |
@@ -76,14 +77,19 @@ Skor: **nilai** (1–5, seberapa besar pengaruhnya ke permainan) × **kemudahan*
 mini-gim ingat-urutan-bahan. Struktur yang dipakai bisa disalin untuk kandidat
 berikutnya.
 
-**Berikutnya #2 Susun Stok** (`gudang_dock`). Alasannya:
+**#2 Susun Stok juga sudah dikerjakan** (`susun.js`, `paintStorageScene()`):
+tiga krat per sesi, label diisi dengan menekan huruf, salah huruf memotong
+waktu. Aturan "keluar di tengah jalan = tidak dibayar" dipakai di dua adegan
+baru ini (`abort()` → `aborted: true`).
 
-- Gudang satu-satunya tempat kerja sampingan yang belum pernah dilihat pemain
-  dari dalam; sekarang masih popup susun kata.
-- Asetnya bisa dipinjam: rak dan peti dari warung/dapur, ditambah kardus dan
-  lampu bohlam. Mini-gim susun kata tinggal dipindah ke "tempel label stok".
-- Polanya identik dengan dapur: `susunStok()` → `openSusun(game)` →
-  `{crates, score, aborted}` → upah di `game.js`.
+**Berikutnya #3 Berkebun** (`sawah_main`). Alasannya:
+
+- Satu-satunya hotspot kota yang benar-benar **tidak punya mekanik**: sekarang
+  hanya toast lalu uang acak 12–21 ribu.
+- Latarnya paling berbeda dari yang sudah ada: petak sawah, dangau, scarecrow,
+  langit luas — modal visual besar untuk suasana.
+- Polanya sudah matang: `openKebun(game)` → `{petak, panen, aborted}` → upah di
+  `game.js`, sama seperti dapur dan gudang.
 
 **Yang sebaiknya jangan disentuh:** `belanja`, `ngobrol_*`, `lihat_*`, `ngopi`.
 Mereka sudah bekerja baik sebagai panel/dialog; mengubahnya jadi layar penuh
